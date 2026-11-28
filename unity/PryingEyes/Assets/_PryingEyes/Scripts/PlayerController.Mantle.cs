@@ -19,8 +19,12 @@ namespace PryingEyes
         /// <summary>L'ultimo superamento: vero se scavalcato (dall'altra parte), falso se salito sopra.</summary>
         public bool LastMantleVault => mantleVault;
         float MantleProgress => Mantling ? Mathf.Clamp01(mantleT / mantleDur) : 0f;
-        float MantleTuck => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.30f, MantleProgress)) *
-            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 0.77f, MantleProgress));
+        float MantleTuck => ParkourPace.MantleTuck(MantleProgress);
+        internal float MantleYaw => Mathf.Atan2(mantleDir.x, mantleDir.z);
+        internal MantlePose MantleVisual => Mantling ? new MantlePose
+        {
+            active = true, vault = mantleVault, rightLeads = mantleSide > 0f, phase = MantleProgress, edge = mantleHand
+        } : default;
 
         /// <summary>Cerca davanti (direzione orizzontale) un ostacolo da superare; se c'e' parte e torna vero.</summary>
         public bool TryMantle(Vector3 dir)

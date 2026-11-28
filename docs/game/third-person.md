@@ -18,7 +18,8 @@ Telecamera**. The menus share the same saved values. **Ripristina scheda** or **
   obstacle clears, the camera moves back out at up to 4 m/s. In tight corners it draws the first-person hands to keep the survivor out
   of the camera.
 - The survivor's boots hold their ground during the weight-bearing part of each step. A sprint lifts the feet higher and leans the body
-  forward. A slide drops the hips and leads with one leg. In the air the legs change from an uneven takeoff pose to a wider falling pose,
+  forward. A slide drops the hips, leads with the foot selected at entry and follows the direction of travel. In the air the legs change
+  from an uneven takeoff pose to a wider falling pose,
   and the hips absorb the landing. The torso follows the aim and the weapon keeps its own grip, trigger, recoil and reload poses.
   A downed survivor sits on the ground.
 - Shots, prompts and the torch start at the eye. Each frame, right after the eye is placed, it turns up to 25 degrees towards the point

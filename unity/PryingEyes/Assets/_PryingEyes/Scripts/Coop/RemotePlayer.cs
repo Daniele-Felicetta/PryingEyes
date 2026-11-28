@@ -22,6 +22,8 @@ namespace PryingEyes
         public float heading;                   // verso dove punta la moto (radianti, come yaw); lo sguardo del pilota puo' essere altrove
         public int bike;                        // Vehicle code in bits 3–6: starter 0, track bikes 1–9, Libeccio 14 (ground) or 15 (air).
         public bool climbing, gliding, swimming;
+        public bool sliding;
+        public MantlePose mantle;
         public float swimPhase, swimEffort;
         public bool grappling, grappleAttached;
         public Vector3 grappleTip;
@@ -34,10 +36,12 @@ namespace PryingEyes
              .U8(Mathf.Clamp(Mathf.RoundToInt(shotAge * 100f), 0, 255)).U8(Mathf.Clamp(Mathf.RoundToInt(hp * 255f), 0, 255)).U8(weapon)
              .U8(Mathf.Clamp(Mathf.RoundToInt((Mathf.Clamp(lean, -1f, 1f) + 1f) * 127.5f), 0, 255)).U8(Mathf.Clamp(Mathf.RoundToInt(sight * 100f), 0, 255))
              .U8(Mathf.Clamp(Mathf.RoundToInt(bleed * 8f), 0, 255)).U8(Mathf.Clamp(gun, 0, 255)).U8((ads ? 1 : 0) | (reloading ? 2 : 0) | (riding ? 4 : 0) | ((bike & 15) << 3) | (climbing ? 128 : 0))
-             .U8(CoopProtocol.QuantYaw(heading)).U8((gliding ? 1 : 0) | (swimming ? 2 : 0) | (grappling ? 4 : 0) | (grappleAttached ? 8 : 0));
+             .U8(CoopProtocol.QuantYaw(heading)).U8((gliding ? 1 : 0) | (swimming ? 2 : 0) | (grappling ? 4 : 0) | (grappleAttached ? 8 : 0)
+                | (sliding ? 16 : 0) | (mantle.active ? 32 : 0) | (mantle.vault ? 64 : 0) | (mantle.rightLeads ? 128 : 0));
             if (swimming)
                 w.U8(Mathf.FloorToInt(Mathf.Repeat(swimPhase, 1f) * 256f)).U8(Mathf.RoundToInt(Mathf.Clamp01(swimEffort) * 255f));
             if (grappling) w.V3(grappleTip);
+            if (mantle.active) w.U8(Mathf.RoundToInt(Mathf.Clamp01(mantle.phase) * 255f)).V3(mantle.edge);
         }
 
         public static PlayerNet Read(ref NetReader r)
@@ -68,12 +72,21 @@ namespace PryingEyes
             s.swimming = (traversal & 2) != 0;
             s.grappling = (traversal & 4) != 0;
             s.grappleAttached = (traversal & 8) != 0;
+            s.sliding = (traversal & 16) != 0;
+            s.mantle.active = (traversal & 32) != 0;
+            s.mantle.vault = (traversal & 64) != 0;
+            s.mantle.rightLeads = (traversal & 128) != 0;
             if (s.swimming)
             {
                 s.swimPhase = r.U8() / 256f;
                 s.swimEffort = r.U8() / 255f;
             }
             if (s.grappling) s.grappleTip = r.V3();
+            if (s.mantle.active)
+            {
+                s.mantle.phase = r.U8() / 255f;
+                s.mantle.edge = r.V3();
+            }
             return s;
         }
     }
@@ -291,6 +304,8 @@ namespace PryingEyes
             bool first = !hasState;
             float grappleLimit = PlayerController.GrappleRange + 5f;
             s.grappling &= (s.grappleTip - s.pos).sqrMagnitude < grappleLimit * grappleLimit;
+            if (s.mantle.active && !(Deserto.DesertMode.Active && (s.mantle.edge - s.pos).sqrMagnitude < 16f))
+                s.mantle = default;
             if (s.grappling && (!last.grappling || s.epoch != last.epoch || (grappleTip - s.grappleTip).sqrMagnitude > 18f * 18f))
                 grappleTip = s.grappleTip;
             last = s; hasState = true; lastStateTime = Time.unscaledTime;
@@ -322,7 +337,7 @@ namespace PryingEyes
             TickBike(dt, before);
             // in sella il corpo guarda dove punta la moto (lo sguardo, e con lui il fascio della torcia, puo' essere altrove)
             transform.rotation = Quaternion.Euler(0f, last.riding && bikeHeadingInit ? bikeHeadingDeg :
-                last.climbing || last.swimming ? last.heading * Mathf.Rad2Deg : yawDeg, 0f);
+                last.climbing || last.mantle.active || last.swimming ? last.heading * Mathf.Rad2Deg : yawDeg, 0f);
             if (last.alive && !last.downed && !last.riding && last.grappling)
             {
                 grappleTip = Vector3.Lerp(grappleTip, last.grappleTip, 1f - Mathf.Exp(-28f * dt));
@@ -407,8 +422,12 @@ namespace PryingEyes
             if (pb != null) { inp.gripLeft = pb.GripWorld(0); inp.gripRight = pb.GripWorld(1); pb.FillSeat(ref inp); }
             inp.crouch = last.crouch && !last.riding; inp.sprint = last.sprint && !last.riding;
             inp.alive = last.alive; inp.downed = last.downed;
-            inp.grounded = last.climbing || (!last.grappleAttached && Mathf.Abs(vel.y) < 2.5f);
+            inp.grounded = last.climbing || last.mantle.active || (!last.grappleAttached && Mathf.Abs(vel.y) < 2.5f);
             inp.climb = last.climbing ? 1f : 0f;
+            inp.sliding = last.sliding && !last.riding;
+            float priorPhase = inp.mantle.active ? inp.mantle.phase : last.mantle.phase;
+            inp.mantle = last.mantle;
+            if (inp.mantle.active) inp.mantle.phase = Mathf.MoveTowards(priorPhase, last.mantle.phase, dt * 4.6f);
             inp.gliding = last.gliding;
             bool wasSwimming = inp.swimming;
             inp.swimming = last.swimming;

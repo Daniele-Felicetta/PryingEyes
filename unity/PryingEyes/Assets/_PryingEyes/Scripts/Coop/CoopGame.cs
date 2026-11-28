@@ -376,6 +376,8 @@ namespace PryingEyes
             s.pos = pl.transform.position; s.yaw = pl.yaw; s.pitch = pl.pitch;
             s.alive = pl.alive; s.crouch = pl.IsCrouching || pl.Riding; s.sprint = pl.IsSprinting;
             s.climbing = pl.OnClimbWall;
+            s.sliding = pl.IsSliding && !pl.Riding;
+            s.mantle = pl.MantleVisual;
             s.gliding = pl.Gliding;
             s.swimming = pl.Swimming;
             s.swimPhase = pl.SwimPhase;
@@ -384,7 +386,7 @@ namespace PryingEyes
             s.grappleAttached = pl.GrappleAttached;
             s.grappleTip = pl.GrappleTip;
             s.riding = pl.Riding;
-            s.heading = pl.Riding ? pl.RideHeading : pl.OnClimbWall ? pl.ClimbWallYaw : pl.Swimming ? pl.SwimYaw : pl.yaw;
+            s.heading = pl.Riding ? pl.RideHeading : pl.OnClimbWall ? pl.ClimbWallYaw : pl.Mantling ? pl.MantleYaw : pl.Swimming ? pl.SwimYaw : pl.yaw;
             s.bike = pl.Riding && pl.Bike != null ? Deserto.DesertBikeDefs.NetCode(pl.Bike.Def, pl.RideGrounded) : 0;          // e quale moto e' (pe-coop-37)
             s.torch = Torch.I != null && Torch.I.Lit;
             s.speedH = pl.SpeedH;
@@ -396,7 +398,7 @@ namespace PryingEyes
             s.weapon = pl.weapon != null ? Mathf.Clamp(pl.weapon.SlotIndex, 0, 255) : 0;
             s.downed = pl.Downed; s.bleed = pl.Downed ? pl.BleedLeft : 0f;
             var gun = pl.weapon;
-            s.gun = gun != null && !pl.OnClimbWall && !pl.Gliding && !pl.Swimming ? Mathf.Clamp(gun.CurrentIndex, 0, 254) : 255;
+            s.gun = gun != null && !pl.OnClimbWall && !pl.Mantling && !pl.Gliding && !pl.Swimming ? Mathf.Clamp(gun.CurrentIndex, 0, 254) : 255;
             s.ads = gun != null && gun.ads > 0.5f; s.reloading = gun != null && gun.reloading;
             return s;
         }

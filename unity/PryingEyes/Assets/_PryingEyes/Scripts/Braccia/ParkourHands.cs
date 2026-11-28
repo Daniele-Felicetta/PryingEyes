@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using PryingEyes.Deserto;
 
 namespace PryingEyes
 {
@@ -179,18 +180,21 @@ namespace PryingEyes
                     PoseArm(i, HandPoses.Open, dt);
                     continue;
                 }
-                Vector3 palm = edge + across * (side * 0.17f);
-                if (Physics.Raycast(palm + Vector3.up * 0.16f, Vector3.down, out var top,
-                    0.24f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) && top.normal.y > 0.75f)
-                    palm = top.point;
-                else palm = edge;
+                Vector3 palm = LedgePalm(edge, across * side);
                 var rotation = Quaternion.LookRotation(direction, Vector3.up);
                 Vector3 target = palm + Vector3.up * 0.027f - rotation * gloves[i].PalmCenter;
-                float plant = reach * (1f - release);
+                float plant = ParkourPace.MantlePlant(progress, vault, lead);
                 wrists[i].SetPositionAndRotation(Vector3.Lerp(rest, target, plant),
                     Quaternion.Slerp(root.rotation * Quaternion.Euler(-30f, 0f, side * 10f), rotation, plant));
                 PoseArm(i, HandPose.Lerp(HandPoses.Relaxed, HandPoses.Flat, plant), dt);
             }
+        }
+
+        internal static Vector3 LedgePalm(Vector3 edge, Vector3 outward)
+        {
+            Vector3 palm = edge + outward * 0.17f;
+            return Physics.Raycast(palm + Vector3.up * 0.16f, Vector3.down, out var top,
+                0.24f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) && top.normal.y > 0.75f ? top.point : edge;
         }
 
         public void Tick(Vector3 previous, Vector3 hold, Vector3 previousNormal, Vector3 wallNormal,

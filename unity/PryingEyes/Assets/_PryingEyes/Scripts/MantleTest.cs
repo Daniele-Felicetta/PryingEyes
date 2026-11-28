@@ -11,6 +11,7 @@ namespace PryingEyes
     /// <summary>Traversal against real colliders. Run with and without -deserto to verify parkour and slides in both modes.</summary>
     public sealed class MantleTest : PlayerTest
     {
+        SeatAvatar avatar;
         protected override string Suite { get { return "mantletest"; } }
         protected override string PhotoFlag { get { return "-mantleshots"; } }
         protected override string OutFolder { get { return "scavalco"; } }
@@ -53,10 +54,50 @@ namespace PryingEyes
             player.invulnerable = true;
             float yawF = Mathf.Atan2(forward.x, forward.z);
             player.yaw = yawF;
+            avatar = SeatAvatar.CreateOwn(player, 0);
+            Check("the traversal test has an articulated avatar", avatar.Body != null);
+            WireTraversal();
             if (desert) yield return DesertMantles(player, arena, forward, yawF);
             else yield return StandardJump(player, arena, forward);
             yield return Slides(player, arena, forward);
+            Destroy(avatar.gameObject);
             player.invulnerable = false;
+        }
+
+        void WireTraversal()
+        {
+            var pose = new MantlePose { active = true, vault = true, rightLeads = true, phase = 0.41f, edge = new Vector3(7f, 2f, -4f) };
+            var writer = new NetWriter();
+            new PlayerNet { sliding = true, speedH = 5.3f }.Write(writer);
+            new PlayerNet { mantle = pose, heading = 0.65f }.Write(writer);
+            new PlayerNet { gun = 19 }.Write(writer);
+            var reader = new NetReader(writer.ToArray());
+            var slide = PlayerNet.Read(ref reader);
+            var mantle = PlayerNet.Read(ref reader);
+            var next = PlayerNet.Read(ref reader);
+            Check("the slide and mantle poses round-trip without consuming the next snapshot", reader.Ok && reader.Left == 0 &&
+                slide.sliding && !slide.mantle.active && mantle.mantle.active && mantle.mantle.vault && mantle.mantle.rightLeads &&
+                Mathf.Abs(mantle.mantle.phase - pose.phase) < 0.005f && mantle.mantle.edge == pose.edge && next.gun == 19);
+        }
+
+        void BodyPhoto(string name, PlayerController player, Vector3 forward)
+        {
+            if (!Photos || avatar.Body == null) return;
+            var review = new GameObject("Traversal review camera").AddComponent<Camera>();
+            review.CopyFrom(player.cam.GetComponent<Camera>());
+            review.enabled = false;
+            review.cullingMask = (review.cullingMask & ~(1 << Seats.ViewLayer)) | (1 << avatar.Layer);
+            review.fieldOfView = 44f;
+            Vector3 feet = player.transform.position;
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            Vector3 focus = feet + Vector3.up * 0.78f;
+            Vector3 offset = side * 3.1f + forward * 0.32f + Vector3.up * 0.37f;
+            if (Physics.SphereCast(focus, 0.18f, offset.normalized, out _, offset.magnitude,
+                HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                offset -= side * 6.2f;
+            review.transform.SetPositionAndRotation(focus + offset, Quaternion.LookRotation(-offset));
+            GameManager.CamShot(PhotoPath(name), review, false);
+            DestroyImmediate(review.gameObject);
         }
 
         static bool FindCathedralLane(out Vector3 arena, out Vector3 forward)
@@ -118,6 +159,7 @@ namespace PryingEyes
             Check("davanti al tavolo da 90 cm si sale sopra", ok && !player.LastMantleVault);
             yield return new WaitForSeconds(0.18f);
             Photo("tavolo");
+            BodyPhoto("mantle_body", player, forward);
             float took = 9f;
             yield return Over(player, t => took = t + 0.18f);
             Vector3 p = player.transform.position;
@@ -136,10 +178,28 @@ namespace PryingEyes
             yield return null; yield return null;
             ok = player.TryMantle(forward);
             Check("davanti al muretto da 1 m (25 cm) si scavalca", ok && player.LastMantleVault);
-            yield return new WaitForSeconds(0.17f);
+            float start = Time.time;
+            float reach = 10f;
+            bool plantedUnarmed = false;
+            while (player.Mantling && player.MantleVisual.phase < 0.47f)
+            {
+                var body = avatar.Body;
+                var pose = player.MantleVisual;
+                if (body != null && pose.phase > 0.28f && body.input.mantle.active)
+                {
+                    var hand = pose.rightLeads ? body.RightHand : body.LeftHand;
+                    Vector3 edge = ParkourHands.LedgePalm(pose.edge, (pose.rightLeads ? 1f : -1f) * avatar.transform.right);
+                    reach = Mathf.Min(reach, Vector3.Distance(hand.position, edge));
+                    plantedUnarmed |= !body.HasWeapon;
+                }
+                yield return null;
+            }
+            Check("the avatar frees its hands and reaches the vault edge", plantedUnarmed && reach < 0.21f, $"{reach:F2} m from the edge");
             Photo("muretto");
+            BodyPhoto("vault_body", player, forward);
+            float elapsed = Time.time - start;
             took = 9f;
-            yield return Over(player, t => took = t + 0.17f);
+            yield return Over(player, t => took = t + elapsed);
             p = player.transform.position;
             along = Vector3.Dot(p - (arena + forward * 1.2f), forward);
             Check($"in {took:F2} s, a terra dall'altra parte (quota {p.y - arena.y:F2} m, {along:F2} m oltre)",
@@ -197,12 +257,18 @@ namespace PryingEyes
         {
             var stop = Box("End of the slide lane", arena + forward * 0.75f, new Vector3(2f, 2.2f, 0.22f), forward);
             yield return SprintIn(player, arena, forward);
+            float standing = avatar.Body != null ? avatar.Body.Hips.position.y - avatar.transform.position.y : 0f;
             PlayerController.botCrouch = true;
             yield return null;
             yield return null;
             Check("sprint to crouch enters a low slide at approach speed",
                 player.IsSliding && player.SpeedH > 4.4f && player.BodyHeight <= player.heightCrouch + 0.03f);
-            if (Photos) { yield return new WaitForSeconds(0.18f); Photo("slide"); }
+            yield return new WaitForSeconds(0.18f);
+            var body = avatar.Body;
+            Check("the sliding avatar lowers its hips while keeping the weapon", body != null &&
+                body.input.sliding && body.HasWeapon && standing - (body.Hips.position.y - avatar.transform.position.y) > 0.23f);
+            Photo("slide");
+            BodyPhoto("slide_body", player, forward);
             float end = Time.time + 0.95f;
             while (player.IsSliding && Time.time < end) yield return null;
             Check("a head-on wall ends the slide and removes horizontal momentum",

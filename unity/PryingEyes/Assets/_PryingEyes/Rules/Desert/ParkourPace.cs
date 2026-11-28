@@ -44,5 +44,21 @@ namespace PryingEyes.Deserto
             float drag = (1.4f + 3.7f * progress) * traction;
             return Math.Max(0f, Math.Min(Math.Max(speed, sprint * 1.45f), speed + (gravity * slope - drag) * dt));
         }
+
+        public static float MantleTuck(float phase) => Ease(phase / 0.30f) * Ease((1f - phase) / 0.23f);
+
+        public static float MantlePlant(float phase, bool vault, bool lead)
+        {
+            if (vault && !lead) return 0f;
+            float start = lead ? 0.03f : 0.12f;
+            float release = vault ? 0.47f : 0.53f;
+            return Ease((phase - start) / (0.31f - start)) * Ease((0.82f - phase) / (0.82f - release));
+        }
+
+        static float Ease(float t)
+        {
+            t = Math.Max(0f, Math.Min(1f, t));
+            return t * t * (3f - 2f * t);
+        }
     }
 }

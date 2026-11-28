@@ -65,7 +65,8 @@ Standard play uses the regular jump.
 - **Climb** onto a flat top with room for the body. The player stays crouched when headroom is low and lands slower than after a vault.
 - The crouched capsule must fit along the entire route. A new obstruction interrupts the move and returns control at the last clear spot.
   The weapon lowers while one hand plants for a vault or both hands pull the body onto a ledge. The view pitches and rolls with the
-  motion comfort setting. Hand contact and landing have separate sounds.
+  motion comfort setting. Hand contact and landing have separate sounds. The survivor seen from outside uses the same hand contact
+  timing, folds the legs above the obstacle and settles on landing. Co-op peers receive the slide and the vault or mantle pose.
 - **Slide** in Standard and the Desert by crouching at sprint speed. Crouch just before landing to begin a slide on contact.
   In the Desert, a fast landing also gives an extra window to crouch and slide. Steering is gradual, drag builds over the slide,
   and downhill slopes carry speed further. A head-on impact ends the slide. Jump carries slide speed into the air. The camera

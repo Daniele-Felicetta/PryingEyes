@@ -175,6 +175,11 @@ static class Program
         float ice = ParkourPace.SlideSpeed(6f, 0.5f, 0.29f, 0f, 17.5f, 5.9f, 0.1f);
         Check("SLIDE_DRAG_AND_SLOPE_SHAPE_SPEED", uphill < flat && flat < ice && ice < downhill,
             $"{uphill:F2} uphill, {flat:F2} flat, {ice:F2} on ice, {downhill:F2} downhill");
+        Check("MANTLE_POSE_TUCKS_AND_RELEASES_THE_RIGHT_HANDS",
+            ParkourPace.MantleTuck(0f) == 0f && ParkourPace.MantleTuck(0.5f) == 1f && ParkourPace.MantleTuck(1f) == 0f &&
+            ParkourPace.MantlePlant(0.4f, true, true) == 1f && ParkourPace.MantlePlant(0.4f, true, false) == 0f &&
+            ParkourPace.MantlePlant(0.4f, false, false) == 1f && ParkourPace.MantlePlant(0.84f, false, true) == 0f,
+            "one hand plants for a vault, both for a mantle, then the arms and legs release");
     }
 
     static void Grapple()
