@@ -90,7 +90,7 @@ namespace PryingEyes.Proc
             var biome = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
             string route = DesertWorld.DistToCathedral(p.x, p.z) < 125f ?
                 "A est la foresta, a nord i ghiacci, a ovest le praterie" :
-                "Torri e catacombe custodiscono i boss; i libri e le armi buone stanno nella cattedrale";
+                "Le catacombe custodiscono i boss, le torri i tesori rari; i libri e le armi buone stanno nella cattedrale";
             string land = biome == Biome.Desert ? "" : "  ·  " + DesertMode.BiomeName(biome);
             return $"{h:00}:{m:00}  ·  {phase}{land}{where}\n<color=#b8ae9c>{route}</color>";
         }

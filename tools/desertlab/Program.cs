@@ -759,7 +759,7 @@ static class Program
             bool church = i % 3 == 0;
             var theme = i % 2 == 0 ? Theme.Albergo : Theme.Sanatorio;
             bool tower = i % 4 != 3;
-            int entrance = tower ? 0 : levels - 1, boss = tower ? levels - 1 : 0;
+            int entrance = tower ? 0 : levels - 1, boss = tower ? -1 : 0;      // a tower has no boss level (what is rare is found on its floors)
             int seed = rng.Next(1, 1 << 28);
             Plan stairAt = null;
             for (int l = 0; l < levels; l++)
@@ -797,7 +797,7 @@ static class Program
         Check("STACK_STAIR_ROOM_ALIGNED", align == 0, "the stair room is at the same place and size on every level");
         Check("STACK_EVERY_ROOM_REACHABLE", unreachable == 0, "all seven rooms of a level are reachable from the stair room");
         Check("STACK_ENTRANCE_DOOR", noEntrance == 0, "the entrance level has a door to the sand");
-        Check("STACK_BOSS_HALL_MARKED", noBoss == 0, "only the boss level's hall is of type Boss");
+        Check("STACK_BOSS_HALL_MARKED", noBoss == 0, "only a catacomb's deepest hall is of type Boss, a tower's halls never are");
     }
 
     // ------------------------------------------------------------------ the world of sites
@@ -854,9 +854,9 @@ static class Program
             if (!s.IsStack) continue;
             stacks++;
             tallest = Math.Max(tallest, s.LevelCount);
-            if (s.IsTower ? s.boss == s.LevelCount - 1 && s.entrance == 0 : s.boss == 0 && s.entrance == s.LevelCount - 1) bossOk++;
+            if (s.IsTower ? s.boss == -1 && s.entrance == 0 : s.boss == 0 && s.entrance == s.LevelCount - 1) bossOk++;
         }
-        Check("WORLD_BOSSES_AT_THE_END", stacks > 0 && bossOk == stacks, $"{stacks} towers and catacombs, tallest {tallest} levels ({tallest * PlanGen.LevelHeight:F0} m)");
+        Check("WORLD_BOSSES_ONLY_IN_CATACOMBS", stacks > 0 && bossOk == stacks, $"{stacks} towers and catacombs, tallest {tallest} levels ({tallest * PlanGen.LevelHeight:F0} m): no boss in a tower, one at the bottom of a catacomb");
         Check("WORLD_TOWERS_TALLER_THAN_THE_GAME", tallest > 8, $"a tower of {tallest} floors (the standard branches have 3 levels each)");
         // the same seed makes the same world
         var again = new List<string>();

@@ -26,7 +26,7 @@ namespace PryingEyes.Deserto
         public float fx0, fz0, fx1, fz1;    // footprint (m)
         public Plan plan;                   // a building: in world decimetres
         public Plan[] levels;               // a tower or a catacomb: level 0 is the lowest one
-        public int entrance, boss;          // which level is the door on, which holds the boss
+        public int entrance, boss;          // which level is the door on, which holds the boss (-1: none, as in a tower)
         public Theme theme;
         public bool church;
         /// <summary>Where the stack's local coordinates (dm) were moved to land on the site: the stair room of every level sits at (stackDx, stackDz).</summary>
@@ -665,7 +665,7 @@ namespace PryingEyes.Deserto
             return true;
         }
 
-        /// <summary>A tower (7 to 14 floors, the boss on the top one) or the mausoleum over a catacomb (3 to 5 levels, the boss on the deepest).</summary>
+        /// <summary>A tower (7 to 14 floors, no boss: rare finds between its floors) or the mausoleum over a catacomb (3 to 5 levels, the boss on the deepest).</summary>
         static bool MakeStack(Site s, Rng r)
         {
             bool tower = s.kind == SiteKind.Torre;
@@ -673,7 +673,7 @@ namespace PryingEyes.Deserto
             s.church = !tower || r.Chance(0.25);
             s.theme = tower && !s.church ? (r.Chance(0.5) ? Theme.Albergo : Theme.Sanatorio) : Theme.Albergo;
             s.entrance = tower ? 0 : n - 1;
-            s.boss = tower ? n - 1 : 0;
+            s.boss = tower ? -1 : 0;        // a tower has no boss (what is rare is found on its floors: SiteRt.RareFinds); a catacomb keeps its boss on the deepest level
             s.levels = new Plan[n];
             bool broken = s.state == BuildingState.Ruin;
             for (int i = 0; i < n; i++)

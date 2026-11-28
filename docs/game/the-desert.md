@@ -5,7 +5,8 @@ desert**. A huge, almost endless, procedural desert; the game becomes open world
 the cathedral you already have, go down its steps and put your feet on the sand at the beginning of a day. Around you stand small and large
 buildings made of the rooms of the floors, but pulled apart: some whole, some broken, some split in pieces, some falling apart. There are towers
 with more floors than any branch of the standard game, seen from below as they really are, and entrances that lead down to catacombs. The
-bosses wait on the last floor of the towers and the catacombs. The perk books and the weapon consecration are in the cathedral, to unlock with
+bosses wait at the bottom of the catacombs; the towers have none, but rare things are found between their floors (28 November 2026: see "The towers and the
+dungeons" below). The perk books and the weapon consecration are in the cathedral, to unlock with
 enough cathedral resources. Out there only poor, common weapons are found; every other weapon is in the cathedral, for twice the points. In the
 rooms, the buildings and out in the open there are only weapons, points, ammunition, medikits and essence.
 
@@ -80,8 +81,9 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    and white rocks). The borders blend over 160 m. On top of the land stand the **buttes**: lone rocks of layered stone, 28 to 95 m tall, with a flat top, walls
    that are nearly vertical and a skirt of rubble round the foot, one at most in a square of 900 m (four squares in five in the badlands, one in four to one in
    five elsewhere, hardly any in the hamlets), never within 250 m of the cathedral and never under a place: a mark on the horizon to walk to.
-5. **Towers and catacombs are stacks of levels** joined by a stair room with two flights; the **boss** is in the hall of the last level (the top
-   of a tower, the bottom of the catacombs). Which branch's boss it is, and so which trophy it leaves, depends on the place. When it falls its
+5. **Towers and catacombs are stacks of levels** joined by a stair room with two flights. The **boss** is in the hall of the last level of a
+   catacomb (its bottom); **a tower has none** (28 November 2026): what is rare is found on its floors (see "The towers and the dungeons"). Which
+   branch's boss it is, and so which trophy it leaves, depends on the place. When it falls its
    **trophy goes straight into the cathedral's store** (three of its resource and the usual common and rare ones) and the place never puts it
    back in this game.
 

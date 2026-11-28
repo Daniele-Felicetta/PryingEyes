@@ -5,7 +5,8 @@ using UnityEngine.Rendering;
 
 namespace PryingEyes.Deserto
 {
-    public enum PickKind { Points, Ammo, Medikit, Essence }
+    /// <summary>Relic = il cimelio delle torri: una risorsa rara (brace, cuori o sangue) che va subito nel magazzino della cattedrale.</summary>
+    public enum PickKind { Points, Ammo, Medikit, Essence, Relic }
 
     /// <summary>Quello che si trova nel deserto, nelle stanze e in giro (oltre alle armi, che sono pannelli): punti (monete d'oro), munizioni (una
     /// cassetta), medikit (una scatola bianca con la croce rossa) ed essenza (un cristallo che brilla, la risorsa della mano sinistra). Si prende
@@ -16,6 +17,8 @@ namespace PryingEyes.Deserto
         public PickKind kind;
         public int amount;
         public long memory;
+        /// <summary>Del cimelio: quale risorsa rara (Risorse.Brace, Cuori o Sangue); 'amount' ne e' la quantita'.</summary>
+        [System.NonSerialized] public string resource;
         const float Reach = 1.6f, Hover = 0.42f;
 
         float phase;
@@ -33,6 +36,7 @@ namespace PryingEyes.Deserto
                 case PickKind.Points: return new Color(1f, 0.78f, 0.24f);
                 case PickKind.Ammo: return new Color(1f, 0.55f, 0.18f);
                 case PickKind.Medikit: return new Color(1f, 0.20f, 0.22f);
+                case PickKind.Relic: return new Color(0.78f, 0.44f, 1f);
                 default: return new Color(0.34f, 0.82f, 1f);
             }
         }
@@ -82,6 +86,14 @@ namespace PryingEyes.Deserto
                     Part(PrimitiveType.Cube, Vector3.zero, new Vector3(0.09f, 0.26f, 0.09f), Mat("cristallo", col, 0f, 0.9f, 2.6f), new Vector3(0f, 45f, 14f));
                     Part(PrimitiveType.Cube, new Vector3(0.06f, -0.04f, 0.02f), new Vector3(0.06f, 0.17f, 0.06f), Mat("cristallo", col, 0f, 0.9f, 2.6f), new Vector3(0f, 20f, -30f));
                     Part(PrimitiveType.Cube, new Vector3(-0.05f, -0.05f, -0.03f), new Vector3(0.05f, 0.14f, 0.05f), Mat("cristallo", col, 0f, 0.9f, 2.6f), new Vector3(20f, 70f, 24f));
+                    break;
+                case PickKind.Relic:
+                    // un cofanetto di bronzo dorato con un coperchio a due falde e una gemma viola che brilla sopra: il cimelio di una torre
+                    Part(PrimitiveType.Cube, Vector3.zero, new Vector3(0.34f, 0.17f, 0.20f), Mat("reliquiario", new Color(0.62f, 0.46f, 0.16f), 0.95f, 0.65f, 0f), Vector3.zero);
+                    Part(PrimitiveType.Cube, new Vector3(0f, 0.115f, 0f), new Vector3(0.36f, 0.06f, 0.14f), Mat("reliquiario", new Color(0.62f, 0.46f, 0.16f), 0.95f, 0.65f, 0f), new Vector3(0f, 0f, 0f));
+                    Part(PrimitiveType.Cube, new Vector3(0f, 0.165f, 0f), new Vector3(0.40f, 0.03f, 0.08f), Mat("reliquiario", new Color(0.62f, 0.46f, 0.16f), 0.95f, 0.65f, 0f), Vector3.zero);
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 0.25f, 0f), new Vector3(0.13f, 0.13f, 0.13f), Mat("gemma", col, 0f, 0.95f, 2.8f), Vector3.zero);
+                    Part(PrimitiveType.Cube, new Vector3(0f, 0.0f, 0.101f), new Vector3(0.10f, 0.06f, 0.012f), Mat("gemma", col, 0f, 0.95f, 2.4f), Vector3.zero);
                     break;
             }
             BuildBeam(col);
@@ -194,6 +206,13 @@ namespace PryingEyes.Deserto
                 case PickKind.Medikit:
                     pl.Heal(amount);
                     text = $"Medikit: +{amount} vita";
+                    break;
+                case PickKind.Relic:
+                    {
+                        var got = Production.Economy.Bundle.One(resource ?? PryingEyes.Cattedrale.Risorse.Brace, Mathf.Max(1, amount));
+                        PryingEyes.Cattedrale.Fabbrica.Raccogli(got);          // nel deserto il bottino va dritto nel magazzino della cattedrale
+                        text = "Cimelio: " + PryingEyes.Cattedrale.Risorse.Testo(got) + ", al sicuro nella cattedrale";
+                    }
                     break;
                 default:
                     var a = pl.Arcana;

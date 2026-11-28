@@ -79,7 +79,7 @@ namespace PryingEyes
         {
             var list = new List<Site>();
             DesertWorld.SitesNear(0f, 0f, 1500f, list);
-            foreach (var s in list) if (s != null && s.IsStack) return s;
+            foreach (var s in list) if (s != null && s.IsStack && s.boss >= 0) return s;          // una torre non ha boss: serve una catacomba
             return null;
         }
 
