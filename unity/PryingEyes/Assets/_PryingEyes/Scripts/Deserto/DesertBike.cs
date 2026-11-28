@@ -38,6 +38,9 @@ namespace PryingEyes.Deserto
         float lastSpeed, lastThrottle, lastHs;
         bool lastBoost, lastBrake, lastGrounded = true, settled, lit;
         bool exteriorCamera;
+        bool coasting;                  // nobody on it and still rolling, after its rider leapt off (BikeJump): no collider and no prompt until it stands still
+        float coastT;
+        Vector3 coastVel;
         Vector3 lastVel;
         DesertTracks.Pen penRear, penFront;                 // i nastri di traccia delle due ruote (DesertTracks): si spezzano quando la moto si ferma, si stacca o si parcheggia
 
@@ -65,6 +68,9 @@ namespace PryingEyes.Deserto
         /// <summary>Per le prove: posata sul terreno vero, e il collider da parcheggiata acceso.</summary>
         public bool Settled => settled;
         public bool ColliderOn => box != null && box.enabled;
+        /// <summary>Rolls on by itself after the rider leapt off, slowing down (BikeJump.CoastDeceleration); until it stops it has no collider and cannot be mounted. For the tests and for Mount.</summary>
+        public bool Coasting => coasting;
+        public float CoastSpeed => coasting ? coastVel.magnitude : 0f;
         /// <summary>Il corpo di chi guida un'altra moto attraversa (on) o urta di nuovo (off) questa moto parcheggiata. Serve allo schermo condiviso: i garage dei posti stanno uno dietro l'altro (stessa x, una
         /// fila ogni 3,4 m verso sud) e la moto del posto davanti sbarrerebbe l'uscita a quello dietro. Dice se ha potuto (il collider c'e' e il controller e' acceso).</summary>
         public bool GhostFor(CharacterController other, bool on)
@@ -146,7 +152,7 @@ namespace PryingEyes.Deserto
         // ------------------------------------------------------------------ IInteract: salire
         public Vector3 Point => transform.position + Vector3.up * 0.8f;
         public float Radius => 3.1f;
-        public string Prompt => rider == null && !puppet ? (Def.IsPlane ? "Sali sul Libeccio" : Def.Starter ? "Sali in moto" : "Sali sulla " + Def.name) : null;
+        public string Prompt => rider == null && !puppet && !coasting ? (Def.IsPlane ? "Sali sul Libeccio" : Def.Starter ? "Sali in moto" : "Sali sulla " + Def.name) : null;
 
         public void Use()
         {
@@ -161,6 +167,7 @@ namespace PryingEyes.Deserto
         public void Park(Vector3 feet, float heading)
         {
             rider = null;
+            coasting = false;
             penRear?.Lift(); penFront?.Lift();
             this.heading = heading;
             transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, heading * Mathf.Rad2Deg, 0f));
@@ -178,6 +185,51 @@ namespace PryingEyes.Deserto
             lastSpeed = lastThrottle = lastHs = 0f; lastBoost = lastBrake = false; lastVel = Vector3.zero;
         }
 
+        /// <summary>The rider leapt off (BikeJump): the bike does not stop on the spot, it goes on at the speed it had, slowing down, and parks itself where it stops. Until then it has no collider (the body of
+        /// the rider is still at its side) and nobody can mount it. The wheels leave tracks and dust as they did under the rider, the engine dies away.</summary>
+        public void BeginCoast(Vector3 feet, float headingRad, Vector3 velocity)
+        {
+            rider = null;
+            heading = headingRad;
+            transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, headingRad * Mathf.Rad2Deg, 0f));
+            coasting = true; coastT = 0f;
+            coastVel = new Vector3(velocity.x, 0f, velocity.z);
+            if (box != null) box.enabled = false;
+            if (rig != null) { rig.ShowArms(false); rig.SetScreens(true); }
+            settled = true;                 // it is on the ground already: no settling raycast while it rolls
+        }
+
+        /// <summary>One frame of the rolling bike: it slows down, follows the ground, stops against whatever is ahead (a wall, a rock, a steep dune) or at the edge of a drop, and parks when it is slow or
+        /// after BikeJump.CoastMaxTime.</summary>
+        void TickCoast(float dt)
+        {
+            dt = Mathf.Min(dt, 0.05f);
+            coastT += dt;
+            float speed = coastVel.magnitude;
+            Vector3 dir = speed > 0.01f ? coastVel / speed : new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
+            speed = Mathf.Max(0f, speed - BikeJump.CoastDeceleration(speed) * dt);
+            Vector3 at = transform.position;
+            bool stop = false;
+            float travel = speed * dt;
+            if (travel > 0f)
+            {
+                if (Physics.SphereCast(at + Vector3.up * 0.6f, 0.28f, dir, out _, travel + 0.35f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                {
+                    stop = true;
+                    if (speed > 5f) Impact(Mathf.Clamp01((speed - 4f) / 16f));
+                }
+                else
+                {
+                    Vector3 next = at + dir * travel;
+                    if (Ground(next, out float y, out _)) { next.y = y; at = next; }
+                    else stop = true;            // the edge of a drop: it stays at the edge
+                }
+            }
+            coastVel = stop ? Vector3.zero : dir * speed;
+            Pose(at, heading, true, coastVel, 0f, 0f, false, true, false, dt);
+            if (stop || speed < 0.6f || coastT >= BikeJump.CoastMaxTime) Park(transform.position, heading);
+        }
+
         /// <summary>La piazzola di questa moto: dove torna alla rinascita del suo giocatore (DesertBikes.ReturnHome) e se si perde nel vuoto.</summary>
         public void SetHome(Vector3 at, float heading) { home = at; homeHeading = heading; }
 
@@ -185,6 +237,7 @@ namespace PryingEyes.Deserto
         public void Take(PlayerController p)
         {
             rider = p;
+            coasting = false;
             exteriorCamera = false;
             DesertBikes.NoteRide(this);
             penRear?.Lift(); penFront?.Lift();
@@ -316,6 +369,7 @@ namespace PryingEyes.Deserto
             UpdateAudio(dt, use);
             UpdateLights(dt, use);
             if (use) return;
+            if (coasting) { TickCoast(dt); return; }
             // parcheggiata: si ricorda a chi guarda (Interact.Clear la dimentica a certi cambi di scena) e si posa sul terreno vero appena c'e'
             interactT -= dt;
             if (interactT <= 0f) { interactT = 1f; Interact.Add(this); }

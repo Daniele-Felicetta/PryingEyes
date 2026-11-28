@@ -82,9 +82,22 @@ namespace PryingEyes.Deserto
             Check("parkour: sideways movement rounds a solid outside corner", pl.OnClimbWall && pl.transform.position.z > outerCorner + 0.48f &&
                 pl.transform.position.x < blockEdge - 0.16f, pl.transform.position.ToString("F2"));
             yield return ApproachClimb(blockEdge, block.transform.position.z, deckY);
+            float climbFrom = Time.time;
             yield return WaitFor(() => !pl.OnClimbWall && pl.transform.position.y > deckY + 3f, 5f);
+            float walkingClimb = Time.time - climbFrom;
             Check("parkour: holding forward pulls onto a generic ledge", !pl.OnClimbWall && pl.transform.position.y > deckY + 3f &&
                 pl.transform.position.x < blockEdge - 0.4f, pl.transform.position.ToString("F2"));
+            StopClimbBot();
+
+            // the same climb with the run key held takes less time (ParkourPace.HurryScale: the moves, never the catch)
+            pl.parkourTestHurry = true;
+            yield return ApproachClimb(blockEdge, block.transform.position.z, deckY);
+            climbFrom = Time.time;
+            yield return WaitFor(() => !pl.OnClimbWall && pl.transform.position.y > deckY + 3f, 5f);
+            float hurriedClimb = Time.time - climbFrom;
+            pl.parkourTestHurry = false;
+            Check("parkour: the run key held pulls onto the same ledge in less time", !pl.OnClimbWall && pl.transform.position.y > deckY + 3f &&
+                pl.transform.position.x < blockEdge - 0.4f && hurriedClimb < walkingClimb * 0.86f, $"{hurriedClimb:F2} s hurried against {walkingClimb:F2} s");
             StopClimbBot();
             Destroy(block);
             Destroy(deck);
@@ -226,8 +239,13 @@ namespace PryingEyes.Deserto
             pl.parkourTestGlide = true;
             yield return WaitFor(() => pl.Gliding, 1.6f);
             bool opened = pl.Gliding;
-            yield return WaitFor(() => cc.isGrounded, 5f);
+            float touchSpeed = 0f, touchBy = Time.time + 5f;
+            int landingsBefore = pl.LandingCount;
+            while (!cc.isGrounded && Time.time < touchBy) { touchSpeed = pl.SpeedH; yield return null; }
             Check("parkour: landing folds the wingsuit even with jump held", opened && cc.isGrounded && !pl.Gliding);
+            yield return new WaitForSeconds(0.3f);
+            Check("parkour: a glide that lands is a landing and goes on as a run instead of stopping dead", pl.LandingCount > landingsBefore && touchSpeed > 8f && pl.SpeedH > touchSpeed * 0.4f,
+                $"{pl.LandingCount - landingsBefore} landings felt, {touchSpeed:F1} m/s at the touch, {pl.SpeedH:F1} m/s 0.3 s later");
 
             var target = GameObject.CreatePrimitive(PrimitiveType.Cube);
             target.transform.position = ground + Vector3.right * 12.5f + Vector3.up * 8f;
