@@ -212,10 +212,16 @@ namespace PryingEyes
             player.parkourTestJump = true;
             yield return null;
             ok = player.Mantling && player.LastMantleVault;
+            while (player.Mantling && player.MantleVisual.phase < 0.74f) yield return null;
+            PlayerController.botSprint = false;
+            PlayerController.botCrouch = true;
             yield return Over(player, _ => { });
             Check("a sprint vault carries momentum into its landing", ok && entrySpeed > 4.4f &&
                 player.SpeedH > entrySpeed * 0.85f && Vector3.Dot(player.transform.position - arena, forward) > 1.5f);
-            PlayerController.botSprint = false;
+            float slideDeadline = Time.time + 0.16f;
+            while (!player.IsSliding && Time.time < slideDeadline) yield return null;
+            Check("crouch during a fast vault starts a slide on landing", ok && player.IsSliding && player.SpeedH > 4.4f);
+            PlayerController.botCrouch = false;
             player.parkourTestDirection = null;
             DestroyImmediate(wall);
             Physics.SyncTransforms();

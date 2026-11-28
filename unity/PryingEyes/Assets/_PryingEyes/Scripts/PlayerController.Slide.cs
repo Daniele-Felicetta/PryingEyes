@@ -29,7 +29,8 @@ namespace PryingEyes
 
         void UpdateSlide(float dt, bool allowed, bool grounded, bool wantCrouch, bool sprintInput, float speed)
         {
-            if (!allowed || !wantCrouch || jumpBuf > 0f) slideBufferT = 0f;
+            bool canBuffer = allowed || (Mantling && mantleVault);
+            if (!canBuffer || !wantCrouch || jumpBuf > 0f) slideBufferT = 0f;
             else if (!slideCrouchHeld) slideBufferT = SlideBuffer;
             else slideBufferT -= dt;
             slideCrouchHeld = wantCrouch;

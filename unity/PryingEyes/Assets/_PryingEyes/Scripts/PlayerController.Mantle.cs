@@ -177,6 +177,7 @@ namespace PryingEyes
                 if (mantleExitSpeed > walk) landCarryT = Mathf.Max(landCarryT, 0.18f);
                 Synth.Step(Surface(), mantleVault ? 0.46f : 0.35f);
             }
+            else slideBufferT = 0f;
         }
     }
 }
