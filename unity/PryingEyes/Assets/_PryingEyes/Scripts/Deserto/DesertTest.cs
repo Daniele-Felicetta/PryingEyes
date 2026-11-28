@@ -309,6 +309,7 @@ namespace PryingEyes.Deserto
             if (Explicit("parkourwalls")) yield return Phase("parkourwalls", ParkourWalls());
             if (Wants("boss")) yield return Phase("boss", Boss());
             if (Wants("catacomba")) yield return Phase("catacomba", Catacomb());
+            if (Explicit("dungeon")) yield return Phase("dungeon", DungeonPhase());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());

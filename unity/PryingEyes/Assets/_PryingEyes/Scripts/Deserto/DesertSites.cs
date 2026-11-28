@@ -321,11 +321,14 @@ namespace PryingEyes.Deserto
 
             // una torre non ha boss: il premio e' salirla (cimeli e scrigni antichi tra i piani)
             if (site.IsTower) RareFinds(u, fi, plan, y, hall, danger);
+            // un dungeon: il cancello che porta ai piani, nella sala piu' grande
+            if (site.IsDungeon) PlaceGate(u, fi, plan, y, rng);
 
             // le guardie, e il boss: nascono quando la navmesh c'e' (SpawnPending). Le fa chi simula (da soli o l'ospite): sull'ospitato i nemici sono i pupazzi che l'ospite manda
             if (!Coop.Sim) return;
             var grng = new Rng(site.seed * 17 + u * 7919 + (int)(Time.realtimeSinceStartup * 10f));
             int guardsN = site.IsStack ? 3 + Mathf.RoundToInt(danger) + (bossUnit ? 1 : 0) : Mathf.Clamp(Mathf.RoundToInt(rooms.Count * 0.4f * Mathf.Sqrt(danger)), 1, 9);
+            if (site.IsDungeon) guardsN = Mathf.Max(1, guardsN / 2);          // la sfida e' dietro il cancello: la casa che lo custodisce ha la meta' delle guardie
             for (int i = 0; i < guardsN; i++)
             {
                 var room = rooms[grng.Range(0, rooms.Count)];
@@ -333,6 +336,58 @@ namespace PryingEyes.Deserto
             }
             if (bossUnit && hall != null && !DesertMode.BossesDown.Contains(DesertMode.Pack(site, u, 0)))
                 pending[u].Add(MakeGuard(grng, hall, y, danger, true));
+        }
+
+        // ------------------------------------------------------------------ il cancello di un dungeon
+        /// <summary>Il cancello (DungeonGate) appoggiato a un muro libero della sala piu' grande che ne ha uno: davanti a lui servono 5,4 m di larghezza e 3,2 di profondita' senza arredi, cosi' ci si
+        /// arriva e, a dungeon vinto, ci si riappare. Se nessuna sala ha un muro cosi' (non succede con gli edifici interi) sta in piedi in mezzo alla sala piu' grande.</summary>
+        void PlaceGate(int u, FloorInstance fi, Plan plan, float y, Rng rng)
+        {
+            var cands = new List<Room>();
+            foreach (var r in plan.rooms) if (Dressable(r) && !r.IsLift && r.kind != RoomKind.Corridoio && r.wallH >= 2.8f) cands.Add(r);
+            cands.Sort((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0)).CompareTo((a.x1 - a.x0) * (a.z1 - a.z0)));
+            foreach (var room in cands)
+            {
+                if (!GateSpot(plan, room, rng, y, out Vector3 pos, out Vector3 inward)) continue;
+                loot[u].Add(DungeonGate.Build(fi.root.transform, site, pos, inward, room.wallH).gameObject);
+                return;
+            }
+            if (cands.Count == 0) { Debug.LogWarning($"[PryingEyes] dungeon: {site} non ha una sala per il cancello"); return; }
+            var big = cands[0];
+            var mid = new Vector3(big.CenterX, y, big.CenterZ);
+            Debug.LogWarning($"[PryingEyes] dungeon: {site} non ha un muro libero per il cancello, sta in mezzo alla sala {big.id}");
+            loot[u].Add(DungeonGate.Build(fi.root.transform, site, mid, Vector3.forward, big.wallH).gameObject);
+        }
+
+        bool GateSpot(Plan plan, Room r, Rng rng, float yBase, out Vector3 pos, out Vector3 inward)
+        {
+            pos = Vector3.zero; inward = Vector3.forward;
+            float T = FloorBuilder.TH, half = DungeonGate.ClearW * 0.5f, depth = DungeonGate.ClearDepth;
+            var sides = new List<Side> { Side.S, Side.N, Side.W, Side.E };
+            for (int i = sides.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); var t = sides[i]; sides[i] = sides[j]; sides[j] = t; }
+            foreach (var s in sides)
+            {
+                bool ax = Plan.AlongX(s);
+                float inset = Mathf.Max(T + half, r.cornerRadius > 0f ? r.cornerRadius + half : 0f);
+                float lo = (ax ? r.x0 : r.z0) * 0.1f + inset, hi = (ax ? r.x1 : r.z1) * 0.1f - inset;
+                if (hi - lo < 0.2f) continue;
+                Vector3 inw = s == Side.S ? Vector3.forward : s == Side.N ? Vector3.back : s == Side.W ? Vector3.right : Vector3.left;
+                float face = s == Side.S ? r.z0 * 0.1f + T : s == Side.N ? r.z1 * 0.1f - T : s == Side.W ? r.x0 * 0.1f + T : r.x1 * 0.1f - T;
+                var ops = plan.OpeningsOn(r, s);
+                for (int tries = 0; tries < 40; tries++)
+                {
+                    float c = rng.Range(lo, hi);
+                    bool blocked = false;
+                    foreach (var o in ops) if (Mathf.Abs(c - o.center * 0.1f) < o.width * 0.05f + half + 0.3f) { blocked = true; break; }
+                    if (blocked) continue;
+                    Vector3 wp = ax ? new Vector3(c, yBase, face) : new Vector3(face, yBase, c);
+                    Vector3 centre = wp + inw * (depth * 0.5f + 0.15f) + Vector3.up * 1.6f;
+                    if (Physics.CheckBox(centre, new Vector3(half, 1.25f, depth * 0.5f), Quaternion.LookRotation(inw), HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                    pos = wp; inward = inw;
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ le cose rare delle torri

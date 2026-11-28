@@ -40,16 +40,18 @@ namespace PryingEyes.Proc
             yield return GoToHub(null, true, null, 0f, "IL DESERTO", "Scendi la scalinata: là fuori il giorno è appena cominciato.");
         }
 
-        /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi.</summary>
-        IEnumerator DesertWaitReady()
+        /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi. L'arrivo e' ai piedi della scalinata; uscendo da un
+        /// dungeon e' davanti al suo cancello ('at'), e allora si aspetta anche che il guscio dell'edificio ('shell') sia costruito.</summary>
+        IEnumerator DesertWaitReady(Vector3? at = null, Site shell = null)
         {
             float t = 0f;
-            var here = new Vector3(18f, 0f, -12f);
+            var here = at ?? new Vector3(18f, 0f, -12f);
             while (t < 25f)
             {
                 bool ground = DesertTerrain.I != null && DesertTerrain.I.Ready(here, 45f);
                 bool nav = DesertNav.ReadyAround(here, 40f);
-                if (ground && nav) break;
+                bool built = shell == null || (Desert != null && Desert.IsShellBuilt(shell));
+                if (ground && nav && built) break;
                 t += Time.unscaledDeltaTime;
                 yield return null;
             }

@@ -58,7 +58,7 @@ namespace PryingEyes.Proc
         {
             if (I != this) return;
             HotelNav.Clear();
-            if (DesertMode.Active) StopDesert();
+            if (DesertMode.Alive) StopDesert();          // anche dentro un dungeon (il deserto e' messo da parte ma la partita e' sua)
             if (Pista.PistaMode.Active) StopPista();
             I = null;
         }
@@ -231,13 +231,13 @@ namespace PryingEyes.Proc
                 cur.exit.lockedText = () => Catacombe.Attive ? (Rami.LivelloDelBoss(floor) ? $"IL CANCELLO È SIGILLATO — LO TIENE CHIUSO {Rami.BossDi(floor).bossTitolo.ToUpperInvariant()}" : "IL CANCELLO È SIGILLATO")
                     : SurvivalMode.Enabled ? "L'ASCENSORE È SIGILLATO" : $"L'ASCENSORE È SIGILLATO — CANDELE {lit}/{total}";
                 cur.exit.openText = () => !Catacombe.Attive ? "SCENDI CON L'ASCENSORE"
-                    : ReturnsUp ? "RISALI ALLA CATTEDRALE — la spedizione è compiuta"
+                    : ReturnsUp ? (dungeon != null ? "ESCI DAL DUNGEON — il boss è caduto" : "RISALI ALLA CATTEDRALE — la spedizione è compiuta")
                     : Rami.RamoDi(floor + 1) != Rami.RamoDi(floor) ? $"SCENDI: {Rami.Tutti[Rami.RamoDi(floor + 1)].nome.ToUpperInvariant()}"
                     : $"SCENDI AL LIVELLO {HUD.Roman(Rami.LivelloDi(floor + 1))}";
                 cur.exit.onEnter = () =>
                 {
                     if (transitioning) return;
-                    if (ReturnsUp) { ReturnToCathedral(); return; }       // il boss del ramo e' caduto: si risale con il bottino
+                    if (ReturnsUp) { if (dungeon != null) LeaveDungeon(); else ReturnToCathedral(); return; }       // il boss del ramo e' caduto: si risale con il bottino (o si esce dal dungeon)
                     if (Coop.IsClient) Coop.Game?.RequestDescend();      // cooperativa: decide l'ospite
                     else StartCoroutine(Descend());
                 };
@@ -539,7 +539,7 @@ namespace PryingEyes.Proc
                 Production.Economy.Bundle trophy = null;
                 Seats.EachOrOnce(_ => { var t = Cattedrale.Fabbrica.Trofeo(floor); if (trophy == null) trophy = t; });
                 var boss = Rami.BossDi(floor);
-                string tail = ReturnsUp ? "La scala risale alla cattedrale." : "Il cancello si apre verso il basso.";
+                string tail = ReturnsUp ? (dungeon != null ? "Il portone si apre: sei libero." : "La scala risale alla cattedrale.") : "Il cancello si apre verso il basso.";
                 Seats.ForHuds(h => { h.Banner($"{boss.bossTitolo} è caduto", "Al sicuro nella cattedrale: " + Cattedrale.Risorse.Testo(trophy) + ". " + tail); });
                 Sfx.UI(SoundBank.BossRoar, 0.6f, 0.7f);
             }
@@ -625,6 +625,7 @@ namespace PryingEyes.Proc
         /// <summary>Chiamato dal giocatore quando rinasce: l'ascensore di arrivo lo aspetta aperto.</summary>
         public void OnRespawn()
         {
+            if (DungeonRespawn()) return;        // morto in un dungeon: si torna alla cattedrale e il dungeon resta da fare (FloorDirector.Dungeon.cs)
             if (Catacombe.Hub && !InHub && deathOutcome != null) { SetInvulnerable(true); StartCoroutine(DeathReturnCo()); return; }   // morto nelle catacombe: si torna alla cattedrale
             deaths++;
             ghostMark = Stealth.Spotted;         // dopo la morte si ricomincia a contare
@@ -1035,7 +1036,7 @@ namespace PryingEyes.Proc
         {
             var g = GameManager.I != null ? GameManager.I : gm;
             if (g == null) return null;
-            if (Catacombe.Hub && !InHub && Cattedrale.Fabbrica.Spedizione.Active)
+            if (Catacombe.Hub && !InHub && Cattedrale.Fabbrica.Spedizione.Active && dungeon == null)      // (in un dungeon il bottino e' gia' nel magazzino: si perde come nel deserto, sotto)
             {
                 deathOutcome = Cattedrale.Fabbrica.Fallisce(g.score);
                 return "Le catacombe ti hanno preso. " + deathOutcome.Riga();
@@ -1045,7 +1046,8 @@ namespace PryingEyes.Proc
             var parts = new List<string>();
             if (lost > 0) parts.Add(lost + " punti");
             if (Perks.LoseLast(out var p)) parts.Add("il perk " + Perks.Of(p).name);
-            return parts.Count == 0 ? null : "Perdi " + string.Join(" e ", parts) + (DesertMode.Active ? ". Il deserto ti restituisce alla cattedrale." : ". L'hotel ti riporta all'ingresso.");
+            return parts.Count == 0 ? (dungeon != null ? "Il dungeon ti ha respinto: torni alla cattedrale." : null)
+                : "Perdi " + string.Join(" e ", parts) + (dungeon != null ? ". Il dungeon ti ha respinto: torni alla cattedrale." : DesertMode.Active ? ". Il deserto ti restituisce alla cattedrale." : ". L'hotel ti riporta all'ingresso.");
         }
 
         // ------------------------------------------------------------------ armi sui muri

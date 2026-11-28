@@ -143,6 +143,9 @@ namespace PryingEyes.Deserto
 
         public void SetCathedral(FloorInstance fi) { cathedral = fi; }
 
+        /// <summary>Il luogo e' caricato e il suo guscio (muri e pavimenti) e' costruito: ci si sta sopra.</summary>
+        public bool IsShellBuilt(Site s) => s != null && rts.TryGetValue(Key(s), out var rt) && rt.ShellComplete;
+
         static long Key(Site s) => ((long)(s.cx + 4096) << 20) ^ (long)(s.cz + 4096);
 
         static float FootDist(Site s, Vector3 p)
@@ -486,6 +489,7 @@ namespace PryingEyes.Deserto
                 case SiteKind.Sanatorio: return "un sanatorio";
                 case SiteKind.Complesso: return "un complesso";
                 case SiteKind.Torre: return "una torre";
+                case SiteKind.Dungeon: return DesertMode.IsWon(s) ? "un dungeon conquistato" : "un dungeon";
                 default: return "un mausoleo";
             }
         }

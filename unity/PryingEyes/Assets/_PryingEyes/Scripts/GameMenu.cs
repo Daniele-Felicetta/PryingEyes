@@ -138,13 +138,13 @@ namespace PryingEyes
         void AskLeave()
         {
             var fd = Proc.FloorDirector.I;
-            bool expedition = Cattedrale.Catacombe.Hub && fd != null && !fd.InHub && Cattedrale.Fabbrica.Spedizione.Active;
+            bool expedition = Cattedrale.Catacombe.Hub && fd != null && !fd.InHub && Cattedrale.Fabbrica.Spedizione.Active && !Deserto.DesertMode.Suspended;      // il bottino del deserto e' gia' al sicuro (anche in un dungeon)
             bool canSave = TestCanSave ?? (fd != null && fd.CanSuspend);
             string saveLine = canSave ? "\nSe la salvi, la riprendi da questo livello con zaino, punti e armi."
                 : expedition && fd.SuspendProblem != null ? "\n" + fd.SuspendProblem : "";
             leaveNote.text = (expedition ? "Abbandoni la spedizione: perdi lo zaino come se fossi morto (le spoglie restano nel ramo). La cattedrale e il magazzino restano."
                 : Pista.PistaMode.Active ? "La gara in corso va persa. I tuoi personaggi, la cattedrale e il magazzino non cambiano."
-                : Deserto.DesertMode.Active ? "La cattedrale, il magazzino e le opere restano salvati. Il deserto si rigenera a ogni partita: punti, armi e perk di questa andranno persi."
+                : Deserto.DesertMode.Alive ? "La cattedrale, il magazzino e le opere restano salvati. Il deserto si rigenera a ogni partita: punti, armi e perk di questa andranno persi."
                 : fd != null && fd.InHub ? "La cattedrale, il magazzino e le opere restano salvati." : "La partita attuale verrà chiusa. Progressi, armi e punti di questa discesa andranno persi.") + saveLine +
                 (Coop.IsHost ? "\nI compagni verranno scollegati e potranno proseguire da soli." : "");
             LeaveLayout(canSave);
