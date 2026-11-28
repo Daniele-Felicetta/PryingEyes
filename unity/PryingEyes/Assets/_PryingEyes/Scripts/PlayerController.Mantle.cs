@@ -80,6 +80,7 @@ namespace PryingEyes
         {
             ClearGrapple();
             ResetParkour();
+            ResetLanding();
             mantleT = -1f;
             mantleWindow = 0f;
             mantlePitch = mantleRoll = mantleDrop = 0f;
