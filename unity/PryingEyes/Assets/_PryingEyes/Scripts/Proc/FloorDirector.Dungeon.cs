@@ -144,7 +144,7 @@ namespace PryingEyes.Proc
             if (won)
             {
                 string head = "DUNGEON CONQUISTATO";
-                string sub = $"{def.bossTitolo} e' caduto: il suo trofeo e' al sicuro nella cattedrale. +{bonus} punti. Il cancello resta aperto e vuoto.";
+                string sub = $"{def.bossTitolo} e' caduto: il trofeo e' al sicuro nella cattedrale. +{bonus} punti.";      // una riga sola: piu' lunga esce dallo schermo
                 yield return GoToHub(null, false, at, run.outYaw, head, sub, run.site);
             }
             else yield return GoToHub(null, false, null, 0f, "Il dungeon ti ha respinto", "Sei tornato sul sagrato. Il cancello e' di nuovo chiuso: riprova quando vuoi.");

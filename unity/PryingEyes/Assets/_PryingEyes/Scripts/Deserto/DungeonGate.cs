@@ -90,7 +90,7 @@ namespace PryingEyes.Deserto
                 ShrineKit.Prim(t, PrimitiveType.Cube, "TraversaAlta", ShrineKit.Iron, new Vector3(0f, open * 0.72f, 0.45f), new Vector3(w, 0.09f, 0.11f));
                 ShrineKit.Prim(t, PrimitiveType.Cube, "TraversaBassa", ShrineKit.Iron, new Vector3(0f, open * 0.28f, 0.45f), new Vector3(w, 0.09f, 0.11f));
                 // il segno sull'architrave brilla, e dentro c'e' una luce rossa che respira
-                ShrineKit.Prim(t, PrimitiveType.Cube, "Segno", ShrineKit.Emit(new Color(0.95f, 0.22f, 0.12f), 2.4f), new Vector3(0f, h - 0.3f, 0.945f), new Vector3(w * 0.8f, 0.07f, 0.03f));
+                ShrineKit.Prim(t, PrimitiveType.Cube, "Segno", ShrineKit.Emit(new Color(0.95f, 0.22f, 0.12f), 1.1f), new Vector3(0f, h - 0.3f, 0.945f), new Vector3(w * 0.8f, 0.07f, 0.03f));
                 ShrineKit.PointLight(t, "Luce", new Vector3(0f, h * 0.55f, 1.0f), new Color(1f, 0.34f, 0.16f), 2.0f, 9f, 0.28f, 2.1f);
             }
             var gate = go.AddComponent<DungeonGate>();
