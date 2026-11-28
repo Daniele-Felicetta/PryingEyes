@@ -220,7 +220,7 @@ A new test derives from `PlayerTest` and installs itself with one line (`Scripts
 | `-feeltest [-feelshots]` (11) | Room reflections, scoreboard (Tab), weapon inspection (I), explosion shake, sinking bodies. `-noprobes` compares without reflections. | `unity_logs/rifiniture/` |
 | `-flinchtest [-flinchshots]` (9) | A non-lethal hit bends the monk's torso and head, and a spring brings them back. | `unity_logs/reazioni/` |
 | `-mantletest [-mantleshots]` (9) | Jump at an obstacle of 42 to 135 cm: vault or climb. | `unity_logs/scavalco/` |
-| `-grappletest [-grappleshots]` | Grapple to a wall, ceiling, floor and moving collider, steer, release with momentum and disconnect an obstructed cable. Aim, fire and reload with the cable out. | `unity_logs/grappletest/` |
+| `-grappletest [-grappleshots]` | Grapple to a wall, ceiling, floor and moving collider, pull a grounded player along the floor and not into the air, steer (more than 0.5 m sideways in 0.55 s), release with momentum and disconnect an obstructed cable. Aim, fire and reload with the cable out. | `unity_logs/grappletest/` |
 | `-shafttest [-shaftshots]` (9) | Moonlight and stained-glass light become visible shafts; they fade when entered. `-noshafts` compares. | `unity_logs/fasci/` |
 
 ### 3.2 Stealth, rounds, knife and sanctuaries (`-stealthtest` family)

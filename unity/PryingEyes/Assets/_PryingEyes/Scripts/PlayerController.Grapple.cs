@@ -157,6 +157,7 @@ namespace PryingEyes
             sideways = Vector3.MoveTowards(sideways, desired, 9f * dt);
             closing = GrappleReel.Advance(closing, distance, dt);
             vel = axis * closing + sideways;
+            float commandedUp = Mathf.Max(vel.y, 0f);
             Vector3 before = transform.position;
             CollisionFlags contact = MoveBody(dt);
             if (contact == CollisionFlags.None || dt <= 0f)
@@ -170,6 +171,9 @@ namespace PryingEyes
                 vel = Vector3.ClampMagnitude(actual, vel.magnitude);
             else if (vel.y < 0f)
                 vel.y = Mathf.Max(vel.y, actual.y);
+            // A contact only blocks the winch. The controller can also lift the capsule out of the ground or a wall (3.5 cm in a 0.7 ms
+            // frame reads as 50 m/s), and that displacement is not speed: it must not give the body more upward speed than was commanded.
+            vel.y = Mathf.Min(vel.y, commandedUp);
             if (closing > 0.5f && Vector3.Dot(actual, axis) < closing * 0.25f) hookBlocked += dt;
             else hookBlocked = 0f;
             if (hookBlocked >= 0.18f) ReleaseGrapple();
