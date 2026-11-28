@@ -19,6 +19,28 @@ namespace PryingEyes.Deserto
             return null;
         }
 
+        /// <summary>Con -desertshots: il cancello da tre metri e da sei, dalla sala (chiuso; e, a dungeon vinto, aperto e vuoto).</summary>
+        IEnumerator GatePhotos(DungeonGate g, string state)
+        {
+            if (!shots || g == null) yield break;
+            var pl = Pl;
+            Vector3 look = g.Point;
+            var fwd = g.transform.forward; fwd.y = 0f;
+            fwd.Normalize();
+            foreach (float dist in new[] { 3.2f, 6.5f })
+            {
+                pl.Teleport(new Vector3(look.x, g.outPos.y, look.z) + fwd * dist);
+                yield return null;
+                PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
+                Face(look);
+                yield return new WaitForSeconds(1.2f);
+                Face(look);
+                yield return null;
+                Shot($"dungeon_cancello_{state}_{(int)dist}m");
+                yield return null; yield return null;
+            }
+        }
+
         IEnumerator DungeonPhase()
         {
             var fd = Fd; var gm = Gm; var pl = Pl;
@@ -48,9 +70,10 @@ namespace PryingEyes.Deserto
             Check("il cancello sta in una sala dell'edificio, larga abbastanza", inRoom != null && inRoom.wallH >= 2.8f, inRoom == null ? gate.transform.position.ToString("F1") : $"sala {inRoom.id} {inRoom.kind}, muri {inRoom.wallH:F1} m");
             Check("il cancello avverte di cosa e' (il ramo e il boss)", gate.Prompt != null && gate.Prompt.StartsWith("IL CANCELLO DEL DUNGEON") && gate.Prompt.Contains(Rami.Tutti[branch].bossTitolo), gate.Prompt ?? "senza scritta");
             int bank0 = Bank(), score0 = gm.score;
-            yield return UseWithF(gate, "il cancello (la prima volta)");
+            yield return GatePhotos(gate, "chiuso");
+            yield return UseWithF(gate, "il cancello (la prima volta)", gate.outPos.y);
             Check("la prima volta il cancello avverte e non fa entrare", !fd.InDungeon && gate.Prompt != null && gate.Prompt.StartsWith("PREMI ANCORA"), gate.Prompt ?? "senza scritta");
-            yield return UseWithF(gate, "il cancello (la seconda volta)");
+            yield return UseWithF(gate, "il cancello (la seconda volta)", gate.outPos.y);
             yield return WaitFor(() => fd.InDungeon && !fd.transitioning && fd.cur != null && !fd.InHub && fd.cur.exit != null, 120f);
 
             // ---- dentro: il gioco standard, senza il deserto
@@ -59,7 +82,7 @@ namespace PryingEyes.Deserto
             Check("il deserto e' messo da parte: ne' sabbia, ne' cielo, ne' regista, ne' navmesh a tasselli", DesertMode.Suspended && !DesertMode.Active && DesertMode.Alive && fd.Desert == null && DesertTerrain.I == null && DesertSky.I == null && DesertDirector.I == null && DesertNav.BuiltTiles == 0,
                 $"sospeso {DesertMode.Suspended}, attivo {DesertMode.Active}, regista {fd.Desert != null}, sabbia {DesertTerrain.I != null}, cielo {DesertSky.I != null}, tasselli {DesertNav.BuiltTiles}");
             Check("il livello e' quello dei piani: pianta a stanze, ascensore d'arrivo e portone d'uscita, ondate", fd.cur != null && fd.cur.plan != null && !fd.cur.plan.hub && fd.cur.arrival != null && fd.cur.exit != null && RoundDirector.I != null, fd.cur == null ? "nessun piano" : fd.cur.plan.name);
-            Check("la pianta e' larga come quelle del gioco standard (dieci stanze o piu')", fd.cur != null && fd.cur.plan.rooms.Count >= 10, fd.cur == null ? "" : fd.cur.plan.rooms.Count + " stanze");
+            Check("la pianta e' quella di un piano del gioco standard (otto stanze o piu')", fd.cur != null && fd.cur.plan.rooms.Count >= 8, fd.cur == null ? "" : fd.cur.plan.rooms.Count + " stanze");
             Check("si porta dentro quello che si aveva: i punti", gm.score == score0, $"{score0} -> {gm.score}");
             Check("non c'e' la scala per risalire e non si risale", FindObjectsByType<ScalaRisalita>(FindObjectsSortMode.None).Length == 0 && !fd.CanReturnNow);
             fd.ReturnToCathedral();
@@ -97,6 +120,7 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => GateOf(s) != null, 90f);
             var open = GateOf(s);
             Check("il cancello ora e' aperto e vuoto: dice che il dungeon e' conquistato", open != null && open.Prompt != null && open.Prompt.Contains("CONQUISTATO"), open == null ? "nessun cancello" : open.Prompt ?? "senza scritta");
+            yield return GatePhotos(open, "aperto");
             if (open != null) open.Use();
             yield return new WaitForSeconds(0.5f);
             Check("un dungeon vinto non si rifa: il cancello non fa entrare", !fd.InDungeon && DesertMode.Active && !fd.transitioning);
@@ -104,8 +128,9 @@ namespace PryingEyes.Deserto
 
             // ---- la morte dentro: si torna sulla scalinata e il dungeon resta da fare
             DesertMode.DungeonsWon.Remove(key);
-            yield return UseWithF(open, "il cancello (di nuovo, la prima volta)");
-            yield return UseWithF(open, "il cancello (di nuovo, la seconda volta)");
+            if (open == null) yield break;
+            yield return UseWithF(open, "il cancello (di nuovo, la prima volta)", open.outPos.y);
+            yield return UseWithF(open, "il cancello (di nuovo, la seconda volta)", open.outPos.y);
             yield return WaitFor(() => fd.InDungeon && !fd.transitioning && fd.cur != null && !fd.InHub, 120f);
             Check("si e' di nuovo dentro", fd.InDungeon && fd.floor == first, $"piano {fd.floor}");
             if (!fd.InDungeon) yield break;

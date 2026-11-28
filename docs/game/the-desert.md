@@ -177,7 +177,7 @@ leaves until the boss has fallen.
 - *The gate* (`Deserto/DungeonGate.cs`, set against a free wall of the biggest hall by `SiteRt.PlaceGate`) is used with the usual key, **twice**: the first time it says what is behind it (the branch, three levels
   and the boss), the second, within six seconds, goes in. The house that holds it has half the usual guards.
 - *Inside is the standard game* (`Proc/FloorDirector.Dungeon.cs`). The desert is put away (`DesertMode.Suspend`: no sand, sky, director or tile navmesh, and everything that asks "is this the desert?" answers no, so
-  the floors have their own light, sounds, HUD and rules) and the three levels of a branch of the catacombs are played as in the standard game: the plan of ten rooms or more, the lift of arrival, the waves, the
+  the floors have their own light, sounds, HUD and rules) and the three levels of a branch of the catacombs are played as in the standard game: the plan of the level (eight rooms or more), the lift of arrival, the waves, the
   areas to buy, the Library, the ancient chest and, on the third level, the branch's boss. The floors are drawn from the place's seed (the same dungeon every time). The branch depends on the distance from the
   cathedral (`DesertMode.DungeonBranch`: the farther, the deeper); the dungeon by the steps is the first, the Ossuary. Points, perks, weapons and equipment are the ones you went in with, and what you earn stays.
 - *There is no way back.* The stair that goes up is not built, the bell of the return does not ring, and the door at the end of the last level opens only when the boss has fallen (`FloorDirector.OpenExit`). The
@@ -786,7 +786,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 & $exe -batchmode -nographics -autotest -desertotest -desertonly cheats -seed 1000         # local cheat actions and flight
 & $exe -batchmode -autotest -desertotest -desertonly negozio -desertshots -seed 1000        # Bozzo Moto Store: the catalogue, the order in two steps, the receipt, the showroom and its photographs (without a card the page has no showroom and the check says so)
 & $exe -batchmode -autotest -desertotest -desertonly cabina -desertshots -seed 1000         # the ten bikes seen from the saddle: what covers the view of each, and a photograph of each cockpit
-& $exe -batchmode -nographics -autotest -desertotest -desertonly boss,dungeon -seed 1000    # the towers' relics and chests, then the dungeon by the steps: the gate, the three levels, the way out, death inside (no graphics card)
+& $exe -batchmode -nographics -autotest -desertotest -desertonly boss,dungeon -seed 1000    # the towers' relics and chests, then the dungeon by the steps: the gate, the three levels, the way out, death inside (no graphics card; without -nographics and with -desertshots, four photographs of the gate, closed and open)
 ```
 
 `DesertTest` derives from `PlayerTest` (T08, [agent-tooling.md](../engineering/agent-tooling.md#the-in-player-harness)): besides the log it writes `result.json` (in

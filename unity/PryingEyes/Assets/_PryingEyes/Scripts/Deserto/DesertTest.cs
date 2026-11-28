@@ -546,8 +546,9 @@ namespace PryingEyes.Deserto
             yield return new WaitForSeconds(0.3f);
         }
 
-        /// <summary>Si mette davanti a una cosa, la guarda e la usa con F come farebbe il giocatore (Interact.Tick e TryUse): dice se F l'avrebbe davvero scelta.</summary>
-        IEnumerator UseWithF(IInteract it, string what)
+        /// <summary>Si mette davanti a una cosa, la guarda e la usa con F come farebbe il giocatore (Interact.Tick e TryUse): dice se F l'avrebbe davvero scelta. 'floorY' e' la quota dei piedi: 0,06 m
+        /// nella cattedrale e nelle torri, piu' in alto per un edificio sulla sabbia (il cancello di un dungeon).</summary>
+        IEnumerator UseWithF(IInteract it, string what, float floorY = 0.06f)
         {
             var pl = Pl;
             Vector3 target = it.Point;
@@ -561,12 +562,12 @@ namespace PryingEyes.Deserto
                 foreach (float dist in new[] { 1.3f, 1.0f, 1.7f })
                     foreach (var d in new[] { f, -f, Vector3.Cross(f, Vector3.up), -Vector3.Cross(f, Vector3.up) })
                     {
-                        var q = target + d * dist; q.y = 0.06f;
+                        var q = target + d * dist; q.y = floorY;
                         if (Physics.CheckCapsule(q + Vector3.up * 0.4f, q + Vector3.up * 1.5f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
                         spots.Add(q);
                     }
             }
-            if (spots.Count == 0) spots.Add(new Vector3(target.x, 0.06f, target.z - 1.3f));
+            if (spots.Count == 0) spots.Add(new Vector3(target.x, floorY, target.z - 1.3f));
             // il primo posto da cui F sceglie proprio questa cosa: un leggio piu' vicino all'occhio la puo' rubare (e' successo una volta, al cantiere delle volte, in una serie di giri tutti uguali), come a un giocatore, che si sposterebbe
             bool selected = false;
             foreach (var from in spots)
