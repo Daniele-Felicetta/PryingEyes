@@ -91,6 +91,7 @@ namespace PryingEyes
     public static partial class SoundBank
     {
         static AudioClip[] shots, steps0, steps1, steps2, steps3, steps4, steps5, taps, creaks, chants, whispers;
+        static readonly AudioClip[] slides = new AudioClip[3];
         static AudioClip hit, kill, hurt, reload, bell, ding, doors, strike, monkDeath, eyeHum, eyeStare, eyeBurst, wind, room, waltz;
         static Task<float[]> waltzTask;
         static int waltzRate;
@@ -174,6 +175,11 @@ namespace PryingEyes
             : surface == 4 ? Pick(ref steps4, 4, "passoErba", i => SoundGen.Step(4, i))
             : surface == 5 ? Pick(ref steps5, 4, "passoNeve", i => SoundGen.Step(5, i))
             : Pick(ref steps0, 4, "passoMarmo", i => SoundGen.Step(0, i));
+        public static AudioClip Slide(int surface)
+        {
+            int material = surface == 1 || surface == 4 ? 1 : surface >= 3 ? 2 : 0;
+            return One(ref slides[material], "slide" + material, () => SoundGen.Slide(material));
+        }
         public static AudioClip Bell => One(ref bell, "campanello", SoundGen.ReceptionBell);
         public static AudioClip Ding => One(ref ding, "dingAscensore", SoundGen.ElevatorDing);
         public static AudioClip Doors => One(ref doors, "porteAscensore", SoundGen.ElevatorDoors);
@@ -231,6 +237,7 @@ namespace PryingEyes
             foreach (var k in MechKinds) _ = Mech(k);
             _ = Casing("pistol"); _ = Casing("rifle"); _ = Casing("shell"); _ = Casing("big");
             _ = Shot; _ = HitTick; _ = Kill; _ = Hurt; _ = Reload; _ = Step(0); _ = Step(1); _ = Step(2);
+            _ = Slide(0); _ = Slide(1); _ = Slide(3);
             _ = Bell; _ = Ding; _ = Doors; _ = Creak; _ = Whisper; _ = Wind; _ = RoomTone;
             _ = Tap; _ = Strike; _ = MonkDeath; _ = EyeHum; _ = EyeStare; _ = EyeBurst;
             WarmImpacts();          // i colpi dei proiettili sulle superfici (SoundImpatti.cs)

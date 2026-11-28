@@ -159,6 +159,40 @@ namespace PryingEyes
             gloves[index].UpdateCuff(arms[index] != null ? arms[index].LastForearmDirW : wrists[index].forward);
         }
 
+        public void Vault(Vector3 edge, Vector3 direction, float leadSide, float progress, bool vault, float dt)
+        {
+            root.gameObject.SetActive(true);
+            fill.intensity = 0.9f;
+            Vector3 across = Vector3.Cross(Vector3.up, direction);
+            for (int i = 0; i < 2; i++)
+            {
+                wings[i]?.Hide();
+                float side = i == 0 ? -1f : 1f;
+                bool lead = side == leadSide;
+                float reach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(lead ? 0.03f : 0.12f, 0.31f, progress));
+                float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(vault ? 0.47f : 0.53f, 0.82f, progress));
+                Vector3 rest = root.TransformPoint(new Vector3(side * 0.25f, -0.54f, 0.30f));
+                if (vault && !lead)
+                {
+                    wrists[i].SetPositionAndRotation(rest + root.up * (0.18f * reach * (1f - release)),
+                        root.rotation * Quaternion.Euler(-38f, side * 21f, side * 10f));
+                    PoseArm(i, HandPoses.Open, dt);
+                    continue;
+                }
+                Vector3 palm = edge + across * (side * 0.17f);
+                if (Physics.Raycast(palm + Vector3.up * 0.16f, Vector3.down, out var top,
+                    0.24f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) && top.normal.y > 0.75f)
+                    palm = top.point;
+                else palm = edge;
+                var rotation = Quaternion.LookRotation(direction, Vector3.up);
+                Vector3 target = palm + Vector3.up * 0.027f - rotation * gloves[i].PalmCenter;
+                float plant = reach * (1f - release);
+                wrists[i].SetPositionAndRotation(Vector3.Lerp(rest, target, plant),
+                    Quaternion.Slerp(root.rotation * Quaternion.Euler(-30f, 0f, side * 10f), rotation, plant));
+                PoseArm(i, HandPose.Lerp(HandPoses.Relaxed, HandPoses.Flat, plant), dt);
+            }
+        }
+
         public void Tick(Vector3 previous, Vector3 hold, Vector3 previousNormal, Vector3 wallNormal,
                          bool rightLeads, bool transfer, float progress, bool attached, float weight, float dt)
         {

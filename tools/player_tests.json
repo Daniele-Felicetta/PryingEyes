@@ -209,6 +209,18 @@
       "page": "docs/game/feel-and-reflections.md"
     },
     {
+      "name": "desertmantletest",
+      "label": "mantletest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/MantleTest.cs",
+      "args": ["-batchmode", "-nographics", "-autotest", "-nofire", "-noenemies", "-mantletest", "-seed", "1000", "-deserto"],
+      "mode": "desert",
+      "timeout": 180,
+      "needs": ["runtime"],
+      "hazards": [],
+      "photos": {"args": ["-mantleshots"], "needs": ["gpu"], "folder": "unity_logs/scavalco"},
+      "page": "docs/game/feel-and-reflections.md"
+    },
+    {
       "name": "maptest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/MapTest.cs",
       "args": ["-batchmode", "-nographics", "-autotest", "-nofire", "-noenemies", "-maptest", "-seed", "2995", "-floor", "3"],

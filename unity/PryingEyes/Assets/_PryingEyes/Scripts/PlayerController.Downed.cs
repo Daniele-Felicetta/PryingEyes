@@ -63,6 +63,7 @@ namespace PryingEyes
         {
             if (!AnyoneCanHelp()) { Die(); return; }        // da solo e gia' rialzato su questo piano: nessuno verrebbe
             Downed = true;
+            if (Mantling) EndMantle(false);
             ClearGrapple();
             ResetParkour();
             downFloor = CurrentFloor; aloneT = 0f;

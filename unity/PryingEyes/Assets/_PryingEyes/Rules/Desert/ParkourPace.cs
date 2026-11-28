@@ -24,5 +24,25 @@ namespace PryingEyes.Deserto
 
         /// <summary>The grip search distance for a body that moves at <paramref name="speed"/> m/s (horizontal), starting from one of the three base distances.</summary>
         public static float Reach(float baseReach, float speed) => Math.Max(baseReach, Math.Min(Max, baseReach + PerSpeed * Math.Max(0f, speed - FastFrom)));
+
+        const float CarryStart = 0.71f;
+
+        /// <summary>Reserve part of the horizontal travel for the landing, where the player regains control.</summary>
+        public static float MantleCarry(float exitSpeed, float seconds, float distance) =>
+            Math.Min(0.20f, exitSpeed * seconds * (1f - CarryStart) / (2f * distance));
+
+        public static float MantleAcross(float progress, float carry)
+        {
+            float step = Math.Min(1f, Math.Max(0f, (progress - 0.29f) / 0.50f));
+            float tail = Math.Max(0f, (progress - CarryStart) / (1f - CarryStart));
+            return (1f - carry) * step * step * (3f - 2f * step) + carry * tail * tail;
+        }
+
+        public static float SlideSpeed(float speed, float progress, float traction, float slope, float gravity,
+            float sprint, float dt)
+        {
+            float drag = (1.4f + 3.7f * progress) * traction;
+            return Math.Max(0f, Math.Min(Math.Max(speed, sprint * 1.45f), speed + (gravity * slope - drag) * dt));
+        }
     }
 }

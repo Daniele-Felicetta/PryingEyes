@@ -97,7 +97,7 @@ namespace PryingEyes
                 cc.stepOffset = b.Def.IsPlane ? 0.3f : 0.5f;
                 cc.height = heightStand; cc.center = new Vector3(0f, heightStand * 0.5f, 0f);
             }
-            slide = false; crouch = false; lean = 0f; viewRecoil.Clear();
+            ResetSlide(); crouch = false; lean = 0f; viewRecoil.Clear();
             rideSteer = 0f; rideTop = b.Def.top; rideSpeedShown = 0f; rideCrashCool = 0f; rideDip = 0f; rideLandCool = 0f; rideHistN = 0;
             rideGrounded = true; rideDismount = false; rideNoiseT = 0f; rideVyPrev = 0f; rideBoosting = false;
             RideAltitude = 0f;

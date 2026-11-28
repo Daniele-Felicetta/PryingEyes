@@ -163,6 +163,18 @@ static class Program
         Check("PARKOUR_REACH_GROWS_WITH_SPEED_WITHIN_A_CAP", never && monotone && ParkourPace.Reach(ParkourPace.Near, 20f) > ParkourPace.Near + 0.5f,
             $"{ParkourPace.Near:F2} m at rest, {ParkourPace.Reach(ParkourPace.Near, 20f):F2} m at 20 m/s, never more than {ParkourPace.Max:F2} m or less than the base");
         Check("PARKOUR_A_SPRINT_KEEPS_THE_OLD_REACH", unchanged, "a walking or sprinting body (5.9 m/s) finds a grip at the distances of before, to within 2 cm");
+        float carry = ParkourPace.MantleCarry(5.4f, 0.4f, 1.8f);
+        float last = ParkourPace.MantleAcross(0.999f, carry);
+        float exit = (1f - last) * 1.8f / 0.0004f;
+        Check("VAULT_PATH_CARRIES_SPEED_INTO_LANDING", ParkourPace.MantleAcross(0f, carry) == 0f &&
+            ParkourPace.MantleAcross(1f, carry) == 1f && Math.Abs(exit - 5.4f) < 0.05f,
+            $"{exit:F2} m/s at the end of the vault path");
+        float flat = ParkourPace.SlideSpeed(6f, 0.5f, 1f, 0f, 17.5f, 5.9f, 0.1f);
+        float uphill = ParkourPace.SlideSpeed(6f, 0.5f, 1f, -0.2f, 17.5f, 5.9f, 0.1f);
+        float downhill = ParkourPace.SlideSpeed(6f, 0.5f, 1f, 0.2f, 17.5f, 5.9f, 0.1f);
+        float ice = ParkourPace.SlideSpeed(6f, 0.5f, 0.29f, 0f, 17.5f, 5.9f, 0.1f);
+        Check("SLIDE_DRAG_AND_SLOPE_SHAPE_SPEED", uphill < flat && flat < ice && ice < downhill,
+            $"{uphill:F2} uphill, {flat:F2} flat, {ice:F2} on ice, {downhill:F2} downhill");
     }
 
     static void Grapple()
