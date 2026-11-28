@@ -69,11 +69,37 @@ namespace PryingEyes.Deserto
             return best;
         }
 
+        /// <summary>Why vehicles are not settled: a parked vehicle settles on the sand's own collider, and the sand has one only within 150 m of the player. Says where the player is, and what a ray down from each
+        /// unsettled vehicle finds that is not the vehicle itself.</summary>
+        string UnsettledWhy(List<DesertBike> bikes)
+        {
+            var pl = Pl;
+            Vector3 garage = DesertGarage.BayPos(0, 0);
+            bool ready = DesertTerrain.I == null || DesertTerrain.I.Ready(garage, 8f);
+            var sb = new System.Text.StringBuilder($"; the player is at {pl.transform.position:F0}, {Flat(pl.transform.position, garage):F0} m from the garage, sand with a collider under the first bay: {ready}");
+            foreach (var b in bikes)
+            {
+                string found = "no ground";
+                float best = 1e9f;
+                foreach (var h in Physics.RaycastAll(b.transform.position + Vector3.up * 2f, Vector3.down, 6f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.GetComponentInParent<DesertBike>() != null || h.distance >= best) continue;
+                    best = h.distance;
+                    found = $"{h.collider.name} at y {h.point.y:F2}";
+                }
+                sb.Append($"; {b.Def.name} unsettled at {b.transform.position:F1}: {found}");
+            }
+            return sb.ToString();
+        }
+
         // ================================================================== garage
         IEnumerator GarageTest()
         {
             var pl = Pl; var gm = Gm;
             PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero; DesertBike.BotReset();
+            // A parked vehicle settles on the sand's own collider, and the sand has one only within 150 m of the player. The phases before this
+            // one can end far away (the biomes leave the player 700 m west), so start where the other garage phases do: in front of the garage.
+            yield return GoTo(26f, -12f, 2f);
             ResetGarage();
             SetPoints(0);
             yield return Frames(3);          // le moto di prima vengono distrutte a fine fotogramma: si aspetta che spariscano
@@ -171,8 +197,11 @@ namespace PryingEyes.Deserto
             // ---- il garage pieno: tutte e dieci, ognuna nella sua piazzola
             foreach (var d in sale) if (!DesertGarage.Owns(0, d)) { gm.AddPoints(d.price + 1); DesertGarage.TryBuy(0, d, out _); }
             yield return new WaitForSeconds(1.5f);
+            bool AllSettled() { foreach (var d in all) { var v = BikeOf(d); if (v == null || !v.Settled) return false; } return true; }
+            yield return WaitFor(AllSettled, 3f);          // each purchase re-parks the vehicles it shifts, and they settle on a 0.4 s tick
             int placed = 0, settled = 0, tris = 0;
             var bays = new HashSet<int>();
+            var unsettledBikes = new List<DesertBike>();
             foreach (var d in all)
             {
                 var b = BikeOf(d);
@@ -180,13 +209,13 @@ namespace PryingEyes.Deserto
                 placed++;
                 int bay = DesertGarage.BayOf(0, d);
                 if (bay >= 0 && Flat(b.transform.position, DesertGarage.ParkingPos(0, bay, d)) < 0.3f) bays.Add(bay);
-                if (b.Settled) settled++;
+                if (b.Settled) settled++; else unsettledBikes.Add(b);
                 int bt = 0;
                 foreach (var mf in b.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh != null) bt += mf.sharedMesh.triangles.Length / 3;
                 tris += bt;
                 Debug.Log($"[PryingEyes] desertotest garage: {d.name} si disegna con {bt} triangoli");
             }
-            Check("garage: each vehicle is parked and settled in its own bay", placed == all.Count && bays.Count == all.Count && settled == all.Count, $"{placed} vehicles, {bays.Count} bays, {settled} settled");
+            Check("garage: each vehicle is parked and settled in its own bay", placed == all.Count && bays.Count == all.Count && settled == all.Count, $"{placed} vehicles, {bays.Count} bays, {settled} settled{(unsettledBikes.Count > 0 ? UnsettledWhy(unsettledBikes) : "")}");
             Check("garage: the vehicle models use fewer than 520,000 triangles", tris > 0 && tris < 520000, $"{tris}");
             bool kitOk = true;
             foreach (var d in sale)
