@@ -25,6 +25,8 @@ namespace PryingEyes.Proc
         /// si apre una volta sola (il tesoro degli annessi: una volta presa l'arma resta vuoto).</summary>
         [System.NonSerialized] public int price = Price, minGrade = 1;       // NonSerialized: il formato dei dati della build non cambia (basta -scriptsOnly)
         [System.NonSerialized] public bool oneShot, spent;
+        /// <summary>Chi ha messo lo scrigno (il deserto) vuole saperlo quando il tesoro e' stato preso, per non rimetterlo quando il luogo si ricarica.</summary>
+        [System.NonSerialized] public System.Action onSpent;
         public int OfferedWeapon => offered;
         public float rollTime = 3.2f, offerTime = 9f;
         /// <summary>Quanto sono aperte le palpebre dell'occhio della serratura (0 serrate, 1 spalancate): le prove lo leggono.</summary>
@@ -252,7 +254,7 @@ namespace PryingEyes.Proc
             Pose(0f);
             offered = -1;
             // il tesoro di un annesso si prende una volta sola; se l'arma e' rientrata (non l'hai presa in tempo) resta li' per un'altra volta
-            if (oneShot && wasTaken) spent = true;
+            if (oneShot && wasTaken) { spent = true; onSpent?.Invoke(); }
             phase = Phase.Closed;
         }
 

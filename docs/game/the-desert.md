@@ -5,7 +5,8 @@ desert**. A huge, almost endless, procedural desert; the game becomes open world
 the cathedral you already have, go down its steps and put your feet on the sand at the beginning of a day. Around you stand small and large
 buildings made of the rooms of the floors, but pulled apart: some whole, some broken, some split in pieces, some falling apart. There are towers
 with more floors than any branch of the standard game, seen from below as they really are, and entrances that lead down to catacombs. The
-bosses wait on the last floor of the towers and the catacombs. The perk books and the weapon consecration are in the cathedral, to unlock with
+bosses wait at the bottom of the catacombs and in the dungeons; the towers have none, but rare things are found between their floors (28 November 2026: see "The towers and the
+dungeons" below). The perk books and the weapon consecration are in the cathedral, to unlock with
 enough cathedral resources. Out there only poor, common weapons are found; every other weapon is in the cathedral, for twice the points. In the
 rooms, the buildings and out in the open there are only weapons, points, ammunition, medikits and essence.
 
@@ -80,8 +81,9 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    and white rocks). The borders blend over 160 m. On top of the land stand the **buttes**: lone rocks of layered stone, 28 to 95 m tall, with a flat top, walls
    that are nearly vertical and a skirt of rubble round the foot, one at most in a square of 900 m (four squares in five in the badlands, one in four to one in
    five elsewhere, hardly any in the hamlets), never within 250 m of the cathedral and never under a place: a mark on the horizon to walk to.
-5. **Towers and catacombs are stacks of levels** joined by a stair room with two flights; the **boss** is in the hall of the last level (the top
-   of a tower, the bottom of the catacombs). Which branch's boss it is, and so which trophy it leaves, depends on the place. When it falls its
+5. **Towers and catacombs are stacks of levels** joined by a stair room with two flights. The **boss** is in the hall of the last level of a
+   catacomb (its bottom); **a tower has none** (28 November 2026): what is rare is found on its floors (see "The towers and the dungeons"). Which
+   branch's boss it is, and so which trophy it leaves, depends on the place. When it falls its
    **trophy goes straight into the cathedral's store** (three of its resource and the usual common and rare ones) and the place never puts it
    back in this game.
 
@@ -166,6 +168,40 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
 | Points, ammunition, medikits, essence | no | yes |
 | Resources, trophies | the store, the market, the works | the bosses' trophies go to the store; enemies' drops go to the store |
 | Enemies | none | patrols, guards, bosses |
+
+The exceptions are the ancient chests of the towers (a free weapon of grade 3 or 4) and the floors of a dungeon, which are the standard game with its own areas to buy, Library and chests
+("The towers and the dungeons" below).
+
+## The towers and the dungeons
+
+Request of 28 November 2026: the towers should look more like the dungeons of the standard game, in size and in the feeling of being shut in. The towers as they are are about right, as long as there is no
+boss in them and something rare can be found between their floors; and there should be other, much wider places that are real dungeons, where you cannot leave until you have finished them, and that look much
+more like the standard game.
+
+**The towers** (7 to 14 floors, as before) have **no boss**: `DesertWorld.MakeSite` gives them `boss = -1`, and the catacombs keep theirs at the bottom. What the climb gives instead is rare things on the
+floors (`SiteRt.RareFinds` in `Deserto/DesertSites.cs`: the same place every time, and what was taken stays taken in `DesertMode.Taken`):
+
+- a **relic** on every third floor from the third (the 3rd, 6th, 9th and 12th, never the top one): one to three of a rare resource of the cathedral (embers, hearts or blood), picked up by walking over it
+  (`PickKind.Relic`);
+- an **ancient chest** (a `Scrigno`, free, one use) in the hall of the top floor with a weapon of grade 4 or more, and, in a tower of nine floors or more, one in the hall half-way up with a weapon of grade 3 or more.
+
+**The dungeons** are a new kind of place (`SiteKind.Dungeon`): a whole building of rooms, never in ruins, with a **gate** in its biggest hall. Past the gate the standard game is played inside the desert, and nobody
+leaves until the boss has fallen.
+
+- *Where.* One is always in sight of the cathedral's steps (cell -1,-2, 230 m from them), so the first walk on the sand meets one. Elsewhere 15 % of the cells that would hold a catacomb hold a dungeon instead
+  (`DesertWorld.DungeonShare`: 29 dungeons to 113 catacombs in the area the lab counts). The minimap draws one with a glyph of its own, a gate under an arch.
+- *The gate* (`Deserto/DungeonGate.cs`, set against a free wall of the biggest hall by `SiteRt.PlaceGate`) is used with the usual key, **twice**: the first time it says what is behind it (the branch, three levels
+  and the boss), the second, within six seconds, goes in. The house that holds it has half the usual guards.
+- *Inside is the standard game* (`Proc/FloorDirector.Dungeon.cs`). The desert is put away (`DesertMode.Suspend`: no sand, sky, director or tile navmesh, and everything that asks "is this the desert?" answers no, so
+  the floors have their own light, sounds, HUD and rules) and the three levels of a branch of the catacombs are played as in the standard game: the plan of the level (eight rooms or more), the lift of arrival, the waves, the
+  areas to buy, the Library, the ancient chest and, on the third level, the branch's boss. The floors are drawn from the place's seed (the same dungeon every time). The branch depends on the distance from the
+  cathedral (`DesertMode.DungeonBranch`: the farther, the deeper); the dungeon by the steps is the first, the Ossuary. Points, perks, weapons and equipment are the ones you went in with, and what you earn stays.
+- *There is no way back.* The stair that goes up is not built, the bell of the return does not ring, and the door at the end of the last level opens only when the boss has fallen (`FloorDirector.OpenExit`). The
+  boss's trophy goes to the cathedral's store at once, as in a catacomb, and going out gives **100 + 50 x the floor** in points (what going down from the last level gives). The only other way out is **death**,
+  which costs what it costs in the desert (half the points and the last perk) and takes you back to the top of the cathedral's steps with the desert rebuilt; the dungeon stays as it was, to do again.
+- *Out again.* The desert is rebuilt round you, in front of the gate, as at the start of a game (`LeaveDungeonCo`); the seed, the clock, what you took and the dungeons you won are untouched. A bike
+  left on the sand comes back to its bay, because the bikes are made with the director (as after a death). **A dungeon is won once**: its gate stays open and empty, and the name of the place says *conquered*.
+- *Alone.* In co-op and in the split screen the gate says no (the desert and the floors cannot both be on for several players), and so it does to a rider: the bike does not go in.
 
 ## The world
 
@@ -678,21 +714,34 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 | `Deserto/HUD.DesertHub.cs`, `HUD.DesertHub.Map.cs`, `HUD.DesertHub.Books.cs`, `HUD.DesertHub.Store.cs`, `HUD.DesertHub.Camera.cs`, `HUD.DesertHub.Cheats.cs` | The Select menu: the panel, its navigation bar and the one input of keyboard, mouse and pad; the six pages (map, books, spells, Bozzo Moto Store, camera, cheats). |
 | `Deserto/DesertCathedral.cs`, `Proc/RoomKits.HubDeserto.cs`, `Rules/Plan/HubPlan.cs` | The cathedral in the desert: plinth and stair (one stone mesh, physics in hidden boxes), the two braziers (a bowl, three legs and a ring in one mesh, `BrazierMesh`, built with `DesertLathe`) with their fire (`BrazierFire`), the two banners of the stair and those of the towers (`DesertBanner`), the lamp posts (`DesertLamps`) and the awnings, drapes and counters of the stalls (`DesertAwning`), the armoury and its prices, the places of the two works. |
 | `Proc/FloorDirector.Desert.cs`, `FloorDirector.Catacombe.cs` | Starting the game, the wait for the ground, the HUD and the objective, the fall guard, what a rebuilt cathedral must not wipe. |
+| `Proc/FloorDirector.Dungeon.cs`, `Deserto/DungeonGate.cs` | The dungeons: the gate that warns and lets in, the desert put away and rebuilt (`DesertMode.Suspend` / `Resume`), the three levels of a branch, the door that opens on the boss, the reward and death. |
 | `GameMenu.Mode.cs` | The choice *Standard* / *Il deserto*. |
-| `DesertTest.cs`, `DesertTest.Moto.cs`, `DesertTest.MotoFire.cs`, `DesertTest.MotoDetails.cs`, `DesertTest.Tracks.cs`, `DesertTest.MotoEnemies.cs`, `DesertTest.MotoRoadkill.cs`, `DesertTest.MotoFlat.cs`, `DesertTest.StairsAudit.cs`, `DesertTest.Shadows.cs`, `DesertTest.Sites.cs`, `DesertTest.Lights.cs`, `DesertTest.Garage.cs`, `SplitDesertTest.cs` | The in-game check (below), its `moto`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `garage`, `menu`, `negozio` and `cabina` phases and the one of the split screen. |
+| `DesertTest.cs`, `DesertTest.Moto.cs`, `DesertTest.MotoFire.cs`, `DesertTest.MotoDetails.cs`, `DesertTest.Tracks.cs`, `DesertTest.MotoEnemies.cs`, `DesertTest.MotoRoadkill.cs`, `DesertTest.MotoFlat.cs`, `DesertTest.StairsAudit.cs`, `DesertTest.Shadows.cs`, `DesertTest.Sites.cs`, `DesertTest.Lights.cs`, `DesertTest.Garage.cs`, `DesertTest.Dungeon.cs`, `SplitDesertTest.cs` | The in-game check (below), its `moto`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `garage`, `menu`, `negozio`, `cabina` and `dungeon` phases and the one of the split screen. |
 
 Changes elsewhere: `Stealth.Enabled` is off in the desert (no stealth: see `Enemy.Desert.cs`), `Enemy.FloorDirectorCeiling` and `MoveFlying` follow the ground, `WallBuy` has free
 panels, `Catacombe.OnKill` takes the branch of a drop from the place, the standard gates of the descent are not built, `HUD` has a shade at the top
 and outlined texts and a two-line objective while the desert is on, `ProcAmbience` and `PlayerController.Surface` give the wind, the dry echo and
 the sand steps (`SoundGen.Step` surface 3), the menu's *Gioca* asks first (`GameMenu.Mode.cs`; `PadMenuTest` and `PresentationTest` choose
 *Standard*), and `Shaders/ChurchHaze.shader` measures the height of its haze from the floor of the room instead of from the world's zero. For the motorbike `PlayerController.UpdateBody` hands over to `RideTick`
-while `Riding` and lets go of the bike when the player goes down or dies, `Equipment`, `Knife` and `MagicCaster` do nothing while `Riding`, `Weapon` has a riding mode (`Weapon.Ride.cs`, switched on by `PlayerController.Ride.cs`: stowed until it is needed, the left hand hidden, the spread by speed), and `RemotePlayer`, `CoopGame.MyState` and `SeatAvatar` put the body in the saddle and send or follow the direction of the bike.
+while `Riding` and lets go of the bike when the player goes down or dies, `Equipment`, `Knife` and `MagicCaster` do nothing while `Riding`, `Weapon` has a riding mode (`Weapon.Ride.cs`, switched on by `PlayerController.Ride.cs`: stowed until it is needed, the left hand hidden, the spread by speed), and `RemotePlayer`, `CoopGame.MyState` and `SeatAvatar` put the body in the saddle and send or follow the direction of the bike. For the dungeons `DesertMode.Active` is false while the desert is put away, so every one of its
+uses behaves as in the standard game, and `DesertMode.Alive` (active or put away) is what the code asks when the whole desert game matters and not the sand (`FloorDirector.OnDestroy`, the leave text of the menu, the pages of the Select menu);
+`FloorDirector.OpenExit`, `OnRespawn`, `DeathPenalty`, `GoToHub` and the catacomb's return stair and bell know that a dungeon is under way (`FloorDirector.InDungeon`).
 
 ## Decisions that were left to the developer
 
 Said here so they can be changed.
 
 - **The boss's reward** is the existing trophy of its branch (`Fabbrica.Trofeo`), banked at once: a branch is drawn by the place.
+- **A dungeon is the standard floors of a branch, not a new kind of level** (28 November): waves, areas to buy, doors, the Library and the boss would have had to be built a second time inside a loaded place; instead
+  the desert is put away at the gate and the floors the standard game already has are played (`FloorDirector.Dungeon.cs`). The price is a cut: a fade to black at the gate and another on the way out, and the world is rebuilt
+  round you at the exit as at the start of a game.
+- **You go in with what you have** (the points, the perks, the weapons, the equipment of the desert) and you keep what you earn: a fresh start like an expedition would have made the dungeon a different game from the desert.
+  The reward of the boss is its trophy and `100 + 50 x floor` points, the sum that going down from the last level of a catacomb gives.
+- **A dungeon is won once** (`DesertMode.DungeonsWon`; like the rest of the desert it is not saved): it is a milestone, not a farm, and a place that gave a trophy every time would be a way to the same resource without limit.
+  The gate stays open and empty. Dying inside costs the usual penalty and leaves it to do.
+- **Dungeons are for one player**: in co-op and in the split screen the gate says no (putting the desert away for one seat would pull the sand from under the others). Making them work for a group is the obvious next step.
+- **The branch of a dungeon follows the distance**, not the draw of the place (`DesertMode.DungeonBranch`): the Ossuary within about 1,100 m of the cathedral (the one by the steps is there), then the buried Theatre, the Sanatorium and, from about 3,400 m, the Count's Wardrobe, with the bosses and trophies of each.
+- **What is rare in a tower, and how often, is a guess** (`SiteRt.RareFinds`): a relic every third floor, a chest at the middle and at the top. One line each to change.
 - **"Scarce, common weapons"** was read as grade I panels, free; grade II in a boss's hall. Every other weapon is in the armoury.
 - **"Twice the points"** is `RoomKits.ArmoryPriceMul = 2` on the standard prices.
 - **The perk books and the consecration** are two works, **only in the desert**, built with the resources the places give; the rest of the
@@ -761,6 +810,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 & $exe -batchmode -nographics -autotest -desertotest -desertonly cheats -seed 1000         # local cheat actions and flight
 & $exe -batchmode -autotest -desertotest -desertonly negozio -desertshots -seed 1000        # Bozzo Moto Store: the catalogue, the order in two steps, the receipt, the showroom and its photographs (without a card the page has no showroom and the check says so)
 & $exe -batchmode -autotest -desertotest -desertonly cabina -desertshots -seed 1000         # the ten bikes seen from the saddle: what covers the view of each, and a photograph of each cockpit
+& $exe -batchmode -nographics -autotest -desertotest -desertonly boss,dungeon -seed 1000    # the towers' relics and chests, then the dungeon by the steps: the gate, the three levels, the way out, death inside (no graphics card; without -nographics and with -desertshots, four photographs of the gate, closed and open)
 ```
 
 `DesertTest` derives from `PlayerTest` (T08, [agent-tooling.md](../engineering/agent-tooling.md#the-in-player-harness)): besides the log it writes `result.json` (in
@@ -768,7 +818,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 `[PryingEyes] desertotest RISULTATO SUPERATA: 150/150`), it ends the run by itself after 1,100 seconds at the latest, and the bot of the automatic run does not shoot while it runs.
 
 Three more flags help when something fails: `-desertonly scalinata,cappella` runs only those phases (the arrival always runs; the others are
-`cielo`, `cattedrale`, `opere`, `oggetti`, `suono`, `minimappa`, `torre`, `boss`, `catacomba`, `notte`, `morte`, `lontano`, `caduta`, `foto`), `-desertnavlog` writes, for
+`cielo`, `cattedrale`, `opere`, `oggetti`, `suono`, `minimappa`, `torre`, `boss`, `catacomba`, `notte`, `morte`, `lontano`, `caduta`, `foto`; `dungeon` runs only when it is named), `-desertnavlog` writes, for
 every navmesh tile, how many sources it collected and how many triangles the navmesh has when it is done, and `-desertdiag` (with `-desertshots`) says why
 a hall looks wrong: ambient light, fog, the six nearest lights, the nearest wall and what it is made of, how many renderers are around, and three more
 photos (towards the wall, at the floor). With a window the test also measures the contrast of what the camera sees in the chapel, in every level of the
@@ -885,8 +935,13 @@ of the first photographs were found: they were not parts of the bikes but the po
 
 ## What is verified
 
-Everything below was run on 18 and 19 November 2026 on the developer's PC (seed 1000); the numbers are those of the last run of each test, made on the working tree that was committed in the sixth round (`b9c6cd4`) or in the commit of the long-walk probe after it (`9eb7b60`), both on 19 November. The release battery of 19 November (everything but the photos and the cost of a frame) ran on the build of `9eb7b60`: `-desertotest` 127 of 127 in 171 s, `-desertonly soak,varieta,percorso` 48 of 48 in 733 s, `tools/desertlab` all pass. The bullet of 20 November was run on that day, on the branch that follows the pull request of the bike that runs people over. The first bullet below, the garage, the menu and the store, was run on 22 and 23 November on the branch that follows the release of 0.10.2.
+Everything below was run on 18 and 19 November 2026 on the developer's PC (seed 1000); the numbers are those of the last run of each test, made on the working tree that was committed in the sixth round (`b9c6cd4`) or in the commit of the long-walk probe after it (`9eb7b60`), both on 19 November. The release battery of 19 November (everything but the photos and the cost of a frame) ran on the build of `9eb7b60`: `-desertotest` 127 of 127 in 171 s, `-desertonly soak,varieta,percorso` 48 of 48 in 733 s, `tools/desertlab` all pass. The bullet of 20 November was run on that day, on the branch that follows the pull request of the bike that runs people over. The two first bullets below, the towers and the dungeons and the leap off a bike, were run on 28 November (each says on which branch); the third, the garage, the menu and the store, was run on 22 and 23 November on the branch that follows the release of 0.10.2.
 
+- **The towers and the dungeons** (28 November 2026, seed 1000, on the branch of the request; **nobody played a dungeon by hand: the gate, the fades, the waves and the boss were driven by the test**). The lab (`python tools/studio.py test desert`) passes with four new checks: the first dungeon is a forced whole building 230 m from the top of the stairs, the 29 dungeons of the area are whole buildings with a hall for the gate, and they take 20 % of what would have been catacombs (29 to 113). In the player, `-desertonly boss,dungeon`: **57 of 57** in about a minute with no graphics card (the worst frame 377 ms, no error or exception in the log; with a hidden window and the card the dungeon phase alone passed 52 of 52 and took the photographs).
+  - **The towers.** None of the checked tower's floors holds a boss; its third floor has a relic (blood x2) that goes into the cathedral's store when it is picked up (0 to 2), and the grade-4 chest stands in the hall at the top.
+  - **The dungeon by the steps** (cell -1,-2, a whole building of 21 rooms with seed 1000, the first branch). The gate is in a hall of the building (a room with 3.0 m walls) and says what is behind it; **F chooses it from where a player would stand** (the first run of the check failed four times on this and the cause was the test, which stood at the height of the cathedral floor while this building is 3.8 m up, so it fell back to calling the gate; the check takes the height of the gate now and F does choose it); the first press warns and does not go in, the second does. Inside, the desert is put away (no sand, sky, director or tile navmesh; the 500 points go in with the player), the level is a plan of nine rooms with a lift of arrival and a shut exit, there is no stair up and the bell does nothing, and the three levels (floors 1, 2 and 3) are crossed one after the other with their exits opened by the test. The trophy of the boss goes to the store (2 to 20). Out again the desert is back with sand, sky and director in front of the gate, the dungeon is won, the store and the points have grown (500 to 1,100), the seed, what was taken and the clock are as they were, the sand and the navmesh are under the feet, the gate says *conquered* and does not let in. With the dungeon marked undone again: in again, down, dead, reborn on the top of the cathedral's steps with the desert rebuilt, half the points gone (1,100 to 550) and the dungeon still to do.
+  - **What the photographs found and no number had** (`-desertshots`, four photographs of the gate, closed and open, from 3 and 6 m, looked at): the glowing sign on the lintel was white (a bloom of an emission of 2.4: now 1.1), the banner of the victory ran off the screen (now one short line) and the hint at the top of the screen still said that the catacombs hold the bosses (now: the catacombs and the dungeons).
+  - **Not verified.** Nobody has walked a dungeon by hand, so how the gate, the fades and the fights feel is a guess, and the sounds of the gate (a stone grind and a toll that already existed) were not listened to. The refusal in co-op, in the split screen and for a rider was not run (the conditions are one line each in `CanEnterDungeon`). Only the Ossuary was entered: the Theatre, the Sanatorium and the Wardrobe of the farther dungeons run the same code with other floors, but none of them was played in this mode. No real controller was tried. The photographs were taken before the three corrections above (the sign, the banner and the hint) and were not repeated.
 - **The leap off a moving bike, the landing and the parkour** (28 November 2026, seed 1000, no graphics card, on the branch that follows the pull requests of the leap, the biomes and the Libeccio; the pad's button, the speed of the bike, the keys and the grips were driven by the tests: **nobody rode, leaped, landed or climbed by hand, and nobody saw or heard any of it**). `tools/desertlab`: **141 checks, all pass**, the new ones in the groups `leap`, `landing` and `parkour`. In the player, `-desertonly motosalto,parkour`: **54 of 54** in 51 s without a window.
   - **`motosalto`** (18 checks): every bike has the one rule (2.50 to 3.59 m over the 11 bikes of the catalogue); at a walking pace Use is the step off (no leap, the bike parked beside the rider). The speed is set by a test hook at nine tenths of the top speed and the pad's button is held, which a pad counts after a quarter of a second, so the bike goes on for 5 m before the leap. Ruggine at 76 km/h rose **2.28 m for the 2.29 of the rule**, Scintilla 125 at 86 km/h **2.58 for 2.58** and Rombo 500, the fastest, at 109 km/h **3.28 for 3.28**. They flew 20.2, 24.2 and 34.5 m (the formula says 21.5, 25.8 and 36.7 without the drag of the air), came down after a fall of 8.9, 9.5 and 10.7 m/s in a roll, going at 19.0, 21.4 and 26.8 m/s at the touch and at 16.2, 18.2 and 22.9 a quarter of a second later, and stood upright on foot after about a second. The empty bike had no collider and could not be mounted while it rolled, then parked by itself 25, 31 and 46 m on and could be mounted again. With a wall 12.5 m ahead and forward held, the rider at 20.7 m/s caught it in the air, 1.6 m from its face.
   - **`parkour`** (the 34 checks of before, all still green, and two new): the run key held pulls onto the 3.3 m ledge in **0.84 s against 1.23 s**; a glide with the wingsuit lands as a landing (one felt) at 12.7 m/s and is still going at 7.2 m/s 0.3 s later (before, the first touch cut the speed to a walk's, 3.9 m/s: that is the old code, it was not run again).

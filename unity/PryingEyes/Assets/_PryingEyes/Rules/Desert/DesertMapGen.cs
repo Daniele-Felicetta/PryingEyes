@@ -241,6 +241,8 @@ namespace PryingEyes.Deserto
         static readonly string[] TowerGlyph = { "....#....", "...###...", "..#####..", ".###.###.", "####.####", ".###.###.", "..#####..", "...###...", "....#...." };
         static readonly string[] CryptGlyph = { "..#####..", ".#######.", "##.....##", "##.....##", "##.....##", "##.....##", "#########" };
         static readonly string[] CrossGlyph = { "...#...", "...#...", "#######", "...#...", "...#...", "...#...", "...#..." };
+        // un dungeon: l'arco di una cripta con la saracinesca abbassata
+        static readonly string[] DungeonGlyph = { "..#####..", ".#######.", "##.#.#.##", "##.#.#.##", "##.#.#.##", "##.#.#.##", "##.#.#.##", "#########", "#########" };
 
         static void Draw(byte[] px, string[] glyph, float cx, float cz, float ox, float oz, float[] ink, float[] halo)
         {
@@ -273,6 +275,7 @@ namespace PryingEyes.Deserto
             if (cx + 5f * Mpp < ox || cx - 5f * Mpp > ox + TileSize || cz + 5f * Mpp < oz || cz - 5f * Mpp > oz + TileSize) return;
             if (s.IsTower) Draw(px, TowerGlyph, cx, cz, ox, oz, Ink, Cream);
             else if (s.IsCatacomb) Draw(px, CryptGlyph, cx, cz, ox, oz, Ink, Cream);
+            else if (s.IsDungeon) Draw(px, DungeonGlyph, cx, cz, ox, oz, Ink, Cream);
             else if (s.kind == SiteKind.Cappella || s.kind == SiteKind.Chiesa || s.church) Draw(px, CrossGlyph, cx, cz, ox, oz, Cream, Ink);
         }
 

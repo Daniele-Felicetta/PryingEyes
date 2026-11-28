@@ -847,7 +847,7 @@ static class Program
             bool church = i % 3 == 0;
             var theme = i % 2 == 0 ? Theme.Albergo : Theme.Sanatorio;
             bool tower = i % 4 != 3;
-            int entrance = tower ? 0 : levels - 1, boss = tower ? levels - 1 : 0;
+            int entrance = tower ? 0 : levels - 1, boss = tower ? -1 : 0;      // a tower has no boss level (what is rare is found on its floors)
             int seed = rng.Next(1, 1 << 28);
             Plan stairAt = null;
             for (int l = 0; l < levels; l++)
@@ -885,7 +885,7 @@ static class Program
         Check("STACK_STAIR_ROOM_ALIGNED", align == 0, "the stair room is at the same place and size on every level");
         Check("STACK_EVERY_ROOM_REACHABLE", unreachable == 0, "all seven rooms of a level are reachable from the stair room");
         Check("STACK_ENTRANCE_DOOR", noEntrance == 0, "the entrance level has a door to the sand");
-        Check("STACK_BOSS_HALL_MARKED", noBoss == 0, "only the boss level's hall is of type Boss");
+        Check("STACK_BOSS_HALL_MARKED", noBoss == 0, "only a catacomb's deepest hall is of type Boss, a tower's halls never are");
     }
 
     // ------------------------------------------------------------------ the world of sites
@@ -936,15 +936,36 @@ static class Program
         var landmark = DesertWorld.Landmark();
         Check("WORLD_WELCOME_CHAPEL", welcome != null && welcome.kind == SiteKind.Cappella && welcome.state == BuildingState.Ruin, welcome == null ? "missing" : welcome.ToString());
         Check("WORLD_LANDMARK_TOWER", landmark != null && landmark.IsTower && landmark.LevelCount >= 7, landmark == null ? "missing" : landmark.ToString());
+        // the dungeons: a gate-house in sight of the stairs, always, and a share of what would have been catacombs everywhere else
+        var firstDungeon = DesertWorld.FirstDungeon();
+        float toStairs = firstDungeon == null ? 0f : (float)Math.Sqrt((firstDungeon.CentreX - 18f) * (firstDungeon.CentreX - 18f) + (firstDungeon.CentreZ - 2f) * (firstDungeon.CentreZ - 2f));
+        Check("WORLD_FIRST_DUNGEON", firstDungeon != null && firstDungeon.IsDungeon && firstDungeon.forced && firstDungeon.state == BuildingState.Intact && firstDungeon.plan != null && firstDungeon.plan.rooms.Count >= 6 && toStairs > 150f && toStairs < 350f,
+            firstDungeon == null ? "missing" : $"{firstDungeon}, {toStairs:F0} m from the top of the stairs");
+        int dungeons = 0, catacombs = 0, dungeonsBad = 0, dungeonsNoHall = 0;
+        foreach (var s in all)
+        {
+            if (s.IsCatacomb) catacombs++;
+            if (!s.IsDungeon) continue;
+            dungeons++;
+            if (s.state != BuildingState.Intact || s.plan == null || s.levels != null || s.IsStack) dungeonsBad++;
+            // a hall of at least 7 x 5 m with walls of at least 2.8 m: the gate (3.6 m of opening, 5.4 m clear in front of it) has somewhere to stand
+            bool hall = false;
+            if (s.plan != null) foreach (var r in s.plan.rooms) if (!r.IsLift && r.kind != RoomKind.Corridoio && r.wallH >= 2.8f && Math.Max(r.x1 - r.x0, r.z1 - r.z0) >= 70 && Math.Min(r.x1 - r.x0, r.z1 - r.z0) >= 50) hall = true;
+            if (!hall) dungeonsNoHall++;
+        }
+        Check("WORLD_DUNGEONS_ARE_WHOLE_COMPOUNDS", dungeons > 0 && dungeonsBad == 0, $"{dungeons} dungeons, {dungeonsBad} that are not a whole building of rooms");
+        Check("WORLD_DUNGEONS_HAVE_A_HALL", dungeonsNoHall == 0, $"{dungeons - dungeonsNoHall} of {dungeons} have a hall for the gate");
+        float share = dungeons + catacombs == 0 ? 0f : dungeons / (float)(dungeons + catacombs);
+        Check("WORLD_DUNGEONS_TAKE_A_SHARE_OF_THE_CATACOMBS", dungeons >= 3 && share > 0.05f && share < 0.45f,$"{dungeons} dungeons and {catacombs} catacombs ({share * 100f:F0} % of the two are dungeons, the first one is forced)");
         int stacks = 0, tallest = 0, bossOk = 0;
         foreach (var s in all)
         {
             if (!s.IsStack) continue;
             stacks++;
             tallest = Math.Max(tallest, s.LevelCount);
-            if (s.IsTower ? s.boss == s.LevelCount - 1 && s.entrance == 0 : s.boss == 0 && s.entrance == s.LevelCount - 1) bossOk++;
+            if (s.IsTower ? s.boss == -1 && s.entrance == 0 : s.boss == 0 && s.entrance == s.LevelCount - 1) bossOk++;
         }
-        Check("WORLD_BOSSES_AT_THE_END", stacks > 0 && bossOk == stacks, $"{stacks} towers and catacombs, tallest {tallest} levels ({tallest * PlanGen.LevelHeight:F0} m)");
+        Check("WORLD_BOSSES_ONLY_IN_CATACOMBS", stacks > 0 && bossOk == stacks, $"{stacks} towers and catacombs, tallest {tallest} levels ({tallest * PlanGen.LevelHeight:F0} m): no boss in a tower, one at the bottom of a catacomb");
         Check("WORLD_TOWERS_TALLER_THAN_THE_GAME", tallest > 8, $"a tower of {tallest} floors (the standard branches have 3 levels each)");
         // the same seed makes the same world
         var again = new List<string>();

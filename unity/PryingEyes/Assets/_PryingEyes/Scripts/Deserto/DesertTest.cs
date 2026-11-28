@@ -15,8 +15,8 @@ namespace PryingEyes.Deserto
     /// <summary>-autotest -desertotest [-seed N] [-desertshots]: il deserto da soli, con il controller e le cose vere. Parte dalla cattedrale (profilo di
     /// prova azzerato), guarda la pianta, la scalinata e la sabbia, l'orologio e il cielo, l'armeria (prezzi doppi) e le opere che sbloccano libri e
     /// consacrazione (che poi costruisce davvero con le risorse, compra un libro, vede rinnovarsi la Biblioteca e consacra un'arma), poi va alla cappella di benvenuto (si costruisce, si arreda, si entra a piedi, ci sono oggetti da prendere), prende un oggetto e
-    /// un'arma libera, sale a piedi al primo piano della torre di riferimento (sette piani), si porta all'ultimo e ammazza il boss (il trofeo va nel
-    /// magazzino), passa la notte su sabbia aperta (nemici che girano), e cade nel vuoto (la rete di sicurezza lo riporta su). Con -desertshots fa anche
+    /// un'arma libera, sale a piedi al primo piano della torre di riferimento (sette piani), si porta al terzo (il cimelio, una risorsa rara per il magazzino) e all'ultimo (lo scrigno antico: la torre non
+    /// ha boss), scende nella catacomba piu' vicina e ammazza il suo boss (il trofeo va nel magazzino), passa la notte su sabbia aperta (nemici che girano), e cade nel vuoto (la rete di sicurezza lo riporta su). Con -desertshots fa anche
     /// le fotografie di unity_logs/prove/deserto (alba, mezzogiorno, tramonto, notte, interni). Non tocca il salvataggio di chi gioca.
     /// Deriva da PlayerTest (l'harness): si installa da sola con -desertotest, conta i controlli, scrive result.json (unity_logs/desertotest o la cartella di -testout) e finisce entro 1100 s.</summary>
     public sealed partial class DesertTest : PlayerTest
@@ -309,6 +309,7 @@ namespace PryingEyes.Deserto
             if (Explicit("parkourwalls")) yield return Phase("parkourwalls", ParkourWalls());
             if (Wants("boss")) yield return Phase("boss", Boss());
             if (Wants("catacomba")) yield return Phase("catacomba", Catacomb());
+            if (Explicit("dungeon")) yield return Phase("dungeon", DungeonPhase());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());
@@ -545,8 +546,9 @@ namespace PryingEyes.Deserto
             yield return new WaitForSeconds(0.3f);
         }
 
-        /// <summary>Si mette davanti a una cosa, la guarda e la usa con F come farebbe il giocatore (Interact.Tick e TryUse): dice se F l'avrebbe davvero scelta.</summary>
-        IEnumerator UseWithF(IInteract it, string what)
+        /// <summary>Si mette davanti a una cosa, la guarda e la usa con F come farebbe il giocatore (Interact.Tick e TryUse): dice se F l'avrebbe davvero scelta. 'floorY' e' la quota dei piedi: 0,06 m
+        /// nella cattedrale e nelle torri, piu' in alto per un edificio sulla sabbia (il cancello di un dungeon).</summary>
+        IEnumerator UseWithF(IInteract it, string what, float floorY = 0.06f)
         {
             var pl = Pl;
             Vector3 target = it.Point;
@@ -560,12 +562,12 @@ namespace PryingEyes.Deserto
                 foreach (float dist in new[] { 1.3f, 1.0f, 1.7f })
                     foreach (var d in new[] { f, -f, Vector3.Cross(f, Vector3.up), -Vector3.Cross(f, Vector3.up) })
                     {
-                        var q = target + d * dist; q.y = 0.06f;
+                        var q = target + d * dist; q.y = floorY;
                         if (Physics.CheckCapsule(q + Vector3.up * 0.4f, q + Vector3.up * 1.5f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
                         spots.Add(q);
                     }
             }
-            if (spots.Count == 0) spots.Add(new Vector3(target.x, 0.06f, target.z - 1.3f));
+            if (spots.Count == 0) spots.Add(new Vector3(target.x, floorY, target.z - 1.3f));
             // il primo posto da cui F sceglie proprio questa cosa: un leggio piu' vicino all'occhio la puo' rubare (e' successo una volta, al cantiere delle volte, in una serie di giri tutti uguali), come a un giocatore, che si sposterebbe
             bool selected = false;
             foreach (var from in spots)
@@ -1090,24 +1092,46 @@ namespace PryingEyes.Deserto
         {
             var s = DesertWorld.Landmark();
             var rt = RtOf(s);
-            if (s == null || !AllBuilt(rt)) { Check("il boss e' sull'ultimo piano", false, "torre non caricata"); yield break; }
-            int top = s.boss;
-            Check("il boss e' sull'ultimo piano della torre", top == s.LevelCount - 1 && PlanGen.HallRoom(s.levels[top]).type == RoomType.Boss, "piano " + top);
+            if (s == null || !AllBuilt(rt)) { Check("la torre non ha boss", false, "torre non caricata"); yield break; }
+            int top = s.LevelCount - 1;
+            Check("la torre non ha boss: nessun livello lo ospita e l'ultima sala e' una sala come le altre", s.boss < 0 && PlanGen.HallRoom(s.levels[top]).type != RoomType.Boss, "boss al livello " + s.boss);
             var pl = Pl;
-            Vector3 stand = Centre(s.levels[top].rooms[2], s.LevelY(top) + 0.1f);
-            pl.Teleport(stand);
-            yield return WaitFor(() => rt.boss != null, 100f);
-            Check("il boss compare nell'ultima sala", rt.boss != null, rt.boss == null ? "non e' comparso" : "");
-            if (rt.boss == null) yield break;
-            var e = rt.boss;
-            yield return BossPhoto("12_torre_sala_del_boss", e, rt, top);
-            float y = e.transform.position.y;
-            Check("il boss sta al piano alto e non e' un nemico comune", y > s.LevelY(top) - 1f && y < s.LevelY(top) + PlanGen.LevelHeight && e.maxHp >= 3000f, $"y {y:F1} (piano a {s.LevelY(top):F1}), vita {e.maxHp:F0}");
-            int bank0 = Bank(), downs0 = DesertMode.BossesDown.Count;
-            e.Damage(1e7f, e.transform.position + Vector3.up, false, false);
-            yield return WaitFor(() => DesertMode.BossesDown.Count > downs0, 12f);
-            Check("quando il boss cade il suo trofeo va nel magazzino della cattedrale", DesertMode.BossesDown.Count == downs0 + 1 && Bank() > bank0, $"magazzino {bank0} -> {Bank()}");
+            // il terzo piano ha un cimelio (una risorsa rara per la cattedrale): ci si porta, si aspetta che il piano sia arredato e popolato e lo si prende passandoci accanto
+            pl.Teleport(Centre(s.levels[2].rooms[2], s.LevelY(2) + 0.1f));
+            DesertPickup relic = null;
+            yield return WaitFor(() => { relic = FindRelic(s.LevelY(2)); return relic != null; }, 100f);
+            Check("il terzo piano della torre ha un cimelio", relic != null, relic == null ? "non c'e'" : $"{relic.resource} x{relic.amount}");
+            if (relic != null)
+            {
+                int bank0 = Bank();
+                pl.Teleport(relic.transform.position + Vector3.up * 0.1f);
+                yield return WaitFor(() => relic == null, 6f);
+                Check("prendendo il cimelio la risorsa rara va nel magazzino della cattedrale", Bank() > bank0, $"magazzino {bank0} -> {Bank()}");
+            }
+            // in cima c'e' lo scrigno antico (un'arma di grado 4 o 5, una volta sola) e nessun boss
+            pl.Teleport(Centre(s.levels[top].rooms[2], s.LevelY(top) + 0.1f));
+            Scrigno chest = null;
+            yield return WaitFor(() => { chest = FindChest(s.LevelY(top)); return chest != null; }, 100f);
+            Check("in cima alla torre c'e' lo scrigno antico", chest != null, chest == null ? "non c'e'" : $"grado minimo {chest.minGrade}");
+            yield return new WaitForSeconds(1.0f);
+            bool anyBoss = false;
+            foreach (var e in Enemy.All) if (e != null && !e.IsDead && Enemy.IsBoss(e.type)) anyBoss = true;
+            Check("in cima alla torre non compare nessun boss", !anyBoss && rt.boss == null, anyBoss ? "un boss c'e'" : "");
             yield return new WaitForSeconds(1.5f);
+        }
+
+        static DesertPickup FindRelic(float levelY)
+        {
+            foreach (var p in DesertPickup.Live)
+                if (p != null && p.kind == PickKind.Relic && p.transform.position.y > levelY - 0.5f && p.transform.position.y < levelY + PlanGen.LevelHeight) return p;
+            return null;
+        }
+
+        static Scrigno FindChest(float levelY)
+        {
+            foreach (var c in UnityEngine.Object.FindObjectsByType<Scrigno>(FindObjectsSortMode.None))
+                if (c != null && c.oneShot && c.transform.position.y > levelY - 0.5f && c.transform.position.y < levelY + PlanGen.LevelHeight) return c;
+            return null;
         }
 
         /// <summary>Una fotografia del boss nella sua sala. Sul posto la macchina finirebbe dentro il boss (che viene incontro al giocatore): il giocatore si mette
@@ -1786,6 +1810,7 @@ namespace PryingEyes.Deserto
             Check($"{name}: dalla sabbia si entra a piedi", inside, Pl.transform.position.ToString("F1") + " verso " + entry.ToString("F1"));
             if (inside) yield return LevelView(name + ", sala d'ingresso");
             int bossLevel = s.boss;
+            if (bossLevel < 0) yield break;                 // una torre non ha boss (la sua cima e' provata da -desertonly boss)
             Pl.Teleport(Centre(s.levels[bossLevel].rooms[2], s.LevelY(bossLevel) + 0.1f));
             yield return WaitFor(() => rt.boss != null, 100f);
             Check($"{name}: il boss compare nella sala dell'ultimo livello", rt.boss != null, rt.boss == null ? "non e' comparso" : "");

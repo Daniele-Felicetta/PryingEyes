@@ -319,10 +319,16 @@ namespace PryingEyes.Deserto
                 }
             }
 
+            // una torre non ha boss: il premio e' salirla (cimeli e scrigni antichi tra i piani)
+            if (site.IsTower) RareFinds(u, fi, plan, y, hall, danger);
+            // un dungeon: il cancello che porta ai piani, nella sala piu' grande
+            if (site.IsDungeon) PlaceGate(u, fi, plan, y, rng);
+
             // le guardie, e il boss: nascono quando la navmesh c'e' (SpawnPending). Le fa chi simula (da soli o l'ospite): sull'ospitato i nemici sono i pupazzi che l'ospite manda
             if (!Coop.Sim) return;
             var grng = new Rng(site.seed * 17 + u * 7919 + (int)(Time.realtimeSinceStartup * 10f));
             int guardsN = site.IsStack ? 3 + Mathf.RoundToInt(danger) + (bossUnit ? 1 : 0) : Mathf.Clamp(Mathf.RoundToInt(rooms.Count * 0.4f * Mathf.Sqrt(danger)), 1, 9);
+            if (site.IsDungeon) guardsN = Mathf.Max(1, guardsN / 2);          // la sfida e' dietro il cancello: la casa che lo custodisce ha la meta' delle guardie
             for (int i = 0; i < guardsN; i++)
             {
                 var room = rooms[grng.Range(0, rooms.Count)];
@@ -330,6 +336,114 @@ namespace PryingEyes.Deserto
             }
             if (bossUnit && hall != null && !DesertMode.BossesDown.Contains(DesertMode.Pack(site, u, 0)))
                 pending[u].Add(MakeGuard(grng, hall, y, danger, true));
+        }
+
+        // ------------------------------------------------------------------ il cancello di un dungeon
+        /// <summary>Il cancello (DungeonGate) appoggiato a un muro libero della sala piu' grande che ne ha uno: davanti a lui servono 5,4 m di larghezza e 3,2 di profondita' senza arredi, cosi' ci si
+        /// arriva e, a dungeon vinto, ci si riappare. Se nessuna sala ha un muro cosi' (non succede con gli edifici interi) sta in piedi in mezzo alla sala piu' grande.</summary>
+        void PlaceGate(int u, FloorInstance fi, Plan plan, float y, Rng rng)
+        {
+            var cands = new List<Room>();
+            foreach (var r in plan.rooms) if (Dressable(r) && !r.IsLift && r.kind != RoomKind.Corridoio && r.wallH >= 2.8f) cands.Add(r);
+            cands.Sort((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0)).CompareTo((a.x1 - a.x0) * (a.z1 - a.z0)));
+            foreach (var room in cands)
+            {
+                if (!GateSpot(plan, room, rng, y, out Vector3 pos, out Vector3 inward)) continue;
+                loot[u].Add(DungeonGate.Build(fi.root.transform, site, pos, inward, room.wallH).gameObject);
+                return;
+            }
+            if (cands.Count == 0) { Debug.LogWarning($"[PryingEyes] dungeon: {site} non ha una sala per il cancello"); return; }
+            var big = cands[0];
+            var mid = new Vector3(big.CenterX, y, big.CenterZ);
+            Debug.LogWarning($"[PryingEyes] dungeon: {site} non ha un muro libero per il cancello, sta in mezzo alla sala {big.id}");
+            loot[u].Add(DungeonGate.Build(fi.root.transform, site, mid, Vector3.forward, big.wallH).gameObject);
+        }
+
+        bool GateSpot(Plan plan, Room r, Rng rng, float yBase, out Vector3 pos, out Vector3 inward)
+        {
+            pos = Vector3.zero; inward = Vector3.forward;
+            float T = FloorBuilder.TH, half = DungeonGate.ClearW * 0.5f, depth = DungeonGate.ClearDepth;
+            var sides = new List<Side> { Side.S, Side.N, Side.W, Side.E };
+            for (int i = sides.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); var t = sides[i]; sides[i] = sides[j]; sides[j] = t; }
+            foreach (var s in sides)
+            {
+                bool ax = Plan.AlongX(s);
+                float inset = Mathf.Max(T + half, r.cornerRadius > 0f ? r.cornerRadius + half : 0f);
+                float lo = (ax ? r.x0 : r.z0) * 0.1f + inset, hi = (ax ? r.x1 : r.z1) * 0.1f - inset;
+                if (hi - lo < 0.2f) continue;
+                Vector3 inw = s == Side.S ? Vector3.forward : s == Side.N ? Vector3.back : s == Side.W ? Vector3.right : Vector3.left;
+                float face = s == Side.S ? r.z0 * 0.1f + T : s == Side.N ? r.z1 * 0.1f - T : s == Side.W ? r.x0 * 0.1f + T : r.x1 * 0.1f - T;
+                var ops = plan.OpeningsOn(r, s);
+                for (int tries = 0; tries < 40; tries++)
+                {
+                    float c = rng.Range(lo, hi);
+                    bool blocked = false;
+                    foreach (var o in ops) if (Mathf.Abs(c - o.center * 0.1f) < o.width * 0.05f + half + 0.3f) { blocked = true; break; }
+                    if (blocked) continue;
+                    Vector3 wp = ax ? new Vector3(c, yBase, face) : new Vector3(face, yBase, c);
+                    Vector3 centre = wp + inw * (depth * 0.5f + 0.15f) + Vector3.up * 1.6f;
+                    if (Physics.CheckBox(centre, new Vector3(half, 1.25f, depth * 0.5f), Quaternion.LookRotation(inw), HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                    pos = wp; inward = inw;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ le cose rare delle torri
+        /// <summary>Le cose rare di una torre (non ha boss: il premio e' salirla). Ogni terzo piano a partire dal terzo (2, 5, 8, 11) c'e' un cimelio, una risorsa rara per la cattedrale (brace, cuori
+        /// o sangue); a meta' di una torre alta (da nove piani in su) c'e' uno scrigno antico con un'arma di grado 3 o piu', e in cima uno con un'arma di grado 4 o 5. Dipende solo dal luogo e dal
+        /// piano (stesso posto ogni volta) e quello che si e' preso resta preso (DesertMode.Taken).</summary>
+        void RareFinds(int u, FloorInstance fi, Plan plan, float y, Room hall, float danger)
+        {
+            int n = site.LevelCount;
+            var rng = new Rng(site.seed * 53 + u * 977 + 29);
+            if (u >= 2 && u < n - 1 && (u - 2) % 3 == 0) PlaceRelic(u, fi, plan, y, rng, danger);
+            int grade = u == n - 1 ? 4 : (n >= 9 && u == n / 2) ? 3 : 0;
+            if (grade > 0 && hall != null) PlaceChest(u, fi, hall, y, grade, rng);
+        }
+
+        void PlaceRelic(int u, FloorInstance fi, Plan plan, float y, Rng rng, float danger)
+        {
+            long mem = DesertMode.Pack(site, u, 100);
+            if (DesertMode.Taken.Contains(mem)) return;
+            var rooms = new List<Room>();
+            foreach (var r in plan.rooms) if (Dressable(r) && r != plan.rooms[0]) rooms.Add(r);          // non la stanza della scala
+            if (rooms.Count == 0) return;
+            string[] rare = { Risorse.Brace, Risorse.Cuori, Risorse.Sangue };
+            string what = rare[rng.Range(0, rare.Length)];
+            int amount = 1 + (rng.Chance(0.5) ? 1 : 0) + (danger >= 2.5f ? 1 : 0);
+            for (int attempt = 0; attempt < 14; attempt++)
+            {
+                var room = rooms[rng.Range(0, rooms.Count)];
+                var q = new Vector3(rng.Range(room.x0 * 0.1f + 1.4f, room.x1 * 0.1f - 1.4f), y + 0.05f, rng.Range(room.z0 * 0.1f + 1.4f, room.z1 * 0.1f - 1.4f));
+                if (Physics.CheckSphere(q + Vector3.up * 0.55f, 0.45f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                var pk = DesertPickup.Spawn(fi.root.transform, q, PickKind.Relic, amount, mem);
+                if (pk == null) return;
+                pk.resource = what;
+                loot[u].Add(pk.gameObject);
+                return;
+            }
+        }
+
+        void PlaceChest(int u, FloorInstance fi, Room hall, float y, int grade, Rng rng)
+        {
+            long mem = DesertMode.Pack(site, u, 300);
+            if (DesertMode.Taken.Contains(mem)) return;
+            float x0 = hall.x0 * 0.1f + 3f, x1 = hall.x1 * 0.1f - 3f, z0 = hall.z0 * 0.1f + 3f, z1 = hall.z1 * 0.1f - 3f;
+            if (x1 <= x0 || z1 <= z0) return;
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                var q = new Vector3(rng.Range(x0, x1), y + 0.02f, rng.Range(z0, z1));
+                if (!Physics.Raycast(q + Vector3.up * 1.6f, Vector3.down, out RaycastHit fh, 2.2f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) || Mathf.Abs(fh.point.y - y) > 0.15f) continue;
+                if (Physics.CheckBox(q + Vector3.up * 0.75f, new Vector3(0.7f, 0.7f, 0.7f), Quaternion.identity, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                var to = new Vector3(hall.CenterX - q.x, 0f, hall.CenterZ - q.z);
+                float yaw = to.sqrMagnitude < 0.01f ? 0f : Mathf.Round(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg / 90f) * 90f;
+                var chest = Scrigno.PlaceAt(fi, q, yaw, 0, grade, true);
+                chest.onSpent = () => DesertMode.Taken.Add(mem);
+                loot[u].Add(chest.gameObject);
+                return;
+            }
         }
 
         Guard MakeGuard(Rng rng, Room room, float y, float danger, bool isBoss)

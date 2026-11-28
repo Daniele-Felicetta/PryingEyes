@@ -4,14 +4,16 @@ using PryingEyes.Proc;
 
 namespace PryingEyes.Deserto
 {
-    public enum SiteKind { Casa, Cappella, Locanda, Chiesa, Albergo, Teatro, Sanatorio, Complesso, Torre, Catacomba }
+    public enum SiteKind { Casa, Cappella, Locanda, Chiesa, Albergo, Teatro, Sanatorio, Complesso, Torre, Catacomba, Dungeon }
 
     /// <summary>The character of a stretch of desert (about a kilometre across): which places stand there, how tall the dunes are, what colour the sand is, what lies on it.
     /// The cathedral's own region is always the Hamlets, so that the first look from the steps already holds houses.</summary>
     public enum Region { Dunes, Hamlets, Holy, DeadTown, Badlands, Salt }
 
-    /// <summary>A place of the desert: a building (whole, ruined, split or collapsing), a tower of many floors or the mausoleum that leads down to the
-    /// catacombs. Everything about it is decided by the world seed and its cell, so it is the same every time the player comes back.</summary>
+    /// <summary>A place of the desert: a building (whole, ruined, split or collapsing), a tower of many floors, the mausoleum that leads down to the
+    /// catacombs or the gate-house of a dungeon (a whole compound with a gate in its largest hall: through it the player plays the standard game's floors
+    /// and cannot leave until the last boss has fallen). Everything about it is decided by the world seed and its cell, so it is the same every time the
+    /// player comes back.</summary>
     public sealed class Site
     {
         public int cx, cz, seed;
@@ -26,7 +28,7 @@ namespace PryingEyes.Deserto
         public float fx0, fz0, fx1, fz1;    // footprint (m)
         public Plan plan;                   // a building: in world decimetres
         public Plan[] levels;               // a tower or a catacomb: level 0 is the lowest one
-        public int entrance, boss;          // which level is the door on, which holds the boss
+        public int entrance, boss;          // which level is the door on, which holds the boss (-1: none, as in a tower)
         public Theme theme;
         public bool church;
         /// <summary>Where the stack's local coordinates (dm) were moved to land on the site: the stair room of every level sits at (stackDx, stackDz).</summary>
@@ -35,6 +37,7 @@ namespace PryingEyes.Deserto
         public bool IsStackKind => kind == SiteKind.Torre || kind == SiteKind.Catacomba;
         public bool IsTower => kind == SiteKind.Torre;
         public bool IsCatacomb => kind == SiteKind.Catacomba;
+        public bool IsDungeon => kind == SiteKind.Dungeon;
         public bool IsStack => levels != null;
         public int LevelCount => levels == null ? 0 : levels.Length;
 
@@ -120,9 +123,13 @@ namespace PryingEyes.Deserto
         public const float PadMargin = 4f, PadBlend = 6f, CalmRadius = 40f, CalmStrength = 0.62f;
         /// <summary>Where the welcome chapel (a ruin near the stairs, always) and the landmark tower (on the horizon, always) stand.</summary>
         public const float WelcomeX = 100f, WelcomeZ = -100f, LandmarkX = 100f, LandmarkZ = -350f;
+        /// <summary>Where the first dungeon stands (always: a gate-house in sight of the stairs, to the south-west, the centre of its cell), and the share of the catacomb cells that
+        /// hold a dungeon instead of a catacomb (the other places of a seed stay as they were).</summary>
+        public const float DungeonX = -70f, DungeonZ = -210f, DungeonShare = 0.15f;
         public static int CellOf(float v) => (int)Math.Floor(v / Cell);
         public static Site Welcome() => SiteOf(CellOf(WelcomeX), CellOf(WelcomeZ));
         public static Site Landmark() => SiteOf(CellOf(LandmarkX), CellOf(LandmarkZ));
+        public static Site FirstDungeon() => SiteOf(CellOf(DungeonX), CellOf(DungeonZ));
         /// <summary>Where the desert ends: beyond it floats lose precision, so the director turns the walker back (<c>DesertDirector.EdgeTick</c>).</summary>
         public const float WorldRadius = 18000f;
 
@@ -595,7 +602,7 @@ namespace PryingEyes.Deserto
                 case SiteKind.Albergo: return BuildingKind.Albergo;
                 case SiteKind.Teatro: return BuildingKind.Teatro;
                 case SiteKind.Sanatorio: return BuildingKind.Sanatorio;
-                default: return BuildingKind.Complesso;
+                default: return BuildingKind.Complesso;          // a compound (and the gate-house of a dungeon: always a whole one)
             }
         }
 
@@ -619,15 +626,19 @@ namespace PryingEyes.Deserto
         {
             float mx = (cx + 0.5f) * Cell, mz = (cz + 0.5f) * Cell;
             bool welcome = cx == CellOf(WelcomeX) && cz == CellOf(WelcomeZ), landmark = cx == CellOf(LandmarkX) && cz == CellOf(LandmarkZ);      // a chapel near the stairs and a tower on the horizon, always
-            bool forced = welcome || landmark;
+            bool firstDungeon = cx == CellOf(DungeonX) && cz == CellOf(DungeonZ);      // and a dungeon in sight of the stairs, so that the first one is found in the first minutes
+            bool forced = welcome || landmark || firstDungeon;
             if (!forced && DistToCathedral(mx, mz) < 170f) return null;        // with the half of a cell, the nearest edge of a site stays beyond 100 m
             var reg = RegionAt(mx, mz);
             if (!forced && DesertNoise.Hash01(cx, cz, Seed + 1) > RegDensity[(int)reg]) return null;
             int seed = (int)(DesertNoise.Hash(cx, cz, Seed + 2) & 0x7fffffff);
             var r = new Rng(seed);
-            var kind = welcome ? SiteKind.Cappella : landmark ? SiteKind.Torre : PickKind(r, reg);
+            var kind = welcome ? SiteKind.Cappella : landmark ? SiteKind.Torre : firstDungeon ? SiteKind.Dungeon : PickKind(r, reg);
+            // a share of the cells that would hold catacombs hold a dungeon instead (decided by the cell alone: the rest of the world is the one it was)
+            if (!forced && kind == SiteKind.Catacomba && DesertNoise.Hash01(cx, cz, Seed + 5) < DungeonShare) kind = SiteKind.Dungeon;
             var state = (BuildingState)r.Weighted(RegStates[(int)reg]);
             if (welcome) state = BuildingState.Ruin;
+            if (kind == SiteKind.Dungeon) state = BuildingState.Intact;        // a gate-house is a whole compound: the player has to walk in to the gate
             if (kind == SiteKind.Casa && state == BuildingState.Split) state = BuildingState.Ruin;
             if (kind == SiteKind.Torre || kind == SiteKind.Catacomba) state = state == BuildingState.Intact || state == BuildingState.Split ? BuildingState.Intact : BuildingState.Ruin;
             var s = new Site { cx = cx, cz = cz, seed = seed, kind = kind, state = state, region = reg, forced = forced, palette = (seed >> 3) & 63 };
@@ -665,7 +676,7 @@ namespace PryingEyes.Deserto
             return true;
         }
 
-        /// <summary>A tower (7 to 14 floors, the boss on the top one) or the mausoleum over a catacomb (3 to 5 levels, the boss on the deepest).</summary>
+        /// <summary>A tower (7 to 14 floors, no boss: rare finds between its floors) or the mausoleum over a catacomb (3 to 5 levels, the boss on the deepest).</summary>
         static bool MakeStack(Site s, Rng r)
         {
             bool tower = s.kind == SiteKind.Torre;
@@ -673,7 +684,7 @@ namespace PryingEyes.Deserto
             s.church = !tower || r.Chance(0.25);
             s.theme = tower && !s.church ? (r.Chance(0.5) ? Theme.Albergo : Theme.Sanatorio) : Theme.Albergo;
             s.entrance = tower ? 0 : n - 1;
-            s.boss = tower ? n - 1 : 0;
+            s.boss = tower ? -1 : 0;        // a tower has no boss (what is rare is found on its floors: SiteRt.RareFinds); a catacomb keeps its boss on the deepest level
             s.levels = new Plan[n];
             bool broken = s.state == BuildingState.Ruin;
             for (int i = 0; i < n; i++)

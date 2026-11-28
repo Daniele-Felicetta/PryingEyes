@@ -49,7 +49,9 @@ namespace PryingEyes.Proc
         bool ReturnsUp => Catacombe.Hub && floor >= 1 && Rami.LivelloDelBoss(floor) && Rami.RamoDi(floor) < Rami.Abisso;
 
         // ------------------------------------------------------------------ la cattedrale
-        IEnumerator GoToHub(Fabbrica.Esito outcome, bool first, Vector3? keepAt = null, float keepYaw = 0f, string bannerHead = null, string bannerSub = null)
+        /// <summary>La cattedrale (o, nel deserto, il sagrato e la sabbia attorno). 'waitFor' e' il luogo del deserto in cui si esce da un dungeon (FloorDirector.Dungeon.cs): si resta al nero
+        /// finche' il suo guscio non c'e', e la sabbia e la navmesh si aspettano nel punto 'keepAt' invece che in cima alla scalinata.</summary>
+        IEnumerator GoToHub(Fabbrica.Esito outcome, bool first, Vector3? keepAt = null, float keepYaw = 0f, string bannerHead = null, string bannerSub = null, Site waitFor = null)
         {
             transitioning = true;
             gm = GameManager.I;
@@ -127,7 +129,7 @@ namespace PryingEyes.Proc
             else Seats.ForHuds(h => h.Banner("La Cattedrale", Fabbrica.Albero.BuiltCount == 0 ? "Un rudere sopra le catacombe. Ricostruiscila con quello che trovi laggiù." : "La tua cattedrale"));
             RefreshObjective();
             Debug.Log($"[PryingEyes] cattedrale costruita in {(Time.realtimeSinceStartup - t0) * 1000f:F0} ms: {Fabbrica.Albero.BuiltCount}/{Fabbrica.Albero.All.Count} opere, {LightPool.Count} luci");
-            if (desert) yield return DesertWaitReady();         // si resta al nero finche' la sabbia sotto la scalinata non c'e'
+            if (desert) yield return DesertWaitReady(waitFor != null ? keepAt : null, waitFor);         // si resta al nero finche' la sabbia sotto la scalinata (o davanti al cancello) non c'e'
             if (desert && Coop.Active) Coop.OnFloorBuilt();     // cooperativa: il deserto attorno all'arrivo c'e' (l'ospitato lo dice all'ospite, l'ospite saluta chi aspettava)
             for (float k = 1f; k > 0f; k -= Time.deltaTime / 0.9f) { FadeAll(k); yield return null; }
             FadeAll(0f);
@@ -263,12 +265,12 @@ namespace PryingEyes.Proc
         }
 
         /// <summary>Si puo' risalire adesso? Non a meta' di un'ondata (le scale sono infestate) e non mentre si cambia livello.</summary>
-        public bool CanReturnNow => Catacombe.Hub && !InHub && !transitioning && floor >= 1 && (RoundDirector.I == null || !RoundDirector.I.Fighting);
+        public bool CanReturnNow => Catacombe.Hub && !InHub && !transitioning && floor >= 1 && dungeon == null && (RoundDirector.I == null || !RoundDirector.I.Fighting);      // da un dungeon non si risale
 
         /// <summary>Risalita: lo zaino va nel magazzino e i punti rimasti diventano oboli.</summary>
         public void ReturnToCathedral()
         {
-            if (!Catacombe.Hub || InHub || transitioning || floor < 1) return;
+            if (!Catacombe.Hub || InHub || transitioning || floor < 1 || dungeon != null) return;
             StartCoroutine(ReturnCo());
         }
 
@@ -288,7 +290,7 @@ namespace PryingEyes.Proc
         /// <summary>La campanella del ritorno (il Campanile): una volta per spedizione, dal menu di pausa, anche a meta' di un'ondata.</summary>
         public bool UseReturnBell()
         {
-            if (!Fabbrica.CampanellaPronta || InHub || transitioning || floor < 1) return false;
+            if (!Fabbrica.CampanellaPronta || InHub || transitioning || floor < 1 || dungeon != null) return false;
             Fabbrica.UsaCampanella();
             Sfx.UI(SoundBank.Bell, 0.8f);
             StartCoroutine(ReturnCo());
@@ -321,12 +323,15 @@ namespace PryingEyes.Proc
             // la Mappa del cartografo (revealMaps) la applica GoTo appena nasce la mappa del piano (FloorMap.Create)
             var lift = cur.arrival;
             if (lift == null || !Catacombe.Hub) return;
-            // la scala d'ingresso: si risale da qui, tra un'ondata e l'altra
-            var up = new GameObject("ScalaRisalita");
-            up.transform.SetParent(cur.root.transform, false);
-            up.transform.position = lift.spawnPoint;
-            var stair = up.AddComponent<ScalaRisalita>();
-            stair.point = lift.spawnPoint + Vector3.up * 1.0f - lift.lookOut * 0.6f;
+            // la scala d'ingresso: si risale da qui, tra un'ondata e l'altra (in un dungeon no: non si esce finche' il boss non e' caduto)
+            if (dungeon == null)
+            {
+                var up = new GameObject("ScalaRisalita");
+                up.transform.SetParent(cur.root.transform, false);
+                up.transform.position = lift.spawnPoint;
+                var stair = up.AddComponent<ScalaRisalita>();
+                stair.point = lift.spawnPoint + Vector3.up * 1.0f - lift.lookOut * 0.6f;
+            }
             // la cassetta delle elemosine: un ceppo di legno con la fessura, accanto all'arco d'arrivo
             Vector3 side = Vector3.Cross(Vector3.up, lift.lookOut).normalized;
             Vector3 boxAt = lift.frontPoint + side * 1.5f + lift.lookOut * 0.2f;
@@ -369,12 +374,13 @@ namespace PryingEyes.Proc
             bool boss = Rami.LivelloDelBoss(floor);
             int waves = RoundDirector.I != null ? RoundDirector.I.FloorWaves : 0;
             string goal;
-            if (exitOpen) goal = ReturnsUp ? "La scala risale alla cattedrale" : "Il cancello è aperto: resta o scendi";
+            if (exitOpen) goal = ReturnsUp ? (dungeon != null ? "Il portone è aperto: esci dal dungeon" : "La scala risale alla cattedrale") : "Il cancello è aperto: resta o scendi";
             else if (boss) goal = waves >= RoundDirector.WavesForExit ? $"{Rami.BossDi(floor).bossTitolo} è sceso" : $"{RoundDirector.WavesForExit} ondate, poi {Rami.BossDi(floor).bossTitolo}";
             else goal = $"{RoundDirector.WavesForExit} ondate per il cancello";
             string back = Catacombe.Hub ? (CanReturnNow ? "  ·  Puoi risalire dalla scala d'ingresso" : "") : "";
             string power = Power.Panel != null && !Power.On ? "  ·  Trova il quadro elettrico" : "";
-            return status + "  ·  " + goal + back + power;
+            string where = dungeon != null ? "DUNGEON  ·  " : "";           // da qui non si esce finche' il boss non e' caduto
+            return where + status + "  ·  " + goal + back + power;
         }
     }
 

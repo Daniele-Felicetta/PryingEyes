@@ -109,7 +109,7 @@ namespace PryingEyes
             if (!here)
             {
                 if (hubOpen) CloseHub(false);
-                if (!DesertMode.Active && hubRoot != null && !hubDisposed) { DisposeHubPages(); hubDisposed = true; }
+                if (!DesertMode.Alive && hubRoot != null && !hubDisposed) { DisposeHubPages(); hubDisposed = true; }      // dentro un dungeon le pagine restano (il deserto torna)
                 return;
             }
             hubDisposed = false;

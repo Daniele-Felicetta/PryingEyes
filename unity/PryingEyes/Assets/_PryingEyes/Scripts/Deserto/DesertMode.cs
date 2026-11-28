@@ -12,9 +12,38 @@ namespace PryingEyes.Deserto
     {
         const string ModePref = "PryingEyes.GameMode";
 
-        /// <summary>La partita in corso e' nel deserto.</summary>
+        /// <summary>La partita in corso e' nel deserto (sulla sabbia o nella cattedrale: non dentro un dungeon, dove il deserto e' messo da parte).</summary>
         public static bool Active { get; private set; }
+        /// <summary>Si sta giocando un dungeon: i piani sono quelli del gioco standard (tutto cio' che dice "nel deserto" vale come nel gioco standard) e il deserto aspetta fuori. Del mondo non si
+        /// perde niente (seme, orologio, cio' che si e' preso e vinto): si butta giu' solo quello che sta nella scena, e all'uscita si rifa' come a inizio partita (FloorDirector.Dungeon.cs).</summary>
+        public static bool Suspended { get; private set; }
+        /// <summary>La partita e' una partita del deserto, anche se per ora si sta in un dungeon.</summary>
+        public static bool Alive => Active || Suspended;
         internal static bool OnSurface => Active && Proc.FloorDirector.I != null && Proc.FloorDirector.I.InHub;
+
+        /// <summary>I dungeon vinti in questa partita (la chiave la fa <see cref="DungeonKey"/>): un dungeon si vince una volta, poi il suo cancello e' aperto e vuoto.</summary>
+        public static readonly System.Collections.Generic.HashSet<long> DungeonsWon = new System.Collections.Generic.HashSet<long>();
+        public static long DungeonKey(Site s) => Pack(s, 0, 900);
+        public static bool IsWon(Site s) => s != null && DungeonsWon.Contains(DungeonKey(s));
+
+        /// <summary>Il deserto si mette da parte per un dungeon: da qui in poi il gioco e' quello standard. Chi chiama butta giu' la sabbia, il cielo e il regista.</summary>
+        public static void Suspend()
+        {
+            if (!Active) return;
+            Active = false;
+            Suspended = true;
+        }
+
+        /// <summary>Si esce dal dungeon: il deserto torna (chi chiama lo ricostruisce attorno al giocatore).</summary>
+        public static void Resume()
+        {
+            if (!Suspended) return;
+            Suspended = false;
+            Active = true;
+        }
+
+        /// <summary>Il ramo delle catacombe (0..3) di un dungeon: piu' e' lontano dalla cattedrale, piu' e' dentro. Come il bottino dei nemici all'aperto (<see cref="DropBranch"/>).</summary>
+        public static int DungeonBranch(Site s) => Mathf.Clamp((int)((Danger(s.x, s.z) - 1f) / 0.75f), 0, 3);
 
         internal static string BiomeName(Biome biome)
         {
@@ -67,6 +96,7 @@ namespace PryingEyes.Deserto
         public static void Begin(int seed)
         {
             Active = true;
+            Suspended = false;
             Seed = seed;
             DesertWorld.Reset(seed);
             Clock.hour = DesertClock.StartHour;
@@ -74,6 +104,7 @@ namespace PryingEyes.Deserto
             Clock.speed = 1f;
             Taken.Clear();
             BossesDown.Clear();
+            DungeonsWon.Clear();
             Cattedrale.Opere.IncludeDesert = true;      // le opere che sbloccano libri e consacrazione (Cattedrale/Catalogo.cs)
             Cattedrale.Fabbrica.AggiornaOpere();
         }
@@ -82,6 +113,7 @@ namespace PryingEyes.Deserto
         public static void End()
         {
             Active = false;
+            Suspended = false;
             Cattedrale.Opere.IncludeDesert = false;
             Cattedrale.Fabbrica.AggiornaOpere();
         }
