@@ -79,11 +79,17 @@ namespace PryingEyes.Testing
             Check("Hook tip is on the near face", Mathf.Abs(player.GrappleTip.z - 22.5f) < 0.1f);
             yield return Until(() => player.SpeedH >= 8f, 1f);
             Check("Winch accelerates the player toward the wall", player.SpeedH >= 8f && player.transform.position.z > 0.6f);
+            // The controller lifts the capsule out of the floor's skin (3.5 cm) as the cable takes the body. Read back as speed, that push
+            // threw the player upward at 50 m/s on a 0.7 ms frame (11 m up by now), which is also why the steering below moved the body 0.21 m.
+            float rise = player.transform.position.y - origin.y;
+            Check("The winch pulls a grounded player along the floor, not into the air", rise < 0.5f, $"{rise:F2} m above the floor");
             float steerFrom = player.transform.position.x;
             player.parkourTestDirection = Vector3.right;
-            yield return Until(() => player.transform.position.x - steerFrom > 0.22f || !player.GrappleAttached, 0.55f);
+            // The winch steers at 9 m/s^2 toward 8 m/s sideways: 0.55 s move the body about 1.3 m. The check used to ask for 0.22 m
+            // and stop at the first frame that got it; it now measures the whole window and asks for 0.5 m.
+            yield return new WaitForSeconds(0.55f);
             float steered = player.transform.position.x - steerFrom;
-            Check("Steering while reeling changes the approach", steered > 0.22f && player.GrappleAttached, $"Moved {steered:F2} m to the right");
+            Check("Steering while reeling changes the approach", steered > 0.5f && player.GrappleAttached, $"Moved {steered:F2} m to the right");
             player.parkourTestDirection = null;
             Photo("01-wall-cable");
             float z = player.transform.position.z;

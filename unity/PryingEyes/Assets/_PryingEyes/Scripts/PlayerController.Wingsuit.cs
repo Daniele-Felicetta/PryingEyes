@@ -63,7 +63,9 @@ namespace PryingEyes
         {
             if (!Gliding || (hit & (CollisionFlags.Below | CollisionFlags.Sides)) == 0) return;
             Vector3 horizontal = Vector3.ProjectOnPlane(vel, Vector3.up);
-            vel = Vector3.ClampMagnitude(horizontal, walk) + Vector3.down * 0.6f;
+            // onto the ground the speed of the glide is kept (PlayerController.Landing.cs slows it down over a few tenths of a second: the glide ends in a run); against a wall it is lost
+            bool ground = (hit & CollisionFlags.Below) != 0 && (hit & CollisionFlags.Sides) == 0;
+            vel = (ground ? horizontal : Vector3.ClampMagnitude(horizontal, walk)) + Vector3.down * 0.6f;
             wingBlocked = true;
             StopWingsuit();
             if ((hit & CollisionFlags.Below) != 0) Synth.Step(Surface(), 0.54f);

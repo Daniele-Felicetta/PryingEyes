@@ -21,8 +21,9 @@ namespace PryingEyes.Deserto
         public EngineKind engine = EngineKind.Inline4;
         /// <summary>Il prezzo in punti (0: gratis, la moto con cui si comincia).</summary>
         public int price;
-        /// <summary>Target height in metres above the launch point when the rider jumps off.</summary>
-        public float DismountJumpHeight { get; internal set; } = 2.5f;
+        /// <summary>The height in metres above the launch point that a rider reaches by jumping off this bike at its full speed (without the turbo). It is the same rule for every bike, <see cref="BikeJump.Height"/>:
+        /// the faster the bike the higher the leap, from 2.5 m on Ruggine to 3.6 m on the fastest, never more than 4 m. (Before it doubled at each higher price: 1,280 m on the dearest.) A plane does not leap.</summary>
+        public float DismountJumpHeight => IsPlane ? 0f : BikeJump.Height(top);
         /// <summary>Velocita' massima, col turbo e in retromarcia (m/s); moltiplicatori di ripresa, frenata e sterzo (1 = la moto arrangiata).</summary>
         public float top = 23f, boost = 31f, reverse = 5f, accel = 1f, brake = 1f, turn = 1f;
         /// <summary>Giri al minimo e alla linea rossa del motore: il suono sale da uno all'altro (la pista suona a rpm/4800).</summary>
@@ -126,11 +127,6 @@ namespace PryingEyes.Deserto
             });
             sold.Sort((a, b) => a.price != b.price ? a.price.CompareTo(b.price) : a.pista.CompareTo(b.pista));
             l.AddRange(sold);
-            for (int i = 1; i < l.Count; i++)
-            {
-                var cheaper = l[i - 1];
-                l[i].DismountJumpHeight = cheaper.DismountJumpHeight * (l[i].price > cheaper.price ? 2f : 1f);
-            }
             all = l;
         }
 

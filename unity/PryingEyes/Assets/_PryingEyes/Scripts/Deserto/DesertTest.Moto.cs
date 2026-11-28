@@ -24,76 +24,152 @@ namespace PryingEyes.Deserto
             return null;
         }
 
+        /// <summary>-desertonly motosalto: the leap off a moving bike (BikeJump, PlayerController.Ride.cs LeapFromBike). The rule first (the same for every bike, none past 4 m: it used to double at each higher
+        /// price and threw the rider of the dearest 1,280 m up), then Use at a walking pace (an ordinary step off), then three bikes (the first, the second and the fastest) ridden on a platform high above
+        /// the sand at nine tenths of their speed: the leap reaches the height of the rule at that speed and carries the speed, the bike rolls on by itself and parks, the landing is felt and is a roll that
+        /// keeps the speed, and the rider ends upright on foot. Last, a wall in the way: held forward, the flying rider catches it.</summary>
         IEnumerator MotoJump()
         {
             var pl = Pl;
+            var controller = pl.GetComponent<CharacterController>();
             var catalogue = DesertBikeDefs.All;
-            float expected = 2.5f;
-            bool heightsMatch = true;
-            for (int i = 0; i < catalogue.Count; i++)
+            bool rule = true, bounded = true;
+            float lowest = 99f, highest = 0f;
+            DesertBikeDef fastest = null;
+            foreach (var d in catalogue)
             {
-                if (i > 0 && catalogue[i].price > catalogue[i - 1].price) expected *= 2f;
-                heightsMatch &= catalogue[i].DismountJumpHeight == expected;
+                if (d.IsPlane) { rule &= d.DismountJumpHeight == 0f; continue; }
+                rule &= Mathf.Approximately(d.DismountJumpHeight, BikeJump.Height(d.top));
+                bounded &= d.DismountJumpHeight >= BikeJump.MinHeight && d.DismountJumpHeight <= BikeJump.MaxHeight;
+                lowest = Mathf.Min(lowest, d.DismountJumpHeight);
+                highest = Mathf.Max(highest, d.DismountJumpHeight);
+                if (fastest == null || d.top > fastest.top) fastest = d;
             }
-            Check("motosalto: the height doubles at each higher price", heightsMatch);
+            Check("motosalto: every bike leaps by the same rule, from 2.5 m, and none past 4 m", rule && bounded && lowest >= 2.4f && highest <= BikeJump.MaxHeight,
+                $"{lowest:F2} to {highest:F2} m over {catalogue.Count} bikes");
 
             Vector3 saved = pl.transform.position;
             Vector2 sand = OpenSand(80f);
+            yield return GoTo(sand.x, sand.y, 2f);
+            yield return WaitFor(() => DesertTerrain.I == null || DesertTerrain.I.Ready(new Vector3(sand.x, 0f, sand.y + 45f), 0f), 20f);
             var start = new Vector3(sand.x, DesertWorld.Height(sand.x, sand.y) + 30f, sand.y);
             var platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            platform.transform.position = start + new Vector3(0f, -0.5f, 20f);
-            platform.transform.localScale = new Vector3(16f, 1f, 80f);
+            platform.transform.position = start + new Vector3(0f, -0.5f, 80f);
+            platform.transform.localScale = new Vector3(16f, 1f, 200f);
             bool savedHoldLook = PlayerController.holdLook;
             PlayerController.holdLook = true;
             PlayerController.botDir = Vector3.zero;
+            var pressUse = new PadControls.Raw { connected = true, buttons = PadControls.X };
+            var releaseUse = new PadControls.Raw { connected = true };
             DesertBike bike = null;
+            GameObject wall = null;
             try
             {
-                foreach (var def in new[] { catalogue[0], catalogue[1], System.Linq.Enumerable.Last(catalogue, candidate => !candidate.IsPlane) })
+                // at a walking pace Use is the ordinary step off: nobody leaps and the bike stays where it is, parked
+                bike = DesertBike.Create(null, start + Vector3.up * 0.03f, 0f, "Jump test bike", catalogue[0]);
+                pl.Mount(bike);
+                pl.yaw = 0f;
+                yield return WaitFor(() => pl.RideGrounded, 2f);
+                yield return null;
+                int leapsBefore = pl.LeapCount;
+                PadControls.Inject(pressUse);
+                yield return WaitFor(() => !pl.Riding, 1.5f);
+                PadControls.Inject(releaseUse);
+                Check("motosalto: at a walking pace Use steps off and the bike stays parked",
+                    !pl.Riding && pl.LeapCount == leapsBefore && !bike.Coasting && bike.ColliderOn && bike.Prompt != null && controller.isGrounded, $"{pl.LeapCount - leapsBefore} leaps");
+                Destroy(bike.gameObject);
+                bike = null;
+
+                foreach (var def in new[] { catalogue[0], catalogue[1], fastest })
                 {
                     bike = DesertBike.Create(null, start + Vector3.up * 0.03f, 0f, "Jump test bike", def);
                     pl.Mount(bike);
+                    pl.yaw = 0f;
                     DesertBike.botThrottle = 1f;
-                    yield return WaitFor(() => pl.RideSpeed >= 8f && pl.RideGrounded, 6f);
-                    bool moving = pl.RideSpeed >= 8f;
-                    PadControls.Inject(new PadControls.Raw { connected = true, buttons = PadControls.X });
-                    yield return WaitFor(() => !pl.Riding, 0.8f);
-                    PadControls.Inject(new PadControls.Raw { connected = true });
-                    Vector3 parked = bike.transform.position;
-                    Check($"motosalto: {def.name} jumps while moving and leaves the bike parked",
-                        moving && !pl.Riding && bike.rider == null && bike.ColliderOn);
+                    yield return WaitFor(() => pl.RideGrounded, 2f);
+                    yield return null;
+                    pl.RideTestSpeed(def.top * 0.9f);
+                    yield return null;
+                    yield return null;
+                    bool moving = pl.Riding && pl.RideGrounded && pl.RideSpeed >= def.top * 0.6f;
+                    int leaps = pl.LeapCount, landings = pl.LandingCount;
+                    PadControls.Inject(pressUse);
+                    yield return WaitFor(() => !pl.Riding, 1.5f);          // a pad counts Use after a quarter of a second held, and the bike goes on meanwhile: the leap starts from where it happens
+                    PadControls.Inject(releaseUse);
+                    Vector3 takeoff = pl.transform.position;
+                    float bikeFrom = bike.transform.position.z;
+                    float speed = pl.LastLeapSpeed;
+                    Check($"motosalto: {def.name} leaps off at {speed * 3.6f:F0} km/h and the bike rolls on without a collider and cannot be mounted",
+                        moving && pl.LeapCount == leaps + 1 && !pl.Riding && bike.rider == null && bike.Coasting && !bike.ColliderOn && bike.Prompt == null, $"speed {speed:F1} m/s");
 
-                    float peak = pl.transform.position.y;
-                    float deadline = Time.time + Mathf.Sqrt(2f * def.DismountJumpHeight / pl.gravity) + 0.5f;
-                    while (!pl.Riding && Time.time < deadline)
+                    float expected = BikeJump.Height(speed), flight = 2f * Mathf.Sqrt(2f * expected / pl.gravity);
+                    float peak = takeoff.y, t0 = Time.time, landedAt = -1f, speedAfter = -1f;
+                    Vector3 landedPos = takeoff;
+                    bool rolled = false, upright = false;
+                    while (Time.time - t0 < flight + 5f)
                     {
                         peak = Mathf.Max(peak, pl.transform.position.y);
+                        if (pl.LandingCount > landings && landedAt < 0f) { landedAt = Time.time; landedPos = pl.transform.position; }
+                        rolled |= pl.Rolling;
+                        if (landedAt >= 0f && speedAfter < 0f && Time.time - landedAt >= 0.25f) speedAfter = pl.SpeedH;
+                        if (landedAt >= 0f && Time.time - landedAt > 0.5f && !pl.IsSliding && !pl.IsCrouching && controller.isGrounded) { upright = true; break; }
                         yield return null;
                     }
-                    float rise = peak - (start.y + 0.03f);
-                    Check($"motosalto: {def.name} reaches its jump height and carries forward speed",
-                        Mathf.Abs(rise - def.DismountJumpHeight) < def.DismountJumpHeight * 0.1f
-                        && pl.transform.position.z > parked.z + 2f, $"{rise:F2} m, target {def.DismountJumpHeight:F2} m");
+                    float rise = peak - takeoff.y;
+                    float carried = BikeJump.CarriedSpeed(speed);
+                    float away = Vector2.Distance(new Vector2(landedPos.x, landedPos.z), new Vector2(takeoff.x, takeoff.z));
+                    Check($"motosalto: {def.name} reaches the height of the rule and carries its speed",
+                        Mathf.Abs(rise - expected) < expected * 0.10f + 0.08f && landedAt >= 0f && away > carried * flight * 0.75f && away < carried * flight * 1.15f,
+                        $"rose {rise:F2} m of {expected:F2}, flew {away:F1} m of {carried * flight:F1}");
+                    Check($"motosalto: {def.name} lands in a roll that keeps the speed",
+                        landedAt >= 0f && pl.LastLandingRolled && rolled && pl.LastLandingFall > DesertLanding.FeltFrom && speedAfter >= 0.55f * pl.LastLandingSpeed,
+                        $"fell at {pl.LastLandingFall:F1} m/s, touched at {pl.LastLandingSpeed:F1} m/s, {speedAfter:F1} m/s a quarter of a second later");
+                    Check($"motosalto: {def.name} ends upright on foot", upright && !pl.Riding && controller.isGrounded, pl.transform.position.ToString("F1"));
 
-                    if (def.Starter)
-                    {
-                        var controller = pl.GetComponent<CharacterController>();
-                        yield return WaitFor(() => controller.isGrounded, 2f);
-                        Check("motosalto: the rider lands on foot", !pl.Riding && controller.isGrounded);
-                    }
+                    yield return WaitFor(() => !bike.Coasting, BikeJump.CoastMaxTime + 1f);
+                    float rolledOn = bike.transform.position.z - bikeFrom;
+                    Check($"motosalto: {def.name} the bike stops by itself, parks and can be mounted again",
+                        !bike.Coasting && bike.ColliderOn && bike.rider == null && bike.Prompt != null && rolledOn > 10f, $"{rolledOn:F1} m on");
                     pl.AbortRide();
                     Destroy(bike.gameObject);
                     bike = null;
                 }
+
+                // a wall in the way: held forward, the flying rider catches it (the window of the leap, and the reach that grows with the speed)
+                var rust = catalogue[0];
+                bike = DesertBike.Create(null, start + Vector3.up * 0.03f, 0f, "Jump test bike", rust);
+                pl.Mount(bike);
+                pl.yaw = 0f;
+                DesertBike.botThrottle = 1f;
+                yield return WaitFor(() => pl.RideGrounded, 2f);
+                yield return null;
+                pl.RideTestSpeed(rust.top * 0.9f);
+                yield return null;
+                float wallFace = pl.transform.position.z + 12.5f;
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.name = "Leap wall";
+                wall.transform.position = new Vector3(start.x, start.y + 6f, wallFace + 0.5f);
+                wall.transform.localScale = new Vector3(14f, 14f, 1f);
+                Physics.SyncTransforms();
+                float wallSpeed = pl.RideSpeed;
+                pl.parkourTestDirection = Vector3.forward;
+                PadControls.Inject(pressUse);
+                yield return WaitFor(() => !pl.Riding, 1.5f);
+                PadControls.Inject(releaseUse);
+                yield return WaitFor(() => pl.OnClimbWall, BikeJump.WallCatchWindow + 0.4f);
+                Check("motosalto: leaping off towards a wall and holding forward catches it", wallSpeed > 12f && pl.OnClimbWall && !pl.Riding && pl.transform.position.z > wallFace - 2.2f,
+                    $"at {wallSpeed:F1} m/s, {pl.transform.position:F1}, the wall face at z {wallFace:F1}");
             }
             finally
             {
                 PadControls.Inject(null);
+                pl.parkourTestDirection = null;
                 pl.AbortRide();
                 if (bike != null) Destroy(bike.gameObject);
                 DesertBike.BotReset();
                 PlayerController.holdLook = savedHoldLook;
                 pl.Teleport(saved);
+                if (wall != null) Destroy(wall);
                 Destroy(platform);
             }
         }
@@ -590,14 +666,67 @@ namespace PryingEyes.Deserto
 
         bool crashSeen; float crashSpeed;
 
-        /// <summary>Una corsa contro il muro del nartece (z = 17,85, a x 14,2) partendo da 'runUp' metri: dice se l'urto e' stato contato (crashSeen) e la velocita' massima prima del muro (crashSpeed).</summary>
+        const float WallZ = 17.85f;                 // the face of the narthex wall, seen from the churchyard
+        float wallLane = 15f;                       // the x of the wall runs (ChooseWallLane)
+
+        /// <summary>The lane of the wall runs: an x on the narthex wall (z = 17.85), left of the portal (x 16.4-19.6), where a body starting as far back as the longest run-up meets nothing but the wall. The runs used to go
+        /// along x = 14.2, which stayed empty until the churchyard lamp posts were moved next to the portal (x 13.7 and 22.3, z 14.95, each on a 0.42 m stone base): that base is inside the body's capsule (radius 0.38) at the
+        /// start of the 25 km/h run (2.5 m from the wall) and the controller's push out of it was counted as a crash at 0.3 m/s. So the lane is looked for, not assumed: every x of the wall's left part is swept with the capsule
+        /// (a hand above the floor, 'pad' wider each side) and the one with the most room wins. 'note' says which lane, or what bars the lanes.</summary>
+        bool ChooseWallLane(float longestRunUp, out string note)
+        {
+            var pl = Pl;
+            var cc = pl.GetComponent<CharacterController>();
+            float radius = cc.radius, startZ = WallZ - longestRunUp - 0.5f;
+            float bestX = float.NaN, bestPad = -1f;
+            string lastBlocker = "";
+            for (int i = 0; i < 50; i++)
+            {
+                float x = 15f + (i % 2 == 0 ? i / 2 : -(i + 1) / 2) * 0.1f;        // from the middle of the wall outwards
+                if (x - radius < 12.25f || x + radius > 16.3f) continue;
+                string blocker = "";
+                float pad = LanePad(x, startZ, radius, ref blocker);
+                if (pad < 0f) lastBlocker = $"x {x:F2} is barred by {blocker}";
+                if (pad > bestPad) { bestPad = pad; bestX = x; }
+            }
+            if (bestPad < 0f) { note = $"no lane of the narthex wall is free from z {startZ:F1}; {lastBlocker}"; return false; }
+            wallLane = bestX;
+            note = $"the wall runs take the lane x {bestX:F2} ({bestPad:F2} m of room each side beyond the body)";
+            return true;
+        }
+
+        /// <summary>The room (m) on each side of the body, in 0.1 steps up to 0.6, that the lane at x leaves from startZ to the wall; -1 when even the body itself is barred, with the name of what bars it.</summary>
+        float LanePad(float x, float startZ, float radius, ref string blocker)
+        {
+            GroundAt(x, WallZ - 4f, out float floorY);
+            float best = -1f;
+            for (float pad = 0.6f; pad >= -0.001f; pad -= 0.1f)
+            {
+                float r = radius + Mathf.Max(0f, pad);
+                Vector3 low = new Vector3(x, floorY + 0.12f + r, startZ), high = new Vector3(x, floorY + 1.6f, startZ);
+                float nearest = 1e9f; string what = "";
+                foreach (var h in Physics.CapsuleCastAll(low, high, r, Vector3.forward, WallZ + 0.6f - startZ, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.GetComponentInParent<DesertBike>() != null || h.collider.GetComponentInParent<PlayerController>() != null) continue;
+                    float z = h.distance <= 0f ? startZ : h.point.z;                  // distance 0: the capsule starts inside it
+                    if (z >= WallZ - 0.3f || z - startZ >= nearest) continue;           // the wall itself is what the lane is for
+                    nearest = z - startZ;
+                    what = (h.collider.transform.parent != null ? h.collider.transform.parent.name + "/" : "") + h.collider.name + $" at z {z:F2}";
+                }
+                if (what.Length == 0) { best = Mathf.Max(0f, pad); break; }
+                blocker = what;
+            }
+            return best;
+        }
+
+        /// <summary>Una corsa contro il muro del nartece (z = 17,85, sulla corsia scelta da ChooseWallLane) partendo da 'runUp' metri: dice se l'urto e' stato contato (crashSeen) e la velocita' massima prima del muro (crashSpeed).</summary>
         IEnumerator WallRun(DesertBike bike, float runUp)
         {
             var pl = Pl;
             if (pl.Riding) pl.AbortRide();
-            float z0 = 17.85f - runUp;
-            GroundAt(14.2f, z0, out float y0);
-            bike.Park(new Vector3(14.2f, y0, z0), 0f);
+            float z0 = WallZ - runUp;
+            GroundAt(wallLane, z0, out float y0);
+            bike.Park(new Vector3(wallLane, y0, z0), 0f);
             yield return null;
             pl.Mount(bike);
             yield return null;
@@ -611,6 +740,8 @@ namespace PryingEyes.Deserto
                 if (Time.time - t0 > 0.6f && pl.RideSpeed < 0.3f) break;                       // si e' fermata contro il muro senza urto
                 yield return null;
             }
+            // a crash counted below 8 m/s is the controller pushing the body out of something, not the wall: the line tells them apart
+            Debug.Log($"[PryingEyes] desertotest wallrun {runUp:F2} m: {(crashSeen ? "crash" : "no crash")} after {Time.time - t0:F2} s, fastest {crashSpeed:F2} m/s, body at {pl.transform.position:F2}");
             DesertBike.botThrottle = 0f;
             yield return new WaitForSeconds(0.25f);
             if (pl.Riding) pl.AbortRide();
@@ -630,6 +761,10 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => DesertTerrain.I == null || DesertTerrain.I.Ready(new Vector3(14.2f, 0f, 20f), 24f), 30f);
             // partenze (m dal muro) e velocita' attese al muro (m/s): 2,5 -> 6,9 | 5,9 -> 10 | 13,85 -> 13,6
             float[] runUps = { 2.5f, 5.9f, 13.85f };
+            bool laneFound = ChooseWallLane(runUps[2], out string laneNote);
+            Debug.Log($"[PryingEyes] desertotest motourto: {laneNote}");
+            Check("urti: c'e' una corsia libera davanti al muro, dalla partenza piu' lontana fino alla faccia del muro", laneFound, laneNote);
+            if (!laneFound) { godMode = true; yield break; }
             string[] names = { "25 km/h", "36 km/h", "49 km/h" };
             const int n = 6;
             var hits = new int[3]; var vmin = new[] { 99f, 99f, 99f }; var vmax = new float[3];

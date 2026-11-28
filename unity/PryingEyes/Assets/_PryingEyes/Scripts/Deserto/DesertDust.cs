@@ -44,6 +44,24 @@ namespace PryingEyes.Deserto
             }
         }
 
+        /// <summary>A landing on the sand: a ring of low puffs that opens from the feet, wider and faster the harder the landing (strength 0..1, DesertLanding.Strength) and the faster the body goes. The
+        /// same colours as a step; PlayerController.Landing.cs calls it.</summary>
+        public static void Landing(Vector3 feet, float strength, float speed)
+        {
+            var sky = DesertSky.I;
+            float day = sky != null ? Mathf.Lerp(0.16f, 1f, sky.State.daylight) * (1f - 0.5f * sky.Night) : 1f;
+            var tint = new Color(0.78f * day, 0.62f * day, 0.42f * day);
+            float k = Mathf.Clamp01(strength), run = Mathf.Clamp01(speed / 20f);
+            int n = 6 + Mathf.RoundToInt(8f * k);
+            for (int i = 0; i < n; i++)
+            {
+                float a = (i + Random.Range(-0.3f, 0.3f)) * (Mathf.PI * 2f / n);
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                var vel = dir * Random.Range(0.7f, 1.4f + 1.6f * k) + Vector3.up * Random.Range(0.25f, 0.7f + 0.5f * k);
+                Fx.Particle(0, false, feet + dir * 0.22f + Vector3.up * 0.05f, vel, Vector3.zero, 0.12f + 0.06f * run, 0.50f + 0.45f * k + 0.2f * run, 0.8f + 0.6f * k, tint, 0.26f);
+            }
+        }
+
         void Awake()
         {
             if (I == null) I = this;          // con piu' posti ce n'e' uno per ognuno: I e' il primo (il posto 0)

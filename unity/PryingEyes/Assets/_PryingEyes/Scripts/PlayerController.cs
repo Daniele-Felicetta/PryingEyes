@@ -356,7 +356,7 @@ namespace PryingEyes
             if (Downed) { wantCrouch = true; sprintInput = false; wantSprint = false; jumpBuf = 0f; }      // a terra: niente corsa ne' salto
 
             float hSpeed = new Vector2(vel.x, vel.z).magnitude;
-            if (!slide && !crouch && sprintInput && wantCrouch && hSpeed > 4.4f && cc.isGrounded)
+            if (!slide && !crouch && (sprintInput || landCarryT > 0f) && wantCrouch && hSpeed > 4.4f && cc.isGrounded)          // dopo un atterraggio dal volo Accovacciati basta (PlayerController.Landing.cs)
             {
                 slide = true; slideT = 0.85f; crouch = true;
                 slideDir = new Vector3(vel.x, 0, vel.z).normalized;
@@ -424,7 +424,7 @@ namespace PryingEyes
                 float speed = hv.magnitude;
                 if (wish.sqrMagnitude < 0.01f)
                 {
-                    float ns = Mathf.Max(0f, speed - speed * friction * grip * dt);
+                    float ns = Mathf.Max(0f, speed - speed * friction * (landCarryT > 0f ? Deserto.DesertLanding.CarryFriction : 1f) * grip * dt);          // atterrato di corsa si rallenta piano (PlayerController.Landing.cs)
                     if (speed > 0.01f) { vel.x *= ns / speed; vel.z *= ns / speed; }
                 }
                 else
@@ -438,7 +438,7 @@ namespace PryingEyes
                     }
                     else if (add < 0f)
                     {
-                        float brake = Mathf.Min(-add, accelGround * grip * dt * maxSpeed);
+                        float brake = Mathf.Min(-add, (landCarryT > 0f ? Deserto.DesertLanding.CarryBrake : accelGround * maxSpeed) * grip * dt);
                         vel.x -= wish.x * brake; vel.z -= wish.z * brake;
                     }
                     Vector3 lat = new Vector3(-wish.z, 0, wish.x);
@@ -469,6 +469,10 @@ namespace PryingEyes
                 // bordo di uno appena piu' alto andando avanti, ci si aggrappa
                 Vector3 facing = new Vector3(sin, 0f, cos);
                 bool dropPressed = OnClimbWall && (SeatInput.GetKeyDown(KeyCode.C) || SeatInput.GetKeyDown(KeyCode.LeftControl) || TouchControls.Down(TouchControls.Action.Crouch));
+                parkourHurry = inputEnabled && (sprintKey || TouchControls.Held(TouchControls.Action.Sprint));          // il tasto della corsa tenuto: ci si arrampica piu' in fretta (ParkourPace.HurryScale)
+#if !PE_DISTRIBUTION_BUILD
+                parkourHurry |= GameManager.autoTest && parkourTestHurry;
+#endif
                 bool climbMovement = ParkourStep(dt, inputEnabled, dropPressed, f, s, wish, facing);
                 UpdateWingsuit(dt, jumpHeld && !wading && !GrappleLive, wantCrouch, facing);
                 if (!climbMovement)
@@ -491,6 +495,8 @@ namespace PryingEyes
                     else MoveBody(dt);
                 }
             }
+            // atterraggi del deserto: si sentono, la velocita' si porta dietro, dopo il salto dalla moto si rotola (PlayerController.Landing.cs)
+            LandingTick(dt, !CheatFlight && !Swimming && !grappleMovement && !Mantling && !OnClimbWall);
 
             // --- lean: Q a sinistra, E a destra; non in corsa ne' in scivolata, non nei muri ---
             float leanWant = 0f;
@@ -555,11 +561,11 @@ namespace PryingEyes
             float arm = Mathf.Max(0.1f, eyeH - leanPivot);
             float latOff = arm * Mathf.Sin(th) + lean * leanSlide;
             float drop = arm * (1f - Mathf.Cos(th));
-            Vector3 stableEye = transform.position + right * latOff + Vector3.up * (eyeH - drop - mantleDrop) + ClimbEyeOffset;
+            Vector3 stableEye = transform.position + right * latOff + Vector3.up * (eyeH - drop - mantleDrop - landDrop) + ClimbEyeOffset;
             UpdateSwimAudio(stableEye.y);
             cam.position = stableEye + right * bobX + Vector3.up * bobY;
-            float tilt = -lean * leanRoll + (Downed ? 9f : 0f) + mantleRoll + WingsuitRoll;
-            float lookPitch = pitch * Mathf.Rad2Deg - viewRecoil.Pitch + mantlePitch;
+            float tilt = -lean * leanRoll + (Downed ? 9f : 0f) + mantleRoll + WingsuitRoll + landTilt;
+            float lookPitch = pitch * Mathf.Rad2Deg - viewRecoil.Pitch + mantlePitch + landNod;
             float lookYaw = yaw * Mathf.Rad2Deg + viewRecoil.Yaw;
             float swimRoll = swimHandsBlend * (Mathf.Sin(SwimPhase * 2f * Mathf.PI) * SwimEffort * 1.65f - SwimTurn * 1.1f);
             float roll = (strafeLean * Mathf.Rad2Deg + (slide ? 5f : 0f) + swimRoll) * motion + tilt;

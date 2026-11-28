@@ -21,7 +21,7 @@ namespace PryingEyes
         float rideGunIdle = 99f;                           // i secondi dall'ultima volta che l'arma e' servita (fuoco, mira, ricarica, cambio): oltre un secondo e mezzo torna giu'
         // la velocita' fatta lungo la rotta negli ultimi istanti (tempo di guida, velocita'), in un anello: serve a riconoscere una frenata da urto
         const int RideHistLen = 256;
-        const float RideHitWindow = 0.14f, RideHitDrop = 8f, RideJumpSpeed = 4f;
+        const float RideHitWindow = 0.14f, RideHitDrop = 8f;
         readonly float[] rideHistT = new float[RideHistLen], rideHistV = new float[RideHistLen];
         int rideHistN, rideHistHead;
         float rideSimT;
@@ -43,6 +43,19 @@ namespace PryingEyes
         public bool RideGrounded => rideGrounded;
         /// <summary>For tests: brake before stepping off normally.</summary>
         public void RideRequestDismount() { if (Riding) rideDismount = true; }
+        /// <summary>For tests: how many leaps off a moving bike were made and how fast the bike was going (m/s) at the last one.</summary>
+        public int LeapCount { get; private set; }
+        public float LastLeapSpeed { get; private set; }
+#if !PE_DISTRIBUTION_BUILD
+        /// <summary>For tests: the bike is going at this speed (m/s) along its heading from the next frame on, as if it had been ridden up to it (a platform long enough to reach 119 km/h would not stay clear of the dunes).</summary>
+        internal void RideTestSpeed(float speed)
+        {
+            if (!Riding) return;
+            vel.x = Mathf.Sin(rideHeading) * speed; vel.z = Mathf.Cos(rideHeading) * speed;
+            rideTop = Mathf.Max(rideTop, speed + 1f);
+            rideSpeedShown = speed;
+        }
+#endif
 
         /// <summary>L'ultimo contatto laterale del controller in sella (la superficie e' piu' ripida di 45 gradi: non il suolo): contro che cosa, dove, con quale normale e in quale fotogramma. Lo leggono le
         /// prove che cercano gli urti contro il niente (-desertonly motopiano): senza questo una frenata si vede ma non si sa a cosa dare la colpa.</summary>
@@ -65,7 +78,7 @@ namespace PryingEyes
         /// <summary>Sale in sella: il corpo va sulla moto, l'arma sparisce, la visuale resta dov'era e si trasferisce sull'occhio del pilota in mezzo secondo.</summary>
         public void Mount(DesertBike b)
         {
-            if (b == null || Riding || !alive || Downed || b.rider != null || b.puppet) return;
+            if (b == null || Riding || !alive || Downed || b.rider != null || b.puppet || b.Coasting) return;
             SetCheatFlight(false);
             CancelMantle();
             ThirdPersonView.BeginRideTransition(this);
@@ -102,12 +115,14 @@ namespace PryingEyes
                 : "In sella: W gas, S freno e retromarcia, A e D sterzo, Maiusc turbo, Spazio freno a mano, " + PadControls.UseKey + " scendi o salta in corsa.");
         }
 
-        /// <summary>Scende di lato (a sinistra, poi a destra, dietro, davanti: dove la capsula sta libera) e lascia la moto parcheggiata dov'e'. Se non c'e' spazio resta in sella.</summary>
+        /// <summary>Scende di lato (a sinistra, poi a destra, dietro, davanti: dove la capsula sta libera) e lascia la moto parcheggiata dov'e'. Se non c'e' spazio resta in sella. Con 'jump' (Usa da una moto che
+        /// corre) salta giu' invece: LeapFromBike.</summary>
         public void Dismount(bool jump = false)
         {
             var b = bike;
             if (b == null || (b.Def.IsPlane && !rideGrounded)) return;
             if (jump && !rideGrounded) { hud?.Toast("Tocca terra per saltare dalla moto."); return; }
+            if (jump) { LeapFromBike(b); return; }
             Vector3 root = b.transform.position;
             float h = rideHeading;
             Vector3 fwd = new Vector3(Mathf.Sin(h), 0f, Mathf.Cos(h)), right = new Vector3(fwd.z, 0f, -fwd.x);
@@ -124,17 +139,36 @@ namespace PryingEyes
                 spot = p; found = true; break;
             }
             if (!found) { hud?.Toast("Non c'e' spazio per scendere qui."); rideDismount = false; return; }
-            Vector3 launch = jump ? new Vector3(vel.x, Mathf.Sqrt(2f * gravity * b.Def.DismountJumpHeight), vel.z) : Vector3.zero;
             ThirdPersonView.BeginRideTransition(this);
             b.Park(root, h);
             EndRide();
             Teleport(spot);
-            if (jump)
-            {
-                vel = launch;
-                coyote = jumpBuf = 0f;
-            }
-            else pitch = 0f;
+            pitch = 0f;
+        }
+
+        /// <summary>The leap off a moving bike (Usa at BikeJump.MinSpeed or more, with the wheels on the ground; the numbers are BikeJump's). The body does not move: no step to the side and no teleport, it goes up
+        /// from where it sits, with the speed of the bike (up to BikeJump.MaxCarry) and a height that grows with that speed (1 m slowly, 2.5 m at 83 km/h, 4 m at most), and the bike goes on without it
+        /// (DesertBike.BeginCoast) and parks where it stops. In the air the rider can catch a wall in reach by holding forward (the same window as after a jump, but longer: BikeJump.WallCatchWindow) and still has
+        /// the extra jump of the desert; the first landing is a roll (PlayerController.Landing.cs).</summary>
+        void LeapFromBike(DesertBike b)
+        {
+            Vector3 hv = new Vector3(vel.x, 0f, vel.z);
+            float speed = hv.magnitude;
+            Vector3 fwd = new Vector3(Mathf.Sin(rideHeading), 0f, Mathf.Cos(rideHeading));
+            Vector3 dir = speed > 0.01f ? hv / speed : fwd;
+            Vector3 launch = dir * BikeJump.CarriedSpeed(speed) + Vector3.up * BikeJump.TakeoffVelocity(speed, gravity);
+            LeapCount++; LastLeapSpeed = speed;
+            ThirdPersonView.BeginRideTransition(this);
+            b.BeginCoast(b.transform.position, rideHeading, hv);
+            EndRide();
+            vel = launch;
+            coyote = jumpBuf = 0f;
+            slide = false; crouch = false;
+            airJumpUsed = false;
+            mantleWindow = BikeJump.WallCatchWindow;
+            ArmLandingRoll();
+            FovPunch(5f);
+            Kick(1.4f, 0f, 8f);
         }
 
         /// <summary>Lascia la moto dove si trova (si e' andati a terra, e' morto, e' cambiato qualcosa): niente teletrasporto del corpo.</summary>
@@ -236,7 +270,7 @@ namespace PryingEyes
                 }
                 else
                 {
-                    Dismount(jump: Mathf.Abs(rideSpeedShown) >= RideJumpSpeed);
+                    Dismount(jump: Mathf.Abs(rideSpeedShown) >= BikeJump.MinSpeed);
                     if (bike == null) return;
                 }
             }
@@ -400,7 +434,7 @@ namespace PryingEyes
             IsCrouching = false;
             hud?.SetBars(hp, shield);
             // la velocita' la dice il tachimetro (HUD.DesertSpeed.cs): il suggerimento dice solo come si scende
-            bool canJumpOff = !plane && Mathf.Abs(rideSpeedShown) >= RideJumpSpeed;
+            bool canJumpOff = !plane && Mathf.Abs(rideSpeedShown) >= BikeJump.MinSpeed;
             if (plane)
             {
                 string use = "[" + PadControls.UseKey + "]";

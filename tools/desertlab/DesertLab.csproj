@@ -29,5 +29,8 @@
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertWeather.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertGrade.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\GrappleReel.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\BikeJump.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertLanding.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\ParkourPace.cs" />
   </ItemGroup>
 </Project>

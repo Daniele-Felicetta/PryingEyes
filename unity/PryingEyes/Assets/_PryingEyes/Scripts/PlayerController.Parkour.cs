@@ -22,9 +22,13 @@ namespace PryingEyes
         Vector3 transferFrom;
         bool airJumpUsed, rightHandLeads, lowClimb, transferAcross;
         ParkourHands climbHands;
+        /// <summary>The run key is held: the moves of a climb take ParkourPace.HurryScale of their time (the catch itself never).</summary>
+        bool parkourHurry;
+        public bool ParkourHurry => parkourHurry;
 #if !PE_DISTRIBUTION_BUILD
         internal bool parkourTestJump;
         internal Vector3? parkourTestDirection;
+        internal bool parkourTestHurry;
 #endif
 
         public bool OnClimbWall => climbMove != ClimbMove.Free;
@@ -168,7 +172,8 @@ namespace PryingEyes
 
         bool TryReachWall(Vector3 reach, Vector3 facing, bool longReach, out Grip contact)
         {
-            float distance = transferTime > 0f ? 1.62f : longReach ? 1.38f : 0.96f;
+            // a body that flies fast (off a bike, out of a dive, along a wall leap) crosses the reach between two frames: it grows with the speed (ParkourPace.Reach)
+            float distance = ParkourPace.Reach(transferTime > 0f ? ParkourPace.Transfer : longReach ? ParkourPace.Long : ParkourPace.Near, new Vector2(vel.x, vel.z).magnitude);
             if (ReachGrip(reach, facing, distance, out contact)) return true;
             if (!longReach) return false;
             if (ReachGrip(reach + Vector3.up * 0.29f, facing, distance, out contact) ||
@@ -271,7 +276,7 @@ namespace PryingEyes
             lowClimb = low;
             climbFrom = transform.position;
             climbTo = to;
-            climbDuration = duration;
+            climbDuration = move == ClimbMove.Catch ? duration : ParkourPace.Seconds(duration, parkourHurry);          // with the run key held a step, a corner, a way over an edge or through a window take less
             climbTime = jumpBuf = mantleWindow = 0f;
         }
 
@@ -363,7 +368,7 @@ namespace PryingEyes
             if (!DesertMode.Active) return false;
             if (OnClimbWall)
             {
-                hud?.SetPrompt(PadControls.Preferred ? "STICK  ARRAMPICATI   /   STICK + A  SALTO" : "WASD  ARRAMPICATI   /   DIREZIONE + SPAZIO  BALZO");
+                hud?.SetPrompt(PadControls.Preferred ? "STICK  ARRAMPICATI  (CORSA: IN FRETTA)   /   STICK + A  SALTO" : "WASD  ARRAMPICATI  (MAIUSC: IN FRETTA)   /   DIREZIONE + SPAZIO  BALZO");
                 return true;
             }
             if (Gliding || CanOpenWingsuit())

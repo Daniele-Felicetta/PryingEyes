@@ -53,6 +53,9 @@ static class Program
         subject = "traversal"; Grapple();
         subject = "compass"; Compass();
         subject = "flight"; Flight();
+        subject = "leap"; Leap();
+        subject = "landing"; Landing();
+        subject = "parkour"; Parkour();
         Console.WriteLine(ok ? "ALL PASS" : "FAILED");
         if (report >= 0)
             File.WriteAllText(args[report + 1], JsonSerializer.Serialize(new { schemaVersion = 1, operation = "desert.rules", ok, findings }, new JsonSerializerOptions { WriteIndented = true }));
@@ -75,6 +78,91 @@ static class Program
         bool descends = DesertFlight.VerticalSpeed(speed, false, true, true, 100f) < 0f;
         for (int i = 0; i < 150; i++) speed = DesertFlight.ForwardSpeed(speed, -1f, true, dt);
         Check("FLIGHT_LANDING", descends && speed == 0f, $"{speed:F1} m/s after landing and braking");
+    }
+
+    /// <summary>The leap off a moving bike (Rules/Desert/BikeJump.cs). The first rule doubled the height at each higher price and the dearest bike threw its rider 1,280 m up.</summary>
+    static void Leap()
+    {
+        float lowest = float.MaxValue, highest = 0f, previous = 0f;
+        bool monotone = true;
+        for (float v = 0f; v <= 60f; v += 0.25f)
+        {
+            float h = BikeJump.Height(v);
+            lowest = Math.Min(lowest, h); highest = Math.Max(highest, h);
+            monotone &= h >= previous - 1e-6f;
+            previous = h;
+        }
+        Check("BIKEJUMP_HEIGHT_IS_BOUNDED", lowest >= BikeJump.MinHeight - 1e-4f && highest <= BikeJump.MaxHeight + 1e-4f && monotone,
+            $"every speed from 0 to 60 m/s leaps between {lowest:F2} and {highest:F2} m, never lower for a faster bike");
+        Check("BIKEJUMP_FIRST_BIKE_KEEPS_ITS_HEIGHT", Math.Abs(BikeJump.Height(23f) - 2.5f) < 0.005f,
+            $"{BikeJump.Height(23f):F2} m at the 23 m/s (83 km/h) of the first bike, as before");
+        Check("BIKEJUMP_FASTEST_BIKE_IS_NOT_A_ROCKET", BikeJump.Height(33f) > BikeJump.Height(23f) && BikeJump.Height(33f) < 4f && BikeJump.Height(38f) <= 4f,
+            $"{BikeJump.Height(33f):F2} m at 33 m/s and {BikeJump.Height(38f):F2} m at the 38 m/s of the turbo (it was 1,280 m on the dearest bike)");
+        bool apex = true; string worst = "";
+        foreach (float v in new[] { 4f, 9f, 14f, 23f, 28f, 33f, 38f })
+        {
+            float up = BikeJump.TakeoffVelocity(v, 17.5f);
+            float reached = up * up / (2f * 17.5f);
+            if (Math.Abs(reached - BikeJump.Height(v)) > 0.005f * BikeJump.Height(v)) { apex = false; worst = $"{v} m/s"; }
+        }
+        Check("BIKEJUMP_TAKEOFF_REACHES_THE_HEIGHT", apex, apex ? "under the player's gravity (17.5) the upward speed reaches the height" + " for seven speeds from 4 to 38 m/s" : "wrong at " + worst);
+        Check("BIKEJUMP_CARRY_IS_CAPPED", BikeJump.CarriedSpeed(10f) == 10f && BikeJump.CarriedSpeed(38f) == BikeJump.MaxCarry && BikeJump.CarriedSpeed(-12f) == 12f,
+            $"10 m/s keeps 10, the 38 m/s of the turbo keeps {BikeJump.CarriedSpeed(38f):F0}, reverse at 12 keeps 12");
+        Check("BIKEJUMP_NEEDS_SPEED_AND_WHEELS", !BikeJump.Leaps(BikeJump.MinSpeed - 0.1f, true) && BikeJump.Leaps(BikeJump.MinSpeed, true) && BikeJump.Leaps(-6f, true) && !BikeJump.Leaps(20f, false),
+            "under 4 m/s the rider steps off, from 4 leaps (in reverse too), and in the air there is nothing to push off");
+        foreach (float v0 in new[] { 23f, 33f, 38f })
+        {
+            float v = v0, t = 0f, d = 0f;
+            const float dt = 0.02f;
+            while (v > 0.6f && t < BikeJump.CoastMaxTime) { v -= BikeJump.CoastDeceleration(v) * dt; d += v * dt; t += dt; }
+            Check("BIKEJUMP_EMPTY_BIKE_STOPS", v <= 0.6f && d < 80f, $"from {v0:F0} m/s the bike with nobody on it stops after {t:F1} s and {d:F0} m");
+        }
+    }
+
+    /// <summary>What a landing is worth (Rules/Desert/DesertLanding.cs).</summary>
+    static void Landing()
+    {
+        Check("LANDING_ORDINARY_JUMP_IS_NOT_FELT", !DesertLanding.Felt(4.6f) && !DesertLanding.Felt(3f) && DesertLanding.Felt(6.5f),
+            "a jump comes down at 4.6 m/s and a stair at less: nothing; a 1.2 m drop is 6.5 m/s: felt");
+        float previous = -1f;
+        bool monotone = true;
+        for (float f = 0f; f <= 22.5f; f += 0.5f) { float s = DesertLanding.Strength(f); monotone &= s >= previous && s >= 0f && s <= 1f; previous = s; }
+        Check("LANDING_STRENGTH_RISES_TO_ONE", monotone && DesertLanding.Strength(DesertLanding.FeltFrom) == 0f && DesertLanding.Strength(DesertLanding.FullAt) == 1f && DesertLanding.Strength(22f) == 1f,
+            $"0 at {DesertLanding.FeltFrom} m/s, 1 at {DesertLanding.FullAt} m/s and at the 22 m/s that a fall is capped at");
+        Check("LANDING_EFFECTS_GROW_WITH_STRENGTH", DesertLanding.Dip(1f) > DesertLanding.Dip(0f) && DesertLanding.Dip(1f) <= 0.21f && DesertLanding.Nod(1f) > DesertLanding.Nod(0f)
+            && DesertLanding.Volume(1f) > DesertLanding.Volume(0f) && DesertLanding.Volume(1f) <= 1f,
+            $"dip {DesertLanding.Dip(0f) * 100f:F0} to {DesertLanding.Dip(1f) * 100f:F0} cm, nod {DesertLanding.Nod(0f):F1} to {DesertLanding.Nod(1f):F1} degrees");
+        Check("LANDING_SPEED_IS_CARRIED_A_WHILE", DesertLanding.CarrySeconds(0f, 3f) >= 0.3f && DesertLanding.CarrySeconds(1f, 3f) <= 0.7f + 1e-4f && DesertLanding.CarrySeconds(0f, 20f) > DesertLanding.CarrySeconds(0f, 3f)
+            && DesertLanding.CarryBrake < 118f / 4f,
+            $"{DesertLanding.CarrySeconds(0f, 3f):F1} to {DesertLanding.CarrySeconds(1f, 3f):F1} s, a fast body {DesertLanding.CarrySeconds(0f, 20f):F1} s, braking at {DesertLanding.CarryBrake} m/s2 and not 118");
+        Check("LANDING_ROLL_NEEDS_ARMING_AND_SPEED", DesertLanding.Rolls(true, 8f) && !DesertLanding.Rolls(false, 20f) && !DesertLanding.Rolls(true, 1f),
+            "only the first landing after a leap off a bike, and only when the body is going");
+        Check("LANDING_A_FAST_SOFT_FLIGHT_STILL_CARRIES", DesertLanding.Carries(9f) && DesertLanding.Carries(17f) && !DesertLanding.Carries(5.9f) && !DesertLanding.Carries(3.9f) && !DesertLanding.Felt(3.7f),
+            "a glide that comes in at 9 m/s and sinks at 3.7 is not felt but its speed is carried; a sprint (5.9 m/s) and a walk (3.9) are never touched");
+    }
+
+    /// <summary>The pace and the reach of the parkour (Rules/Desert/ParkourPace.cs).</summary>
+    static void Parkour()
+    {
+        Check("PARKOUR_HURRY_IS_FASTER_AND_OPTIONAL", ParkourPace.Seconds(0.24f, true) < 0.17f && ParkourPace.Seconds(0.24f, true) > 0.15f && ParkourPace.Seconds(0.24f, false) == 0.24f,
+            $"a step up the courses takes {ParkourPace.Seconds(0.24f, false):F2} s, hurried {ParkourPace.Seconds(0.24f, true):F2} s ({0.54f / ParkourPace.Seconds(0.24f, false):F2} to {0.54f / ParkourPace.Seconds(0.24f, true):F2} m/s)");
+        bool never = true, monotone = true, unchanged = true;
+        float previous = 0f;
+        foreach (float b in new[] { ParkourPace.Near, ParkourPace.Long, ParkourPace.Transfer })
+        {
+            previous = 0f;
+            for (float v = 0f; v <= 45f; v += 0.5f)
+            {
+                float r = ParkourPace.Reach(b, v);
+                never &= r >= b && r <= ParkourPace.Max + 1e-4f;
+                monotone &= r >= previous - 1e-6f;
+                previous = r;
+            }
+            unchanged &= Math.Abs(ParkourPace.Reach(b, 5.9f) - b) < 0.02f && ParkourPace.Reach(b, 0f) == b;
+        }
+        Check("PARKOUR_REACH_GROWS_WITH_SPEED_WITHIN_A_CAP", never && monotone && ParkourPace.Reach(ParkourPace.Near, 20f) > ParkourPace.Near + 0.5f,
+            $"{ParkourPace.Near:F2} m at rest, {ParkourPace.Reach(ParkourPace.Near, 20f):F2} m at 20 m/s, never more than {ParkourPace.Max:F2} m or less than the base");
+        Check("PARKOUR_A_SPRINT_KEEPS_THE_OLD_REACH", unchanged, "a walking or sprinting body (5.9 m/s) finds a grip at the distances of before, to within 2 cm");
     }
 
     static void Grapple()
