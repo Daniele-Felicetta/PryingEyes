@@ -770,7 +770,7 @@ namespace PryingEyes.Deserto
             Check("voltandole le spalle la cattedrale e' dietro", behind.Contains("cattedrale a ") && behind.EndsWith(", " + DesertDirector.Where8[4]), behind);
             Check("voltandole le spalle la freccia di casa punta dietro", hud != null && hud.GuideArrowShown && Mathf.Abs(Mathf.DeltaAngle(hud.GuideArrowAngle, 180f)) < 10f, hud == null ? "nessun HUD" : $"accesa {hud.GuideArrowShown}, {hud.GuideArrowAngle:F0} gradi");
             string obj = Fd.DesertObjective();
-            Check("l'obiettivo e' su due righe: prima l'ora e la strada, poi il consiglio", obj.Contains("\n") && obj.Substring(0, obj.IndexOf('\n')).Contains("cattedrale a ") && obj.Substring(obj.IndexOf('\n')).Contains("Torri e catacombe"), obj.Replace("\n", " / "));
+            Check("l'obiettivo e' su due righe: prima l'ora e la strada, poi il consiglio", obj.Contains("\n") && obj.Substring(0, obj.IndexOf('\n')).Contains("cattedrale a ") && obj.Substring(obj.IndexOf('\n')).Contains("catacombe e nei dungeon"), obj.Replace("\n", " / "));
             Check("la prima riga dell'obiettivo sta nella larghezza della scritta", obj.IndexOf('\n') <= 110, obj.IndexOf('\n') + " caratteri");
             // in chiesa l'eco e' quello della chiesa, e non si cammina sulla sabbia
             var nave = Fd.cur.plan.rooms[HubPlan.Navata];
