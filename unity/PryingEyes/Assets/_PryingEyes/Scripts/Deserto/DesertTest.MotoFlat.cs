@@ -467,15 +467,15 @@ namespace PryingEyes.Deserto
             // ---- 2. su sabbia aperta, lontano da tutto (-motofar 5000: a cinque chilometri dall'origine, dove le posizioni hanno meno decimali; -motofps 90: con i fotogrammi di un gioco vero)
             float fps = FlatArg("-motofps", 0f), far = FlatArg("-motofar", 0f);
             if (fps > 0f) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = Mathf.RoundToInt(fps); }
-            var open = far > 0f ? OpenSandNear(new Vector2(far, far * 0.7f)) : OpenSand(500f);
-            Vector3 spot = new Vector3(open.x, 0f, open.y);
-            Debug.Log($"[PryingEyes] desertotest motopiano: partenza vicino a {spot:F0} ({new Vector2(spot.x, spot.z).magnitude:F0} m dall'origine), fotogrammi al secondo imposti {(fps > 0f ? fps.ToString("F0") : "nessun limite")}");
-            float heading; float maxSlope;
-            var routeA = BestFlatRoute(spot, 40, out heading, out maxSlope);
-            float lenA = (routeA.Count - 1) * 64f;
-            Debug.Log($"[PryingEyes] desertotest motopiano: rotta A da {spot:F0}, direzione {heading * Mathf.Rad2Deg:F0} gradi, {routeA.Count - 1} tratti ({lenA:F0} m), pendenza massima {Mathf.Atan(maxSlope) * Mathf.Rad2Deg:F1} gradi; candidati scartati per la pendenza {flatFail[0]}, per un luogo vicino {flatFail[1]}, per una cosa solida {flatFail[2]}");
             float minLen = far > 0f ? 800f : 1500f;           // lontano dall'origine la sabbia e' piu' ruvida: basta una rotta piu' corta
-            Check($"motopiano: c'e' una rotta sgombra e poco ripida di almeno {(minLen >= 1500f ? "1,5 km" : "800 m")} per la corsa a 83 km/h", lenA >= minLen, $"{lenA:F0} m");
+            yield return FindFlatStart(far > 0f ? new Vector2(far, far * 0.7f) : Vector2.zero, far > 0f ? 30f : 500f, minLen);
+            Vector3 spot = flatStart;
+            Debug.Log($"[PryingEyes] desertotest motopiano: partenza vicino a {spot:F0} ({new Vector2(spot.x, spot.z).magnitude:F0} m dall'origine, scelta tra {flatTried} candidati con una rotta calcolata), fotogrammi al secondo imposti {(fps > 0f ? fps.ToString("F0") : "nessun limite")}");
+            float heading = flatHeading, maxSlope = flatSlope;
+            var routeA = flatRoute;
+            float lenA = (routeA.Count - 1) * 64f;
+            Debug.Log($"[PryingEyes] desertotest motopiano: rotta A da {spot:F0}, direzione {heading * Mathf.Rad2Deg:F0} gradi, {routeA.Count - 1} tratti ({lenA:F0} m), pendenza massima {Mathf.Atan(maxSlope) * Mathf.Rad2Deg:F1} gradi; candidati scartati per la pendenza {flatFailBest[0]}, per un luogo vicino {flatFailBest[1]}, per una cosa solida {flatFailBest[2]}");
+            Check($"motopiano: c'e' una rotta sgombra e poco ripida di almeno {(minLen >= 1500f ? "1,5 km" : "800 m")} per la corsa a 83 km/h", lenA >= minLen, $"{lenA:F0} m, la migliore di {flatTried} partenze");
             if (routeA.Count < 3) { Drops.disabled = dropsWere; if (fps > 0f) Application.targetFrameRate = -1; yield break; }
 
             yield return GoTo(routeA[0].x, routeA[0].z, 2f);
@@ -535,18 +535,42 @@ namespace PryingEyes.Deserto
             return def;
         }
 
-        /// <summary>Come OpenSand, ma a spirale attorno a un punto qualunque (il primo senza luoghi a meno di 75 m).</summary>
-        static Vector2 OpenSandNear(Vector2 c)
+        // the start that FindFlatStart chose: where, the route from it, its heading and steepest slope, how many candidates it computed a route for, and why the candidate routes were cut (slope, place, solid thing)
+        Vector3 flatStart;
+        List<Vector3> flatRoute;
+        float flatHeading, flatSlope;
+        int flatTried;
+        readonly int[] flatFailBest = new int[3];
+
+        /// <summary>Where the blind run starts: open sand (no place within 75 m, as OpenSand wants) whose best clear route reaches 'minLen'. The candidates are those of OpenSand, a spiral of sixteen-odd metres a step around
+        /// 'centre' from 'minRadius' (the same ones, in the same order, so a world that has not changed gives the same start), taken as far as 400 steps (about a kilometre out) instead of 90. One candidate was never
+        /// enough: the first one with a long route was a corridor of 1,536 m on a 1,500 m limit, and when the outdoor biomes (forest, meadows and ice from 420 m out of the cathedral, 570 m for the full effect) cut that corridor at 448 m no start
+        /// within 90 steps had another. The 1.5 km is what makes the run worth doing (a crash against nothing used to come every ten or twenty seconds at 83 km/h), so the start is looked for, not the length lowered. If no
+        /// candidate has 'minLen' the longest route wins and the check says how long it was. A route costs a few milliseconds: the search gives the frame back every 20 ms.</summary>
+        IEnumerator FindFlatStart(Vector2 centre, float minRadius, float minLen)
         {
-            var list = new List<Site>();
-            for (int k = 0; k < 90; k++)
+            var sites = new List<Site>();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            flatRoute = null; flatTried = 0;
+            for (int k = 0; k < 400; k++)
             {
-                float a = (k * 47f + 20f) * Mathf.Deg2Rad, r = 30f + 18f * (k % 7) + 10f * (k / 7);
-                float x = c.x + Mathf.Cos(a) * r, z = c.y + Mathf.Sin(a) * r;
-                DesertWorld.SitesNear(x, z, 75f, list);
-                if (list.Count == 0) return new Vector2(x, z);
+                float a = (k * 47f + 20f) * Mathf.Deg2Rad, r = minRadius + 18f * (k % 7) + 10f * (k / 7);
+                float x = centre.x + Mathf.Cos(a) * r, z = centre.y + Mathf.Sin(a) * r;
+                DesertWorld.SitesNear(x, z, 75f, sites);
+                if (sites.Count > 0) continue;
+                System.Array.Clear(flatFail, 0, flatFail.Length);
+                var spot = new Vector3(x, 0f, z);
+                var route = BestFlatRoute(spot, 40, out float heading, out float slope);
+                flatTried++;
+                if (flatRoute == null || route.Count > flatRoute.Count)
+                {
+                    flatRoute = route; flatStart = spot; flatHeading = heading; flatSlope = slope;
+                    System.Array.Copy(flatFail, flatFailBest, flatFail.Length);
+                }
+                if ((flatRoute.Count - 1) * 64f >= minLen) yield break;
+                if (watch.ElapsedMilliseconds > 20) { yield return null; watch.Restart(); }
             }
-            return c;
+            if (flatRoute == null) { flatRoute = new List<Vector3> { centre.sqrMagnitude > 0f ? new Vector3(centre.x, 0f, centre.y) : new Vector3(300f, 0f, 300f) }; flatStart = flatRoute[0]; }
         }
     }
 }

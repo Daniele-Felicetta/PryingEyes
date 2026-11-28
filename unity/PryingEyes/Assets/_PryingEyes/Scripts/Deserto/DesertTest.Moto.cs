@@ -590,14 +590,67 @@ namespace PryingEyes.Deserto
 
         bool crashSeen; float crashSpeed;
 
-        /// <summary>Una corsa contro il muro del nartece (z = 17,85, a x 14,2) partendo da 'runUp' metri: dice se l'urto e' stato contato (crashSeen) e la velocita' massima prima del muro (crashSpeed).</summary>
+        const float WallZ = 17.85f;                 // the face of the narthex wall, seen from the churchyard
+        float wallLane = 15f;                       // the x of the wall runs (ChooseWallLane)
+
+        /// <summary>The lane of the wall runs: an x on the narthex wall (z = 17.85), left of the portal (x 16.4-19.6), where a body starting as far back as the longest run-up meets nothing but the wall. The runs used to go
+        /// along x = 14.2, which stayed empty until the churchyard lamp posts were moved next to the portal (x 13.7 and 22.3, z 14.95, each on a 0.42 m stone base): that base is inside the body's capsule (radius 0.38) at the
+        /// start of the 25 km/h run (2.5 m from the wall) and the controller's push out of it was counted as a crash at 0.3 m/s. So the lane is looked for, not assumed: every x of the wall's left part is swept with the capsule
+        /// (a hand above the floor, 'pad' wider each side) and the one with the most room wins. 'note' says which lane, or what bars the lanes.</summary>
+        bool ChooseWallLane(float longestRunUp, out string note)
+        {
+            var pl = Pl;
+            var cc = pl.GetComponent<CharacterController>();
+            float radius = cc.radius, startZ = WallZ - longestRunUp - 0.5f;
+            float bestX = float.NaN, bestPad = -1f;
+            string lastBlocker = "";
+            for (int i = 0; i < 50; i++)
+            {
+                float x = 15f + (i % 2 == 0 ? i / 2 : -(i + 1) / 2) * 0.1f;        // from the middle of the wall outwards
+                if (x - radius < 12.25f || x + radius > 16.3f) continue;
+                string blocker = "";
+                float pad = LanePad(x, startZ, radius, ref blocker);
+                if (pad < 0f) lastBlocker = $"x {x:F2} is barred by {blocker}";
+                if (pad > bestPad) { bestPad = pad; bestX = x; }
+            }
+            if (bestPad < 0f) { note = $"no lane of the narthex wall is free from z {startZ:F1}; {lastBlocker}"; return false; }
+            wallLane = bestX;
+            note = $"the wall runs take the lane x {bestX:F2} ({bestPad:F2} m of room each side beyond the body)";
+            return true;
+        }
+
+        /// <summary>The room (m) on each side of the body, in 0.1 steps up to 0.6, that the lane at x leaves from startZ to the wall; -1 when even the body itself is barred, with the name of what bars it.</summary>
+        float LanePad(float x, float startZ, float radius, ref string blocker)
+        {
+            GroundAt(x, WallZ - 4f, out float floorY);
+            float best = -1f;
+            for (float pad = 0.6f; pad >= -0.001f; pad -= 0.1f)
+            {
+                float r = radius + Mathf.Max(0f, pad);
+                Vector3 low = new Vector3(x, floorY + 0.12f + r, startZ), high = new Vector3(x, floorY + 1.6f, startZ);
+                float nearest = 1e9f; string what = "";
+                foreach (var h in Physics.CapsuleCastAll(low, high, r, Vector3.forward, WallZ + 0.6f - startZ, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.GetComponentInParent<DesertBike>() != null || h.collider.GetComponentInParent<PlayerController>() != null) continue;
+                    float z = h.distance <= 0f ? startZ : h.point.z;                  // distance 0: the capsule starts inside it
+                    if (z >= WallZ - 0.3f || z - startZ >= nearest) continue;           // the wall itself is what the lane is for
+                    nearest = z - startZ;
+                    what = (h.collider.transform.parent != null ? h.collider.transform.parent.name + "/" : "") + h.collider.name + $" at z {z:F2}";
+                }
+                if (what.Length == 0) { best = Mathf.Max(0f, pad); break; }
+                blocker = what;
+            }
+            return best;
+        }
+
+        /// <summary>Una corsa contro il muro del nartece (z = 17,85, sulla corsia scelta da ChooseWallLane) partendo da 'runUp' metri: dice se l'urto e' stato contato (crashSeen) e la velocita' massima prima del muro (crashSpeed).</summary>
         IEnumerator WallRun(DesertBike bike, float runUp)
         {
             var pl = Pl;
             if (pl.Riding) pl.AbortRide();
-            float z0 = 17.85f - runUp;
-            GroundAt(14.2f, z0, out float y0);
-            bike.Park(new Vector3(14.2f, y0, z0), 0f);
+            float z0 = WallZ - runUp;
+            GroundAt(wallLane, z0, out float y0);
+            bike.Park(new Vector3(wallLane, y0, z0), 0f);
             yield return null;
             pl.Mount(bike);
             yield return null;
@@ -611,6 +664,8 @@ namespace PryingEyes.Deserto
                 if (Time.time - t0 > 0.6f && pl.RideSpeed < 0.3f) break;                       // si e' fermata contro il muro senza urto
                 yield return null;
             }
+            // a crash counted below 8 m/s is the controller pushing the body out of something, not the wall: the line tells them apart
+            Debug.Log($"[PryingEyes] desertotest wallrun {runUp:F2} m: {(crashSeen ? "crash" : "no crash")} after {Time.time - t0:F2} s, fastest {crashSpeed:F2} m/s, body at {pl.transform.position:F2}");
             DesertBike.botThrottle = 0f;
             yield return new WaitForSeconds(0.25f);
             if (pl.Riding) pl.AbortRide();
@@ -630,6 +685,10 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => DesertTerrain.I == null || DesertTerrain.I.Ready(new Vector3(14.2f, 0f, 20f), 24f), 30f);
             // partenze (m dal muro) e velocita' attese al muro (m/s): 2,5 -> 6,9 | 5,9 -> 10 | 13,85 -> 13,6
             float[] runUps = { 2.5f, 5.9f, 13.85f };
+            bool laneFound = ChooseWallLane(runUps[2], out string laneNote);
+            Debug.Log($"[PryingEyes] desertotest motourto: {laneNote}");
+            Check("urti: c'e' una corsia libera davanti al muro, dalla partenza piu' lontana fino alla faccia del muro", laneFound, laneNote);
+            if (!laneFound) { godMode = true; yield break; }
             string[] names = { "25 km/h", "36 km/h", "49 km/h" };
             const int n = 6;
             var hits = new int[3]; var vmin = new[] { 99f, 99f, 99f }; var vmax = new float[3];

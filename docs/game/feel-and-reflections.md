@@ -88,6 +88,11 @@ immediately, with unlimited uses. The harness-mounted winch leaves both hands fr
 while the hook is in flight or the cable is pulling. On a controller, hold **R3** even while aiming with **LT**. A quick tap
 of **R3** still leans right while aiming and uses the knife from the hip. Teammates see the gun, winch, cable and hook.
 
+A contact only blocks the winch; it never gives the body speed. The controller can push the capsule out of the floor or a wall,
+and reading that push back as velocity threw a grounded player upward when the frames were short (3.5 cm in a 0.7 ms frame is 50 m/s),
+which also left the steering almost no authority. The upward speed that a contact leaves is now never more than the winch commanded
+(28 November 2026).
+
 Verification: `PryingEyes.exe -batchmode -autotest -nofire -noenemies -grappletest [-grappleshots] -seed 1000 -floor 1`.
 
 ## Hit reactions
