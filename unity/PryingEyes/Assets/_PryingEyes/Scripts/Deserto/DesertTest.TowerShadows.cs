@@ -333,6 +333,62 @@ namespace PryingEyes.Deserto
             return casters;
         }
 
+        /// <summary>Le travi dei soffitti piani (CeilKind.Beams: la lastra a quota H e travi alte 30 cm appese sotto) erano scatole chiuse: la faccia di sopra di una trave stava alla quota del soffitto, cioe' a filo del pavimento
+        /// del piano di sopra (LevelHeight = wallH), e dall'alto le due facce si contendevano i pixel: strisce nere larghe quanto le travi, ogni 2,5 m, che lampeggiavano quando ci si muoveva (FloorBuilder.FlatBeams).
+        /// Conta le facce rivolte in su che stanno alla quota del soffitto nei soffitti a travi entro 'radius' (in pianta) da 'centre'; 'ceilings' = i soffitti a travi esaminati.</summary>
+        static int TowerBeamTopFaces(Vector3 centre, float radius, out int ceilings)
+        {
+            int faces = 0; ceilings = 0;
+            foreach (var mr in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (mr.name != "Soffitto") continue;
+                var b = mr.bounds;
+                if (Mathf.Abs(b.center.x - centre.x) > radius || Mathf.Abs(b.center.z - centre.z) > radius) continue;
+                if (b.size.y < 0.25f || b.size.y > 0.35f) continue;         // la lastra con le travi di 30 cm appese: i soffitti piani sono alti 0, quelli a volta e a capriate molto di piu'
+                var mf = mr.GetComponent<MeshFilter>();
+                var mesh = mf != null ? mf.sharedMesh : null;
+                if (mesh == null || !mesh.isReadable) continue;
+                ceilings++;
+                var v = mesh.vertices; var n = mesh.normals; var t = mesh.triangles;
+                var tr = mr.transform;
+                float top = b.max.y;
+                for (int i = 0; i + 2 < t.Length; i += 3)
+                {
+                    bool atTop = true;
+                    for (int k = 0; k < 3 && atTop; k++) atTop = Mathf.Abs(tr.TransformPoint(v[t[i + k]]).y - top) < 0.003f;
+                    if (atTop && n.Length > t[i] && tr.TransformDirection(n[t[i]]).y > 0.5f) faces++;
+                }
+            }
+            return faces;
+        }
+
+        /// <summary>La prova di <see cref="TowerBeamTopFaces"/> su due soffitti finti, lontani da tutto: una trave fatta come prima (con la faccia di sopra) e una fatta come ora. Se la prima non e' vista, la prova non misura niente.
+        /// 'withTop' = le facce in su viste sulla trave di prima (2 triangoli), 'withoutTop' = quelle sulla trave di adesso (0); -1 se il soffitto finto non e' stato trovato, -2 se manca lo shader.</summary>
+        static void TowerBeamTopFacesSelfTest(out int withTop, out int withoutTop)
+        {
+            withTop = withoutTop = -2;
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) return;
+            const float H = 5.4f, far = 50000f;          // lontano in pianta da ogni luogo del mondo (la quota resta bassa: i float a 50 km sbagliano di mezzo centimetro)
+            int Count(bool top)
+            {
+                var mat = new Material(shader);
+                var mb = new MeshBuilder();
+                mb.Quad(mat, new Vector3(0, H, 0), new Vector3(4, H, 0), new Vector3(4, H, 4), new Vector3(0, H, 4), Vector2.zero, Vector2.right, Vector2.one, Vector2.up, Vector3.down);
+                mb.Beam(mat, new Vector3(2, H - 0.15f, 0), new Vector3(2, H - 0.15f, 4), 0.24f, 0.30f, Vector3.up, top);
+                var mesh = mb.ToMesh("prova_travi", out var mats);
+                var go = new GameObject("Soffitto");
+                go.transform.position = new Vector3(far, 100f, far);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                int faces = TowerBeamTopFaces(new Vector3(far + 2f, 100f + H, far + 2f), 5f, out int found);
+                DestroyImmediate(go); DestroyImmediate(mesh); DestroyImmediate(mat);
+                return found == 1 ? faces : -1;
+            }
+            withTop = Count(true);
+            withoutTop = Count(false);
+        }
+
         static string TowerArg(string name, string def)
         {
             var a = Environment.GetCommandLineArgs();
@@ -357,6 +413,46 @@ namespace PryingEyes.Deserto
             return null;
         }
 
+        /// <summary>Strisce nere dritte sul pavimento, larghe quanto le travi e una a ogni trave (foto della sala dell'albergo, dal centro verso il muro): di chi sono? Misurate sulla foto "muro_torcia" stanno a 1,25 m dal centro e ogni
+        /// 2,5 m, cioe' sotto le travi del piano di sotto, che arrivano a filo di questo pavimento. Questa fotografa dallo stesso punto con un pezzo alla volta in meno (i soffitti del piano di sotto, quello della sala, la luna), con le
+        /// lampade ferme e senza nemici: la foto che non ha piu' le strisce dice chi le fa. Prima dice cosa c'e' sopra la testa e quante facce rivolte in su stanno alla quota dei soffitti a travi.</summary>
+        IEnumerator TowerFloorStripes(int level, Vector3 hc, float wallH, Light sun, Vector3 lookWall)
+        {
+            float floorY = hc.y - 0.1f;
+            Vector3 look = lookWall;
+            foreach (var g in new List<Enemy>(Enemy.All)) if (g != null) Enemy.Remove(g);     // un nemico che si avvicina entra nelle foto a meta' serie
+            var steady = new List<MonoBehaviour>();
+            steady.AddRange(FindObjectsByType<LampFlicker>(FindObjectsSortMode.None));
+            steady.AddRange(FindObjectsByType<NeonFlicker>(FindObjectsSortMode.None));
+            foreach (var f in steady) if (f != null) f.enabled = false;
+            foreach (var e in LightPool.All) if (e.l != null) e.l.intensity = e.baseI;
+            var overhead = Physics.RaycastAll(Pl.cam.position, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore);
+            Array.Sort(overhead, (p, q) => p.distance.CompareTo(q.distance));
+            var oh = new StringBuilder();
+            for (int i = 0; i < Mathf.Min(8, overhead.Length); i++)
+            {
+                var hit = overhead[i]; var hr = hit.collider.GetComponent<MeshRenderer>();
+                oh.Append($" [{hit.collider.name} ({(hit.collider.transform.parent != null ? hit.collider.transform.parent.name : "-")}) a +{hit.distance:F2} m{(hr != null ? ", ombra " + hr.shadowCastingMode : "")}]");
+            }
+            int topFaces = TowerBeamTopFaces(hc, 14f, out int beamCeilings);
+            Debug.Log($"[PryingEyes] desertotest torreombre piano {level}: sopra la testa:{oh}; facce in su a quota soffitto: {topFaces} su {beamCeilings} soffitti a travi entro 14 m");
+            var below = new List<Renderer>(); var above = new List<Renderer>();
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (r.name != "Soffitto") continue;
+                var b = r.bounds;
+                if (Mathf.Abs(b.center.x - hc.x) > 14f || Mathf.Abs(b.center.z - hc.z) > 14f) continue;
+                if (Mathf.Abs(b.max.y - floorY) < 0.06f) below.Add(r);
+                else if (Mathf.Abs(b.max.y - (floorY + wallH)) < 0.06f) above.Add(r);
+            }
+            Debug.Log($"[PryingEyes] desertotest torreombre piano {level}: pavimento a {floorY:F2}, soffitti trovati: {below.Count} sotto, {above.Count} sopra");
+            yield return TowerTake($"{level}_suolo_base", look, true);
+            yield return TowerTake($"{level}_suolo_senza_soffitti_sotto", look, true, () => { foreach (var r in below) r.enabled = false; }, () => { foreach (var r in below) r.enabled = true; });
+            yield return TowerTake($"{level}_suolo_senza_soffitti_sopra", look, true, () => { foreach (var r in above) r.enabled = false; }, () => { foreach (var r in above) r.enabled = true; });
+            yield return TowerTake($"{level}_suolo_senza_luna", look, true, () => { if (sun != null) sun.enabled = false; }, () => { if (sun != null) sun.enabled = true; });
+            foreach (var f in steady) if (f != null) f.enabled = true;
+        }
+
         /// <summary>Tutto quel che si vuole sapere di un piano: foto, mappe del lampeggio per variante, camminata.</summary>
         IEnumerator TowerLevelRun(SiteRt rt, Site s, int level, bool photos)
         {
@@ -369,6 +465,8 @@ namespace PryingEyes.Deserto
             Check($"torreombre piano {level}: la sala e' arredata", rt.UnitDressed(level), $"{rt.DressedRooms} stanze arredate");
             int chCast = TowerChandelierCasters(out int chTotal);
             Check($"torreombre piano {level}: i lampadari non gettano ombre", chCast == 0, $"{chCast} pezzi con l'ombra su {chTotal} di lampadari");
+            int topFaces = TowerBeamTopFaces(hc, 14f, out int beamCeilings);
+            Check($"torreombre piano {level}: le travi dei soffitti non hanno la faccia di sopra (a filo del pavimento del piano di sopra: strisce nere che lampeggiano)", beamCeilings > 0 && topFaces == 0, $"{topFaces} facce in su a quota soffitto su {beamCeilings} soffitti a travi");
             yield return new WaitForSeconds(2f);
             float ceilY = hc.y + (hall.wallH - 0.1f);
             Debug.Log($"[PryingEyes] desertotest torreombre piano {level}: torre {s}, sala {hall.id} {hall.kind} {hall.x1 - hall.x0}x{hall.z1 - hall.z0} dm, soffitto {hall.ceil} a {hall.wallH:F2} m (quota {ceilY:F2}), tema {s.levels[level].theme}, il giocatore e' a {Pl.transform.position:F2}, occhio a {Pl.cam.position:F2}");
@@ -383,6 +481,7 @@ namespace PryingEyes.Deserto
                 yield return TowerTake($"{level}_notte_alto_est_torcia", look0, true);
                 yield return TowerTake($"{level}_notte_alto_est_buio", look0, false);
                 yield return TowerTake($"{level}_notte_muro_torcia", lookWall, true);
+                yield return TowerFloorStripes(level, hc, hall.wallH, sun, lookWall);
             }
 
             // sotto la lampada piu' vicina che fa ombra (un tubo al neon, un lampadario, una lampadina a soffitto): le strisce delle travi si vedono qui

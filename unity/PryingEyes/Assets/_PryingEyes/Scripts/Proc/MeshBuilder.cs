@@ -141,8 +141,9 @@ namespace PryingEyes.Proc
             QuadW(m, P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), Nrm(Vector3.back));
         }
 
-        /// <summary>Trave a sezione rettangolare tra due punti (testa e coda piatte). 'up' orienta la sezione.</summary>
-        public void Beam(Material m, Vector3 a, Vector3 b, float wide, float high, Vector3 up)
+        /// <summary>Trave a sezione rettangolare tra due punti (testa e coda piatte). 'up' orienta la sezione. 'top' falso: senza la faccia rivolta verso 'up' (una trave appesa a un soffitto
+        /// non la mostra mai a chi sta sotto, e a chi sta sopra, se la trave arriva al soffitto, la faccia sta a filo del pavimento del piano di sopra e le due si contendono i pixel).</summary>
+        public void Beam(Material m, Vector3 a, Vector3 b, float wide, float high, Vector3 up, bool top = true)
         {
             Vector3 d = (b - a);
             float len = d.magnitude;
@@ -156,7 +157,7 @@ namespace PryingEyes.Proc
             Vector3 a0 = a - sw - uh, a1 = a + sw - uh, a2 = a + sw + uh, a3 = a - sw + uh;
             Vector3 b0 = b - sw - uh, b1 = b + sw - uh, b2 = b + sw + uh, b3 = b - sw + uh;
             QuadW(m, a0, a1, b1, b0, -u2);
-            QuadW(m, a3, a2, b2, b3, u2);
+            if (top) QuadW(m, a3, a2, b2, b3, u2);
             QuadW(m, a0, a3, b3, b0, -side);
             QuadW(m, a1, a2, b2, b1, side);
             QuadW(m, a0, a1, a2, a3, -d);

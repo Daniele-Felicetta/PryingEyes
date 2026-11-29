@@ -973,6 +973,11 @@ namespace PryingEyes.Deserto
             Check("la torre e' alta quanto i suoi piani", s.Height >= 7 * PlanGen.LevelHeight, $"{s.Height:F0} m");
             int chCast = TowerChandelierCasters(out int chTotal);
             Check("i lampadari a corona non gettano ombre (la luce sta dentro la loro gabbia: i fili farebbero righe nere sui soffitti a travi che lampeggiano)", chCast == 0, $"{chCast} pezzi con l'ombra su {chTotal} di lampadari");
+            int topFaces = TowerBeamTopFaces(new Vector3(s.CentreX, s.padY, s.CentreZ), 40f, out int beamCeilings);
+            Check("le travi dei soffitti della torre non hanno la faccia di sopra (sta a filo del pavimento del piano di sopra: le due facce si contendono i pixel, strisce nere che lampeggiano)", beamCeilings > 0 && topFaces == 0,
+                $"{topFaces} facce in su a quota soffitto su {beamCeilings} soffitti a travi");
+            TowerBeamTopFacesSelfTest(out int fakeWith, out int fakeWithout);
+            Check("la prova delle travi vede la faccia di sopra di una trave fatta come prima (se no non misura niente)", fakeWith > 0 && fakeWithout == 0, $"trave con la faccia di sopra: {fakeWith} facce in su, senza: {fakeWithout}");
             Vector3 hall0 = Centre(PlanGen.HallRoom(s.levels[0]), s.LevelY(0) + 0.1f);
             Vector3 to = Centre(PlanGen.HallRoom(s.levels[1]), s.LevelY(1) + 0.1f);
             bool inside = false;
