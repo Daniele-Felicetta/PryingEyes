@@ -91,10 +91,33 @@ namespace PryingEyes.Proc
             Vector3 p = gm != null && gm.player != null ? gm.player.transform.position : Vector3.zero;
             var biome = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
             string route = DesertWorld.DistToCathedral(p.x, p.z) < 125f ?
-                "A est la foresta, a nord i ghiacci, a ovest le praterie" :
+                "A est la foresta, a nord i ghiacci, a ovest le praterie" + FirstDungeonHint(p) :
                 "I boss stanno nelle catacombe e nei dungeon, le torri hanno i tesori rari; i libri e le armi buone stanno nella cattedrale";
             string land = biome == Biome.Desert ? "" : "  ·  " + DesertMode.BiomeName(biome);
             return $"{h:00}:{m:00}  ·  {phase}{land}{where}\n<color=#b8ae9c>{route}</color>";
+        }
+
+        /// <summary>Finche' non si e' vinto nessun dungeon, vicino alla cattedrale la seconda riga dice da che parte sta il primo (e' sempre li') e come si riconosce sulla mappa.</summary>
+        static string FirstDungeonHint(Vector3 p)
+        {
+            if (DesertMode.DungeonsWon.Count > 0) return "";
+            var d = DesertWorld.FirstDungeon();
+            if (d == null || DesertMode.IsWon(d)) return "";
+            return $"  ·  a {Rose16(d.CentreX - p.x, d.CentreZ - p.z)} un dungeon (mappa: arco rosso)";          // la seconda riga entra in circa 115 caratteri e oltre la scritta la taglia (lo mostro' una fotografia)
+        }
+
+        static readonly string[] RoseNames =
+        {
+            "nord", "nord-nord-est", "nord-est", "est-nord-est", "est", "est-sud-est", "sud-est", "sud-sud-est",
+            "sud", "sud-sud-ovest", "sud-ovest", "ovest-sud-ovest", "ovest", "ovest-nord-ovest", "nord-ovest", "nord-nord-ovest"
+        };
+
+        /// <summary>Da che parte sta uno spostamento sul piano (dx verso est, dz verso nord), in una rosa dei venti a 16 punte: la mappa ha il nord in alto.</summary>
+        internal static string Rose16(float dx, float dz)
+        {
+            float a = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;          // 0 = nord, 90 = est
+            if (a < 0f) a += 360f;
+            return RoseNames[Mathf.FloorToInt((a + 11.25f) / 22.5f) % 16];
         }
 
         /// <summary>La rete di sicurezza del deserto: la sabbia e le catacombe arrivano molto sotto lo zero dei piani, quindi la quota limite dipende dal luogo.</summary>

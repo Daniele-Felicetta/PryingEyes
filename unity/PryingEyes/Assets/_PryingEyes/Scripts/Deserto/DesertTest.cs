@@ -579,7 +579,16 @@ namespace PryingEyes.Deserto
                 selected = Interact.Tick(pl.cam) && Interact.Current == it;
                 if (selected) break;
             }
-            Check(what + ": si guarda e si usa con F", selected, selected ? "" : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"} da tutti i {spots.Count} posti provati");
+            string why = "";
+            if (!selected && pl.cam != null)
+            {
+                Vector3 to = target - pl.cam.position; float dd = Mathf.Max(to.magnitude, 0.01f);
+                bool vis = Interact.Visible(pl.cam, target, (it as Component)?.transform);
+                string blocker = !vis && Physics.Raycast(pl.cam.position, to / dd, out var rh, dd, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) ? ", in mezzo " + rh.collider.name + " di " + rh.collider.transform.root.name : "";
+                string prompt = it.Prompt != null ? "c'e'" : "NESSUNA";
+                why = $"; dall'ultimo posto: a {dd:F2} m (raggio {it.Radius:F1}), guardata {Vector3.Dot(pl.cam.forward, to / dd):F2} (serve 0,6), scritta {prompt}, visibile {vis}{blocker}";
+            }
+            Check(what + ": si guarda e si usa con F", selected, selected ? "" : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"} da tutti i {spots.Count} posti provati{why}");
             if (selected) Interact.TryUse(); else it.Use();
             yield return new WaitForSeconds(0.2f);
         }

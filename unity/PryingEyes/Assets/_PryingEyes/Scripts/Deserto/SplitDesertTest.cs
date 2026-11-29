@@ -209,7 +209,7 @@ namespace PryingEyes.Deserto
             Check("tutti i posti nascono in cima alla scalinata, uno accanto all'altro", home && minGap > 0.2f, $"il minimo tra due posti {minGap:F2} m");
             bool alive = true; foreach (var s in seats) alive &= s.player.alive;
             Check("tutti i giocatori sono vivi e a terra", alive && Grounded(seats[0]));
-            for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("Torri e catacombe"), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown : "senza HUD");
+            for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("un dungeon"), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown : "senza HUD");
             yield return null;
         }
 
