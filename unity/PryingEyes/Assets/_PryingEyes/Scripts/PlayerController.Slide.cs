@@ -55,16 +55,21 @@ namespace PryingEyes
             float speed = horizontal.magnitude;
             if (cc.isGrounded)
             {
-                float slope = 0f;
+                float slope = 0f, downhillGrade = 0f;
                 if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out var ground,
                     0.65f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) &&
-                    ground.normal.y >= Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad))
-                    slope = Vector3.Dot(direction, ground.normal) * ground.normal.y;
+                    ground.normal.y >= Mathf.Max(0.2f, Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad)))
+                {
+                    float along = Vector3.Dot(direction, ground.normal);
+                    downhillGrade = Mathf.Max(0f, along / ground.normal.y);
+                    slope = along * ground.normal.y;
+                }
 
                 // Keep the entry speed, then let drag build as the player settles onto the ground.
                 float progress = 1f - Mathf.Clamp01(slideT / slideDuration);
                 speed = ParkourPace.SlideSpeed(speed, progress, GroundTraction(), slope, gravity, sprint, dt);
-                vel.y = -2.5f;
+                // Follow descents at the actual travel speed. The controller resolves uphill movement along the surface.
+                vel.y = -Mathf.Max(2.5f, speed * downhillGrade + 1.15f);
             }
             vel.x = direction.x * speed;
             vel.z = direction.z * speed;
@@ -93,12 +98,13 @@ namespace PryingEyes
             }
         }
 
-        void SlideView(float speed, Vector3 right, float dt)
+        float SlideView(float speed, Vector3 right, float dt)
         {
             float target = slide ? Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(SlideMinSpeed, sprint, speed)) : 0f;
             slideView = Mathf.Lerp(slideView, target, 1f - Mathf.Exp(-dt * (slide ? 17f : 10f)));
             float bank = slide ? Mathf.Clamp(Vector3.Dot(vel, right) * -0.65f, -2.2f, 2.2f) : 0f;
             slideBank = Mathf.Lerp(slideBank, bank, 1f - Mathf.Exp(-dt * 12f));
+            return slide ? target : slideView;
         }
 
         void ClampTraversalEye()

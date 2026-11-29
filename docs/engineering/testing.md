@@ -219,7 +219,7 @@ A new test derives from `PlayerTest` and installs itself with one line (`Scripts
 | `-lampadaritest [-lampadarishots]` (15) | Hanging chandeliers fall when shot (60 damage), chain breaks, crush whoever is below. | `unity_logs/lampadari/` |
 | `-feeltest [-feelshots]` (11) | Room reflections, scoreboard (Tab), weapon inspection (I), explosion shake, sinking bodies. `-noprobes` compares without reflections. | `unity_logs/rifiniture/` |
 | `-flinchtest [-flinchshots]` (9) | A non-lethal hit bends the monk's torso and head, and a spring brings them back. | `unity_logs/reazioni/` |
-| `-mantletest [-deserto] [-mantleshots]` | Slides in Standard and the Desert. Standard jumps normally, and the Desert also checks vaulting and climbing over obstacles. | `unity_logs/scavalco/` |
+| `-mantletest [-deserto] [-mantleshots] [-mantleclip [-mantleside]]` | Slides in Standard and the Desert, including a 32-degree ramp down and up (the slide keeps the ground and carries more speed downhill). Standard jumps normally, and the Desert also checks vaulting and climbing over obstacles. With graphics, `-mantleclip` records the traversal at 60 fps through FFmpeg, from the player's eyes or, with `-mantleside`, from outside the survivor. | `unity_logs/scavalco/` |
 | `-grappletest [-grappleshots]` | Grapple to a wall, ceiling, floor and moving collider, pull a grounded player along the floor and not into the air, steer (more than 0.5 m sideways in 0.55 s), release with momentum and disconnect an obstructed cable. Aim, fire and reload with the cable out. | `unity_logs/grappletest/` |
 | `-shafttest [-shaftshots]` (9) | Moonlight and stained-glass light become visible shafts; they fade when entered. `-noshafts` compares. | `unity_logs/fasci/` |
 

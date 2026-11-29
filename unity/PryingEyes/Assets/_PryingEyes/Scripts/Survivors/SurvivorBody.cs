@@ -500,7 +500,7 @@ namespace PryingEyes
             float movingLean = 10f * sprintAmt + 14f * crouchAmt + 2f * gait + 9f * landing;
             float fwdLean = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(movingLean, -34f, slideAmt), -34f, downAmt), inp.seatLean > 0f ? inp.seatLean : SeatLean, seatAmt);
             fwdLean = Mathf.Lerp(fwdLean, inp.mantle.vault ? 59f : 45f, tuckAmt) + 11f * mantleRecovery;
-            float drop = 0.024f + 0.40f * crouchAmt + 0.06f * airAmt + 0.12f * landing + 0.14f * slideAmt
+            float drop = 0.024f + 0.40f * crouchAmt + 0.06f * airAmt + 0.12f * landing + 0.26f * slideAmt
                 + 0.32f * tuckAmt + 0.12f * mantleRecovery;
             Vector3 slideDrift = -velLocal.normalized * (0.09f * slideAmt);
             Vector3 stand = rest[hips].prs + slideDrift +
@@ -605,13 +605,19 @@ namespace PryingEyes
         void SolveLeg(Transform th, Transform sh, Transform ft, int side, bool left)
         {
             Vector3 target = transform.TransformPoint(legTarget[side]);
-            Vector3 pole = transform.forward + Out(left) * (0.15f + 0.75f * tuckAmt) + Vector3.up * 0.25f * downAmt;
+            Vector3 pole = transform.forward + Out(left) * (0.15f + 0.75f * tuckAmt + 0.35f * slideAmt) + Vector3.up * 0.25f * downAmt;
             SolveLimb(th, sh, ft, target, pole, legL1, legL2);
             // piede: parallelo al terreno, punta in giu' alla spinta e un po' in su all'appoggio del tallone
             float off = legOff[side], pitch = (off < 0f ? -off * 22f : -off * 8f) * gait - legLift[side] * 8f * gait;
             Vector3 nl = transform.InverseTransformDirection(footN[side]);
             Quaternion tilt = Quaternion.FromToRotation(Vector3.up, nl);
-            ft.rotation = transform.rotation * tilt * Quaternion.AngleAxis(pitch, Vector3.right) * rest[ft].rs;
+            float heading = 0f;
+            if (slideAmt > 0.001f)
+            {
+                pitch = Mathf.Lerp(pitch, SlideLead(left) ? -12f : 15f, slideAmt);
+                heading = Mathf.Clamp(Mathf.Atan2(velLocal.x, velLocal.z) * Mathf.Rad2Deg, -55f, 55f) * slideAmt;
+            }
+            ft.rotation = transform.rotation * tilt * Quaternion.Euler(pitch, heading, 0f) * rest[ft].rs;
         }
 
         /// <summary>Due ossa a posizione raggiunta: l'estremo (polso, caviglia) va su 'target' (mondo), il gomito o il ginocchio verso 'pole'.</summary>

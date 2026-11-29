@@ -70,13 +70,17 @@ Standard play uses the regular jump.
 - **Slide** in Standard and the Desert by crouching at sprint speed. Crouch just before landing to begin a slide on contact.
   This also links a fast vault straight into a slide in the Desert, where a fast landing gives an extra window to crouch.
   Steering is gradual, drag builds over the slide,
-  and downhill slopes carry speed further. A head-on impact ends the slide. Jump carries slide speed into the air. The camera
-  lowers and recovers smoothly, with motion comfort scaling the extra dip, bank and field of view. A surface-dependent scrape replaces
+  and downhill slopes carry speed further. The slide keeps contact with a walkable ramp going down or up, so it does not lift off
+  a descent. A head-on impact ends the slide. Jump carries slide speed into the air. The camera
+  lowers and recovers smoothly, with motion comfort scaling the extra dip, bank and field of view. The wider field of view of a
+  sprint carries into the slide instead of dipping at entry. A surface-dependent scrape replaces
   regular footsteps, and outdoor terrain leaves a dust trail.
 
 Use `python tools/studio.py test mantletest` for Standard or `python tools/studio.py test desertmantletest` for the Desert. Both
-check slides against real colliders. With graphics enabled, the player's `-mantletest -mantleshots` options save photos in
-`unity_logs/scavalco`. Use `-seed 1000 -floor 1` in Standard or `-seed 1000 -deserto` in the Desert.
+check slides against real colliders, including uphill and downhill ramps. With graphics enabled, the player's
+`-mantletest -mantleshots` options save photos in `unity_logs/scavalco`. Add `-mantleclip` to capture the traversal at 60 fps
+through FFmpeg, or `-mantleclip -mantleside` for the outside view of the survivor. Use `-seed 1000 -floor 1` in Standard or
+`-seed 1000 -deserto` in the Desert.
 
 ## Grappling hook
 

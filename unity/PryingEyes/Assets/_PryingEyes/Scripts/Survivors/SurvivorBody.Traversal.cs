@@ -16,6 +16,8 @@ namespace PryingEyes
         bool wasMantling, wasSliding;
         Vector3 mantleWristLeft, mantleWristRight;
 
+        bool SlideLead(bool left) => (left ? 1f : -1f) == slideSide;
+
         void BlendTraversal(SurvivorInput inp, float speed, float dt)
         {
             bool active = inp.alive && !inp.downed && !inp.seated && !inp.swimming && !inp.gliding;
@@ -37,9 +39,9 @@ namespace PryingEyes
 
         Vector3 TraversalFoot(SurvivorInput inp, Vector3 target, bool left, Vector3 travel)
         {
-            bool lead = (left ? 1f : -1f) == slideSide;
+            bool lead = SlideLead(left);
             Vector3 foot = rest[left ? footL : footR].prs;
-            Vector3 slideFoot = foot + travel * (lead ? 0.64f : -0.08f) + Vector3.up * (lead ? 0.035f : 0.08f);
+            Vector3 slideFoot = foot + travel * (lead ? 0.72f : -0.10f) + Vector3.up * (lead ? 0.018f : 0.052f);
             target = Vector3.Lerp(target, slideFoot, slideAmt);
             if (tuckAmt <= 0.001f) return target;
             bool step = left != inp.mantle.rightLeads;

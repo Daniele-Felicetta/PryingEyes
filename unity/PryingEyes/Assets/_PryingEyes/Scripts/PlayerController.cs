@@ -499,7 +499,7 @@ namespace PryingEyes
             // --- camera ---
             float hs = new Vector2(vel.x, vel.z).magnitude;
             Vector3 right = new Vector3(cos, 0f, -sin);
-            SlideView(hs, right, dt);
+            float slideFov = SlideView(hs, right, dt);
             SpeedH = hs;
             IsSprinting = wantSprint && !slide && !grappleMovement && hs > 1f;
             IsCrouching = crouch || slide;
@@ -539,7 +539,8 @@ namespace PryingEyes
             Camera c = cam.GetComponent<Camera>();
             float baseFov = SplitScreen.Active ? SplitScreen.FovFor(GameSettings.Fov, Seats.ViewAspect(Seats.Current, c.aspect)) : GameSettings.Fov;     // nelle finestre larghe dello split screen il campo orizzontale non esagera (su piu' monitor: l'aspetto della porzione sul SUO monitor)
             float grappleFov = grappleMovement ? Mathf.InverseLerp(3f, 20f, vel.magnitude) * 5f : 0f;
-            float targetFov = baseFov + ((IsSprinting ? 7f : 0f) + 7f * slideView + 5f * WingAmount + grappleFov + fovKick) * motion
+            float moveFov = 7f * Mathf.Max(IsSprinting ? 1f : 0f, slideFov);
+            float targetFov = baseFov + (moveFov + 5f * WingAmount + grappleFov + fovKick) * motion
                 - weapon.ads * (baseFov - wd.adsFov);
             fovKick *= Mathf.Max(0f, 1f - 6f * dt);
             c.fieldOfView += (targetFov - c.fieldOfView) * Mathf.Min(1f, 10f * dt);

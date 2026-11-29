@@ -1,6 +1,7 @@
 #if !PE_DISTRIBUTION_BUILD
 using System;
 using System.Collections;
+using System.IO;
 using PryingEyes.Deserto;
 using UnityEngine;
 using PryingEyes.Proc;
@@ -12,6 +13,13 @@ namespace PryingEyes
     public sealed class MantleTest : PlayerTest
     {
         SeatAvatar avatar;
+        Camera reviewCamera;
+        PlayerController clipPlayer;
+        TrailerCapture clip;
+        int previousCaptureRate;
+        Camera maskedCamera;
+        int previousCullingMask;
+        Vector3 clipForward;
         protected override string Suite { get { return "mantletest"; } }
         protected override string PhotoFlag { get { return "-mantleshots"; } }
         protected override string OutFolder { get { return "scavalco"; } }
@@ -60,9 +68,78 @@ namespace PryingEyes
             if (desert) yield return DesertMantles(player, arena, forward, yawF);
             else yield return StandardJump(player, arena, forward);
             yield return Slides(player, arena, forward);
+            yield return SlideSlopes(player, arena, forward);
             Destroy(avatar.gameObject);
             player.invulnerable = false;
         }
+
+        void BeginClip(PlayerController player, Vector3 forward, string name)
+        {
+            if (!TestRun.Has("-mantleclip") || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            bool sideView = TestRun.Has("-mantleside");
+            clipPlayer = player;
+            clipForward = forward;
+            Camera camera = player.cam.GetComponent<Camera>();
+            if (sideView)
+            {
+                reviewCamera = new GameObject("Traversal clip camera").AddComponent<Camera>();
+                reviewCamera.CopyFrom(camera);
+                reviewCamera.enabled = false;
+                reviewCamera.cullingMask = (reviewCamera.cullingMask & ~(1 << Seats.ViewLayer)) | (1 << avatar.Layer);
+                camera = reviewCamera;
+            }
+            else
+            {
+                // In play the owner's camera never draws its own avatar (Seats.Layout). No layout is active here, so hide it.
+                maskedCamera = camera;
+                previousCullingMask = camera.cullingMask;
+                camera.cullingMask &= ~(1 << avatar.Layer);
+            }
+            previousCaptureRate = Time.captureFramerate;
+            Time.captureFramerate = 60;
+            clip = TrailerCapture.Create(camera, 1280, 720, 1);
+            clip.hideView = sideView;
+            string file = Path.Combine(TestRun.OutDir(OutFolder), name + (sideView ? "-body" : "-eyes") + ".mp4");
+            if (!clip.BeginVideo(file, 60, 19))
+            {
+                Check("the traversal clip encoder starts", false);
+                CloseClip();
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (clip == null) return;
+            if (reviewCamera == null) { clip.Request(false, default, default, 0f); return; }
+            Vector3 focus = clipPlayer.transform.position + Vector3.up * 0.78f;
+            Vector3 offset = Vector3.Cross(Vector3.up, clipForward) * 3.0f - clipForward * 0.46f + Vector3.up * 0.64f;
+            if (Physics.SphereCast(focus, 0.16f, offset.normalized, out var wall, offset.magnitude,
+                HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                offset = offset.normalized * Mathf.Max(0.42f, wall.distance - 0.12f);
+            clip.Request(true, focus + offset, Quaternion.LookRotation(-offset), 47f);
+        }
+
+        IEnumerator ClipTail(float seconds)
+        {
+            if (clip == null) yield break;
+            yield return new WaitForSeconds(seconds);
+            Check("the traversal clip contains rendered frames", clip.Frames >= 45 && !clip.EncoderFailed, $"{clip.Frames} frames");
+            CloseClip();
+        }
+
+        void CloseClip()
+        {
+            if (clip == null) return;
+            clip.Dispose();
+            clip = null;
+            Time.captureFramerate = previousCaptureRate;
+            if (maskedCamera != null) maskedCamera.cullingMask = previousCullingMask;
+            maskedCamera = null;
+            if (reviewCamera != null) Destroy(reviewCamera.gameObject);
+            reviewCamera = null;
+        }
+
+        protected override void Finish() => CloseClip();
 
         void WireTraversal()
         {
@@ -204,7 +281,7 @@ namespace PryingEyes
             along = Vector3.Dot(p - (arena + forward * 1.2f), forward);
             Check($"in {took:F2} s, a terra dall'altra parte (quota {p.y - arena.y:F2} m, {along:F2} m oltre)",
                   took < 0.7f && Mathf.Abs(p.y - arena.y) < 0.12f && along > 0.3f);
-            yield return SprintIn(player, arena, forward);
+            yield return SprintIn(player, arena, forward, "desert-vault-slide");
             float approachEnd = Time.time + 0.7f;
             while (Vector3.Dot(player.transform.position - arena, forward) < 0.20f && Time.time < approachEnd)
                 yield return null;
@@ -222,6 +299,7 @@ namespace PryingEyes
             while (!player.IsSliding && Time.time < slideDeadline) yield return null;
             Check("crouch during a fast vault starts a slide on landing", ok && player.IsSliding && player.SpeedH > 4.4f);
             PlayerController.botCrouch = false;
+            yield return ClipTail(1.05f);
             player.parkourTestDirection = null;
             DestroyImmediate(wall);
             Physics.SyncTransforms();
@@ -283,7 +361,7 @@ namespace PryingEyes
             DestroyImmediate(stop);
             Physics.SyncTransforms();
 
-            yield return SprintIn(player, arena, forward);
+            yield return SprintIn(player, arena, forward, DesertMode.Active ? null : "standard-slide-jump");
             PlayerController.botCrouch = true;
             yield return new WaitForSeconds(0.12f);
             float slideSpeed = player.SpeedH;
@@ -295,6 +373,7 @@ namespace PryingEyes
             yield return null;
             Check("jump cancels the slide and carries its momentum", wasSliding && !player.IsSliding &&
                 !player.GetComponent<CharacterController>().isGrounded && player.SpeedH > slideSpeed * 0.9f);
+            yield return ClipTail(0.68f);
 
             yield return SprintIn(player, arena, forward);
             player.parkourTestJump = true;
@@ -310,13 +389,61 @@ namespace PryingEyes
             player.parkourTestDirection = null;
         }
 
-        IEnumerator SprintIn(PlayerController player, Vector3 arena, Vector3 forward)
+        IEnumerator SlideSlopes(PlayerController player, Vector3 arena, Vector3 forward)
+        {
+            Vector3 lip = arena + Vector3.up * 24f;
+            float downhill = 0f, downhillGround = 0f, uphill = 0f, uphillGround = 0f;
+            yield return SlideSlope(player, lip, forward, -32f, (speed, contact) => { downhill = speed; downhillGround = contact; });
+            yield return SlideSlope(player, lip, forward, 32f, (speed, contact) => { uphill = speed; uphillGround = contact; });
+            Check("the slide follows walkable slopes and carries more speed downhill",
+                downhillGround > 0.85f && uphillGround > 0.80f && downhill > uphill + 1.5f && downhill > 5.5f,
+                $"downhill {downhill:F2} m/s, ground {downhillGround:P0}; uphill {uphill:F2} m/s, ground {uphillGround:P0}");
+        }
+
+        IEnumerator SlideSlope(PlayerController player, Vector3 lip, Vector3 forward, float degrees, Action<float, float> done)
+        {
+            var deck = Box("Slide run-up", lip - forward * 2f - Vector3.up * 0.25f,
+                new Vector3(4f, 0.25f, 4f), forward);
+            var ramp = Box("Slide slope", lip, new Vector3(4f, 0.25f, 8f), forward);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            ramp.transform.rotation = Quaternion.AngleAxis(-degrees, right) * deck.transform.rotation;
+            ramp.transform.position = lip + ramp.transform.forward * 4f - ramp.transform.up * 0.125f;
+            Physics.SyncTransforms();
+            yield return SprintIn(player, lip - forward * 0.42f, forward);
+            float readyBy = Time.time + 0.7f;
+            while (Vector3.Dot(player.transform.position - lip, forward) < -0.70f && Time.time < readyBy)
+                yield return null;
+            PlayerController.botCrouch = true;
+            var cc = player.GetComponent<CharacterController>();
+            float contact = 0f, total = 0f, entered = 0f, speedOnSlope = 0f;
+            float deadline = Time.time + 1.1f;
+            while (Time.time < deadline)
+            {
+                yield return null;
+                if (Vector3.Dot(player.transform.position - lip, forward) < 0.25f) continue;
+                if (total == 0f) entered = Time.time;
+                total += Time.deltaTime;
+                if (cc.isGrounded && player.IsSliding) contact += Time.deltaTime;
+                speedOnSlope = player.SpeedH;
+                if (Time.time - entered >= 0.27f) break;
+            }
+            done(speedOnSlope, total > 0f ? contact / total : 0f);
+            PlayerController.botSprint = PlayerController.botCrouch = false;
+            player.parkourTestDirection = null;
+            player.Teleport(lip + Vector3.up * 0.05f - forward * 1.3f);
+            DestroyImmediate(ramp);
+            DestroyImmediate(deck);
+            Physics.SyncTransforms();
+        }
+
+        IEnumerator SprintIn(PlayerController player, Vector3 arena, Vector3 forward, string clipName = null)
         {
             PlayerController.botCrouch = false;
             PlayerController.botSprint = false;
             player.parkourTestDirection = null;
             player.Teleport(arena - forward * 2.7f + Vector3.up * 0.04f);
             yield return new WaitForSeconds(0.10f);
+            if (clipName != null) BeginClip(player, forward, clipName);
             player.parkourTestDirection = forward;
             PlayerController.botSprint = true;
             float deadline = Time.time + 0.45f;
