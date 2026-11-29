@@ -33,6 +33,20 @@ rows scale what the theme asks for (`GameSettings.SetThemeEffects`, applied by `
 sprint live in `PlayerController.Toggles.cs` and `Weapon.cs` (aim down sights), the crosshair in `HUD.cs`, the frame counter in
 `FpsCounter.cs`.
 
+**Campo visivo.** The slider sets the angle the camera is given from the top of the picture to the bottom, 45 to 75 degrees (70 by default,
+`ViewField.MinVertical` to `MaxVertical`; it used to be 60 to 105 with 75 as the default), and shows the angle from the left edge to the right one that this gives on the screen in use
+(`GameSettings.FovLabel`): 102° on a 16:9 monitor at the default. The second angle is what the eye notices at the edges, because a flat picture of a wide view
+stretches whatever stands there (along the radius, 1 / cos squared times: 2.7 times at 105° across, 4.4 times at 123°), so the game holds it under 105°
+(`ViewField.Standing`, `Rules/View/ViewField.cs`). On 16:9, on 16:10 and in a window narrower than tall the ceiling does nothing at the default. On a 3440x1440 monitor, where the old default
+of 75° was 123° across, the default is now 57° from top to bottom and 105° across. The ceiling never cuts the picture below 45° from top to bottom, so a window much
+wider than tall (the bottom third of a screen shared by three) goes over it instead of becoming a slit.
+
+A sprint, a slide, a landing, the wings, the grapple and the kicks open the view a few degrees (a sprint 7°: 109.5° across on 16:9, 112.6° on 3440x1440) and a bike
+up to 10° at its top speed (it was 17: 136° across on 3440x1440), under a ceiling of their own of 115° across (`ViewField.Moving`; the intensity of the movements scales
+them as before). Aiming never opens the view and keeps the zoom its weapon was made for, also when the ceiling shortened the standing view (`ViewField.Aimed`). The
+camera of the track mode holds the same 115°. `tools/desertlab` checks the numbers (group `view`, `VIEW_*`); the weapons and the hands are drawn by the same camera, so
+a shorter angle makes them look bigger (28 % on 3440x1440).
+
 ## Display behavior
 
 The **Schermo** tab is six choice rows (`GameMenu.Display.cs`), then **Applica schermo** with a line saying what is applied now. Display

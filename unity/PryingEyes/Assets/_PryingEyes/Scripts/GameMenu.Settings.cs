@@ -88,8 +88,8 @@ namespace PryingEyes
         {
             sBrightness = AddSlider(p, "Luminosità", "Regola l'esposizione dell'immagine: più alta, ombre meno cupe.",
                 GameSettings.Brightness, 0f, 1f, GameSettings.SetBrightness, Pct, out vBrightness);
-            sFov = AddSlider(p, "Campo visivo", "Quanto si vede ai lati. Più ampio mostra di più, ma allarga i bordi.",
-                GameSettings.Fov, 60f, 105f, GameSettings.SetFov, FovText, out vFov);
+            sFov = AddSlider(p, "Campo visivo", "Quanto si vede da lato a lato. Più ampio mostra di più ma stira i bordi; il gioco si ferma a " + Mathf.RoundToInt(ViewField.MaxAcross) + "°.",
+                GameSettings.Fov, ViewField.MinVertical, ViewField.MaxVertical, GameSettings.SetFov, FovText, out vFov);
             AddChoice(p, "Qualità delle ombre", "Ombre meno nitide e meno lontane alleggeriscono molto la scheda video.",
                 () => ShadowNames[GameSettings.ShadowQuality],
                 d => GameSettings.SetShadowQuality(Wrap(GameSettings.ShadowQuality + d, ShadowNames.Length)));
@@ -374,6 +374,6 @@ namespace PryingEyes
 
         static string Pct(float v) => Mathf.RoundToInt(v * 100f) + "%";
         static string SensText(float v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "×";
-        static string FovText(float v) => Mathf.RoundToInt(v) + "°";
+        static string FovText(float v) => GameSettings.FovLabel(v);       // the angle from side to side on this screen, not the one from top to bottom the camera is given
     }
 }

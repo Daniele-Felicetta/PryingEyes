@@ -98,7 +98,7 @@ stone floor of the bowl). An asset can also set its own `LODS`: the font keeps 3
 The names do not end in `_LODn` on purpose: Unity would group such names by itself with its own thresholds. `TorreBuilder.AddLods` (called by
 `MakePropPrefab`) does it instead: one `LODGroup` on the prefab root, no cross-fade, screen heights **0.25** (level 0 above), **0.085** (level 1) and
 **0.013** (level 2; below it the prop is culled). Unity divides the distance by the `lodBias` of the quality level, and the game runs on **Ultra**
-(`QualitySettings.asset`, `m_CurrentQuality: 5`, `lodBias` 2) with a 75 degree field of view by default (`GameSettings`, 60 to 105): a prop one metre tall stays
+(`QualitySettings.asset`, `m_CurrentQuality: 5`, `lodBias` 2) with a 70 degree field of view by default (`GameSettings`, 45 to 75; the distances below were worked out at 75 degrees and are about 10 % farther at 70): a prop one metre tall stays
 at level 0 up to about 5 m, is level 1 up to about 15 m, level 2 up to about 100 m and is culled beyond; the pew, 2.6 m wide, switches at about 13, 38 and
 250 m. The first thresholds (0.12, 0.04, 0.012) kept almost every prop of a 10 m room at level 0 under that bias and were tightened. A narrower field of
 view or a lower quality level moves the switches (Very Low has a `lodBias` of 0.3: three times closer than 1). An FBX without the lower meshes (every

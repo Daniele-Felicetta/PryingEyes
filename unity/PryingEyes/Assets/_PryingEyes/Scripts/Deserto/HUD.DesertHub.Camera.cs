@@ -48,8 +48,8 @@ namespace PryingEyes
             {
                 Add(new Setting
                 {
-                    title = "Campo visivo", note = "L'angolo della camera. In sella si allarga da solo con la velocità, fino a 17° in più.",
-                    min = 60f, max = 105f, step = 1f, def = 75f, get = () => GameSettings.Fov, set = GameSettings.SetFov, fmt = v => Mathf.RoundToInt(v) + "°",
+                    title = "Campo visivo", note = "Quanto si vede da lato a lato. In sella si allarga da solo con la velocità, fino a " + Mathf.RoundToInt(ViewField.RideOpening) + "° in più.",
+                    min = ViewField.MinVertical, max = ViewField.MaxVertical, step = 1f, def = ViewField.DefaultVertical, get = () => GameSettings.Fov, set = GameSettings.SetFov, fmt = GameSettings.FovLabel,
                 });
                 Add(new Setting
                 {
@@ -275,9 +275,9 @@ namespace PryingEyes
                         s.handle.color = selected ? Color.white : HubInkC;
                     }
                 }
-                float fov = GameSettings.Fov;
-                fanValue.text = Mathf.RoundToInt(fov) + "°";
-                DrawFan(fov);
+                float across = GameSettings.FovAcross(GameSettings.Fov);       // the fan is the picture seen from above: its angle is the one from side to side
+                fanValue.text = Mathf.RoundToInt(across) + "°";
+                DrawFan(across);
             }
         }
     }
