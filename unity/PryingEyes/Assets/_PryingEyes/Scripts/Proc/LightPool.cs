@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace PryingEyes.Proc
 {
@@ -18,6 +19,10 @@ namespace PryingEyes.Proc
         public int driven = -1;
         /// <summary>Faceva ombra all'ultimo giro del pool: chi la fa gia' parte avvantaggiato (LightPool.ShadowKeep), cosi' due lampade a pari distanza non si danno il cambio a ogni giro.</summary>
         public bool casting;
+        /// <summary>Quanta della sua ombra si vede, da 0 a 1: sale e scende piano (LightPool.ShadowFade) quando la lampada entra nel gruppo di quelle che fanno ombra o ne esce. Con 0 la luce non fa ombra del tutto.</summary>
+        public float shadowK;
+        /// <summary>La forza d'ombra della luce quando e' piena (Light.shadowStrength letta alla prima volta che accende l'ombra: le applique ne hanno una loro).</summary>
+        public float fullStrength = 1f;
     }
 
     /// <summary>Con la luce in tempo reale ogni stanza ha le sue lampade, ma solo quelle vicine al giocatore servono:
@@ -34,6 +39,9 @@ namespace PryingEyes.Proc
         /// <summary>Quanto (m) una lampada che gia' fa ombra ha di vantaggio sulle altre, e di quanto puo' superare ShadowDist prima di perderla. Senza, chi sta sotto una lampada (due altre a pari distanza per il
         /// quarto posto) o a un passo da ShadowDist vedeva accendersi e spegnersi le ombre a ogni giro del pool, cinque volte al secondo, per l'oscillazione della testa (-desertonly luci: 48 cambi in 10 s).</summary>
         public const float ShadowKeep = 1.5f;
+        /// <summary>Secondi che l'ombra di una lampada impiega per comparire o sparire quando la lampada entra nel gruppo di quelle che fanno ombra o ne esce (si cammina: ogni tre o quattro metri ne cambia una).
+        /// Accesa e spenta di colpo, in una sala col soffitto a travi, faceva comparire e sparire di botto tutte le strisce d'ombra delle travi, dei fili del lampadario: "strisce nere che lampeggiano".</summary>
+        public const float ShadowFade = 0.4f;
         /// <summary>Scala di tutte le luci del piano create dopo (le ricette di arredo la leggono in RoomKits.AddLight): piu' si scende, piu' buio.
         /// Con 1 i piani restano come nelle foto in editor.</summary>
         public static float Dim = 1f;
@@ -47,6 +55,9 @@ namespace PryingEyes.Proc
             all.Add(e);
             l.shadows = LightShadows.None;
             l.enabled = wanted;
+            // Ogni luce con ombra chiede la stessa fetta dell'atlante (512, il livello medio): con quella di base (1024) bastavano piu' di 16 fette (tre lampade a punto con ombra e la torcia, e quante ne vedeva la
+            // camera) a far rimpicciolire a 512 le ombre di TUTTE le luci, e meno di 16 a rifarle grandi: girando la testa in una sala cambiavano di colpo di nitidezza e di scostamento tutte le ombre insieme.
+            if (canShadow) l.GetUniversalAdditionalLightData().additionalLightsShadowResolutionTier = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
             Stealth.SetLightLayers(l, 3u);     // mondo + arma in mano (la torcia invece illumina solo il mondo)
             return e;
         }
@@ -134,13 +145,43 @@ namespace PryingEyes.Proc
         void Update()
         {
             t -= Time.unscaledDeltaTime;
-            if (t > 0f) return;
-            t = 0.2f;
-            if (HoldPoint.HasValue) Tick(false, HoldPoint.Value); else Tick(true);
+            if (t <= 0f)
+            {
+                t = 0.2f;
+                if (HoldPoint.HasValue) Tick(false, HoldPoint.Value); else Tick(true, null, true);
+            }
+            FadeShadows(Time.unscaledDeltaTime);
         }
 
-        /// <summary>Aggiorna subito. Senza giocatore (foto in editor) si passa un punto.</summary>
-        public static void Tick(bool useCamera, Vector3? at = null)
+        /// <summary>Porta l'ombra di ogni lampada verso quello che il pool ha deciso (casting): in 'dt' secondi di tempo si muove di dt / ShadowFade. Un 'dt' infinito la porta subito a destinazione.
+        /// L'ombra piena e' quella di prima (Light.shadowStrength), una lampada a meta' strada ha la sua forza moltiplicata per shadowK, e a zero la luce non fa ombra del tutto (niente fetta nell'atlante).</summary>
+        public static void FadeShadows(float dt)
+        {
+            float step = dt / ShadowFade;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var e = all[i];
+                var l = e.l;
+                if (l == null || !e.canShadow) continue;
+                float k = l.enabled ? Mathf.MoveTowards(e.shadowK, e.casting ? 1f : 0f, step) : 0f;
+                bool has = l.shadows != LightShadows.None;
+                if (k == e.shadowK && (k > 0f) == has) continue;
+                e.shadowK = k;
+                if (k > 0f)
+                {
+                    if (!has) { e.fullStrength = l.shadowStrength; l.shadows = LightShadows.Soft; }
+                    l.shadowStrength = e.fullStrength * k;
+                }
+                else
+                {
+                    l.shadows = LightShadows.None;
+                    l.shadowStrength = e.fullStrength;
+                }
+            }
+        }
+
+        /// <summary>Aggiorna subito. Senza giocatore (foto in editor) si passa un punto. 'fade' lascia le ombre a FadeShadows (ogni fotogramma, piano piano); senza, le ombre cambiano subito (foto e prove).</summary>
+        public static void Tick(bool useCamera, Vector3? at = null, bool fade = false)
         {
             Vector3 p;
             if (at.HasValue) p = at.Value;
@@ -176,13 +217,14 @@ namespace PryingEyes.Proc
                 for (int v = 1; v < viewN; v++) d = Mathf.Min(d, (lp - views[v]).magnitude);
                 bool on = e.wanted && (d < e.range + CullExtra || (cam.HasValue && (lp - cam.Value).magnitude < e.range + CullExtra));
                 if (e.l.enabled != on) e.l.enabled = on;
-                e.l.shadows = LightShadows.None;
-                if (e.canShadow && on && d < ShadowDist + (e.casting ? ShadowKeep : 0f)) near.Add((e.casting ? d - ShadowKeep : d, i));
+                if (!e.canShadow) e.l.shadows = LightShadows.None;
+                else if (on && d < ShadowDist + (e.casting ? ShadowKeep : 0f)) near.Add((e.casting ? d - ShadowKeep : d, i));
             }
             near.Sort((a, b) => a.d.CompareTo(b.d));
             int shadowMax = viewN > 1 ? MaxShadows + viewN - 1 : MaxShadows;       // a schermo condiviso un'ombra in piu' per giocatore
             for (int i = 0; i < all.Count; i++) all[i].casting = false;
-            for (int k = 0; k < near.Count && k < shadowMax; k++) { var e = all[near[k].i]; e.l.shadows = LightShadows.Soft; e.casting = true; }
+            for (int k = 0; k < near.Count && k < shadowMax; k++) all[near[k].i].casting = true;
+            if (!fade) FadeShadows(float.PositiveInfinity);
             Enemy.UpdateBudgets(p);      // ombre e dettaglio dei corpi in base alla distanza e alla folla (Enemy.Budget.cs)
         }
 

@@ -255,7 +255,7 @@ Boss: the guardian in the boss room is the heavy version of the theme (`FloorDir
 
 Base light is higher, and the fog softens distance, with cooler tones in the church wing. The **Luminosità** (brightness) slider is in the settings of the start menu and the pause menu. It adjusts exposure immediately and saves the value for later runs.
 
-Stained-glass windows with the Occhio are real-time coloured lights that cast the shadows of the pews. Only nearby lights are on, and only the four nearest cast shadows (`LightPool`; a lamp that already casts keeps its shadow until another is 1.5 m nearer, so that standing under a lamp the shadows of the two lamps at the same distance no longer blink: 48 changes in 10 s measured by `-desertonly luci`, none after; the look of the pews' shadows was not verified).
+Stained-glass windows with the Occhio are real-time coloured lights that cast the shadows of the pews. Only nearby lights are on, and only the four nearest cast shadows (`LightPool`; a lamp that already casts keeps its shadow until another is 1.5 m nearer, so that standing under a lamp the shadows of the two lamps at the same distance no longer blink: 48 changes in 10 s measured by `-desertonly luci`, none after; the look of the pews' shadows was not verified). A lamp enters or leaves that group over 0.4 s (`LightPool.ShadowFade`, the strength of its shadow rises and falls) instead of at once, every lamp of the pool asks the same medium slice of the shadow atlas (512 px) so that the shadows of all the lights do not change sharpness together when the number of lamps in view crosses 16 slices, and the iron crowns of the chandeliers cast no shadow (their light sits inside the cage of wires); the last three are the "black stripes that flicker" of the beamed ceilings of the towers (see [the desert](the-desert.md), 29 November 2026).
 
 The wings and rooms have their own ambience (`ProcAmbience.cs`): organ and a long reverb in the church, a hum and a short echo in the hotel, distant tolls, a gramophone waltz.
 
@@ -332,7 +332,7 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 - `ProcLift.cs`: lifts.
 - `Candelabro.cs`: candelabra. The decorative ones are lit; the objective ones are lit by the player.
 - `Interact.cs`: the `F` interaction.
-- `LightPool.cs`: pool of lights (only nearby ones on, only the four nearest cast shadows, with a 1.5 m advantage for the ones that already do; see above).
+- `LightPool.cs`: pool of lights (only nearby ones on, only the four nearest cast shadows, with a 1.5 m advantage for the ones that already do, and a 0.4 s fade of each shadow in and out; see above).
 - `ProcAmbience.cs`: ambience (organ and long reverb in the church, hum and short echo in the hotel, distant tolls, gramophone waltz).
 - `Power.cs`: power. Books, altars and some other things work only with power.
 - `Rules/Plan/RoomAccessState.cs`, `RoomAccessDoors.cs`: the paid doors of the wave cycle.
