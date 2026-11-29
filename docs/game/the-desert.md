@@ -87,6 +87,10 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    **trophy goes straight into the cathedral's store** (three of its resource and the usual common and rare ones) and the place never puts it
    back in this game.
 
+   **Vaulting.** Jump into a low obstacle while moving toward it. The player climbs onto wide surfaces or vaults thin ones when
+   there is safe ground to land on. Vaulting carries speed into the landing. Dungeons use the Standard movement rules.
+   [Vaulting and sliding](feel-and-reflections.md#vaulting-climbing-and-sliding)
+
    **Wall climbing.** Jump towards a solid face while holding forward. Hold forward or back to climb up or down and move sideways to
    traverse around faces and outside corners. The controller tests the shape of the wall and the clearance of each move, so ordinary structures can be climbed. Exterior
    masonry has shallow grooves between stone courses. Jump while moving sideways to leap along the wall, or hold forward and jump to

@@ -169,9 +169,8 @@ namespace PryingEyes
         public bool IsSliding => slide;
 
         public float yaw = Mathf.PI, pitch, lean, bobPhase;
-        float coyote, jumpBuf, slideT, eyeH, fovKick;
-        bool crouch, slide;
-        Vector3 slideDir;
+        float coyote, jumpBuf, eyeH, fovKick;
+        bool crouch;
 
         // ------------------------------------------------------------------ lean
         Vector3 Right() => new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
@@ -280,7 +279,9 @@ namespace PryingEyes
             if (Riding && (!alive || Downed)) AbortRide();          // a terra o morti si lascia la moto dov'e' (PlayerController.Ride.cs)
             if (!alive)
             {
-                if (Swimming || swimHandsBlend > 0f) { ResetSwimming(); CancelMantle(); }
+                if (Swimming || swimHandsBlend > 0f) ResetSwimming();
+                if (Mantling) EndMantle(false);
+                ResetSlide();
                 if (ThirdPersonView.Count > 0) ThirdPersonView.Suspend(this);
                 respawnT -= dt;
                 if (respawnT <= 0f) Respawn();
@@ -355,20 +356,12 @@ namespace PryingEyes
             if (jumpPressed && !Swimming) jumpBuf = OnClimbWall ? 0.26f : 0.15f; else jumpBuf -= dt;
             if (Downed) { wantCrouch = true; sprintInput = false; wantSprint = false; jumpBuf = 0f; }      // a terra: niente corsa ne' salto
 
-            float hSpeed = new Vector2(vel.x, vel.z).magnitude;
-            if (!slide && !crouch && (sprintInput || landCarryT > 0f) && wantCrouch && hSpeed > 4.4f && cc.isGrounded)          // dopo un atterraggio dal volo Accovacciati basta (PlayerController.Landing.cs)
-            {
-                slide = true; slideT = 0.85f; crouch = true;
-                slideDir = new Vector3(vel.x, 0, vel.z).normalized;
-                fovKick = 6f;
-            }
-            if (slide)
-            {
-                slideT -= dt;
-                if (!cc.isGrounded || slideT <= 0f || hSpeed < 2.5f || jumpBuf > 0f)
-                { slide = false; crouch = wantCrouch; }
-            }
-            else crouch = !Swimming && wantCrouch;
+            ReadGrapple(inputEnabled, jumpPressed, dt);
+            bool grappleMovement = GrappleAttached;
+            Vector3 hv = new Vector3(vel.x, 0, vel.z);
+            bool jumpFromSlide = slide && jumpBuf > 0f && (cc.isGrounded || coyote > 0f);
+            UpdateSlide(dt, !Downed && !Swimming && !wading && !CheatFlight && !grappleMovement &&
+                !Mantling && !OnClimbWall && !Gliding, cc.isGrounded, wantCrouch, sprintInput, hv.magnitude);
             // Non espandere la capsula se il soffitto impedisce di rialzarsi.
             if (!crouch && !slide && cc.height < heightStand - 0.01f)
             {
@@ -394,9 +387,6 @@ namespace PryingEyes
             wish = wish.normalized;
             maxSpeed *= wishAmount; // lo stick regola la velocità, non la lunghezza della base usata dall'accelerazione
 
-            Vector3 hv = new Vector3(vel.x, 0, vel.z);
-            ReadGrapple(inputEnabled, jumpPressed, dt);
-            bool grappleMovement = GrappleAttached;
             float dive = jumpHeld ? -1f : diveHeld ? 1f : 0f;
 #if !PE_DISTRIBUTION_BUILD
             if (GameManager.autoTest && swimTestVertical != 0f) dive = swimTestVertical;
@@ -410,14 +400,8 @@ namespace PryingEyes
                 Vector3 flight = wish * wishAmount + Vector3.up * ((up ? 1f : 0f) - (down ? 1f : 0f));
                 vel = Vector3.ClampMagnitude(flight, 1f) * 12f;
             }
-            else if (slide)
-            {
-                float sp = Mathf.Max(0f, hv.magnitude - hv.magnitude * 1.6f * dt * 0.4f);
-                Vector3 dir = hv.magnitude > 0.01f ? hv.normalized : slideDir;
-                dir = (dir + wish * (0.12f * dt * 10f)).normalized;
-                float keep = Mathf.Max(sp, 3.2f * (slideT / 0.85f));
-                vel.x = dir.x * keep; vel.z = dir.z * keep;
-            }
+            else if (Mantling || jumpFromSlide) { } // Preserve the entry velocity until the traversal moves the body.
+            else if (slide) MoveSlide(hv, wish, wishAmount, dt);
             else if (cc.isGrounded)
             {
                 float grip = GroundTraction();
@@ -477,18 +461,19 @@ namespace PryingEyes
                 UpdateWingsuit(dt, jumpHeld && !wading && !GrappleLive, wantCrouch, facing);
                 if (!climbMovement)
                 {
-                    if (!Gliding && !Mantling && inputEnabled && jumpBuf > 0f && TryMantle(facing)) { }
+                    Vector3 approach = wishAmount > 0.15f ? wish : facing;
+                    if (!Gliding && !Mantling && inputEnabled && jumpBuf > 0f && TryMantle(approach)) { }
                     else if (!Gliding && !Mantling && inputEnabled && jumpBuf > 0f && (cc.isGrounded || coyote > 0f))
                     {
                         vel.y = jumpVel * (crouch ? 0.92f : 1f);
                         coyote = 0f; jumpBuf = 0f; slide = false;
-                        mantleWindow = 0.4f;
+                        mantleWindow = Deserto.DesertMode.Active ? 0.4f : 0f;
                     }
                     else if (!Gliding && !Mantling && inputEnabled && jumpBuf > 0f && TryAirJump(wish)) { }
                     else if (!Gliding && !Mantling && mantleWindow > 0f && !Downed)
                     {
                         mantleWindow -= dt;
-                        if (!cc.isGrounded && f > 0.1f) TryMantle(facing);
+                        if (!cc.isGrounded && f > 0.1f) TryMantle(approach);
                     }
 
                     if (Mantling) MantleTick(dt);
@@ -513,18 +498,21 @@ namespace PryingEyes
 
             // --- camera ---
             float hs = new Vector2(vel.x, vel.z).magnitude;
+            Vector3 right = new Vector3(cos, 0f, -sin);
+            float slideFov = SlideView(hs, right, dt);
             SpeedH = hs;
             IsSprinting = wantSprint && !slide && !grappleMovement && hs > 1f;
             IsCrouching = crouch || slide;
             float motion = GameSettings.Motion;
-            float bobAmp = (Swimming ? 0f : crouch ? 0.45f : 1f) * (1f - weapon.ads * 0.8f) * Mathf.Min(1f, hs / 6f) * motion;
+            float bobAmp = (Swimming || Mantling || OnClimbWall ? 0f : crouch ? 0.45f : 1f)
+                * (1f - slideView) * (1f - weapon.ads * 0.8f) * Mathf.Min(1f, hs / 6f) * motion;
             bobPhase += dt * (4f + hs * 1.35f) * (cc.isGrounded ? 1f : 0.15f);
             // un passo per ogni ciclo del dondolio (bobY = sin(2*fase): un ciclo ogni pi greco di fase)
             int stepIdx = Mathf.FloorToInt(bobPhase / Mathf.PI);
             if (stepIdx != lastStep)
             {
                 lastStep = stepIdx;
-                if (!Swimming && cc.isGrounded && hs > 1.2f)
+                if (!Swimming && !slide && !Mantling && !OnClimbWall && cc.isGrounded && hs > 1.2f)
                 {
                     int surf = Surface();
                     float stepVol = Mathf.Lerp(0.16f, 0.38f, Mathf.Clamp01(hs / 8f)) * (crouch ? 0.5f : 1f);
@@ -543,32 +531,34 @@ namespace PryingEyes
             }
             float bobY = Mathf.Sin(bobPhase * 2f) * 0.032f * bobAmp;
             float bobX = Mathf.Cos(bobPhase) * 0.026f * bobAmp;
-            float targetEye = Swimming ? Mathf.Lerp(eyeStand, 1.14f, SwimSubmersion) : Downed ? EyeDowned : (crouch || slide ? eyeCrouch : eyeStand) + (slide ? -0.12f : 0f);
+            float targetEye = Swimming ? Mathf.Lerp(eyeStand, 1.14f, SwimSubmersion) : Downed ? EyeDowned :
+                Mathf.Lerp(crouch ? eyeCrouch : eyeStand, eyeCrouch, MantleTuck) - 0.12f * slideView * motion;
             eyeH += (targetEye - eyeH) * Mathf.Min(1f, 11f * dt);
+            if (Mantling || slide || slideView > 0.01f) ClampTraversalEye();
 
             Camera c = cam.GetComponent<Camera>();
             float baseFov = SplitScreen.Active ? SplitScreen.FovFor(GameSettings.Fov, Seats.ViewAspect(Seats.Current, c.aspect)) : GameSettings.Fov;     // nelle finestre larghe dello split screen il campo orizzontale non esagera (su piu' monitor: l'aspetto della porzione sul SUO monitor)
             float grappleFov = grappleMovement ? Mathf.InverseLerp(3f, 20f, vel.magnitude) * 5f : 0f;
-            float targetFov = baseFov + ((IsSprinting ? 7f : 0f) + (slide ? 5f : 0f) + 5f * WingAmount + grappleFov + fovKick) * motion
+            float moveFov = 7f * Mathf.Max(IsSprinting ? 1f : 0f, slideFov);
+            float targetFov = baseFov + (moveFov + 5f * WingAmount + grappleFov + fovKick) * motion
                 - weapon.ads * (baseFov - wd.adsFov);
             fovKick *= Mathf.Max(0f, 1f - 6f * dt);
             c.fieldOfView += (targetFov - c.fieldOfView) * Mathf.Min(1f, 10f * dt);
 
             float strafeLean = Mathf.Clamp(-(vel.x * cos - vel.z * sin) * 0.0035f, -0.035f, 0.035f);
             // lean: la testa si sposta davvero (busto che ruota attorno al bacino) e la visuale si inclina
-            Vector3 right = new Vector3(cos, 0f, -sin);
             float th = lean * leanAngle * Mathf.Deg2Rad;
             float arm = Mathf.Max(0.1f, eyeH - leanPivot);
             float latOff = arm * Mathf.Sin(th) + lean * leanSlide;
             float drop = arm * (1f - Mathf.Cos(th));
-            Vector3 stableEye = transform.position + right * latOff + Vector3.up * (eyeH - drop - mantleDrop - landDrop) + ClimbEyeOffset;
+            Vector3 stableEye = transform.position + right * latOff + Vector3.up * (eyeH - drop - landDrop) + ClimbEyeOffset;
             UpdateSwimAudio(stableEye.y);
             cam.position = stableEye + right * bobX + Vector3.up * bobY;
             float tilt = -lean * leanRoll + (Downed ? 9f : 0f) + mantleRoll + WingsuitRoll + landTilt;
             float lookPitch = pitch * Mathf.Rad2Deg - viewRecoil.Pitch + mantlePitch + landNod;
             float lookYaw = yaw * Mathf.Rad2Deg + viewRecoil.Yaw;
             float swimRoll = swimHandsBlend * (Mathf.Sin(SwimPhase * 2f * Mathf.PI) * SwimEffort * 1.65f - SwimTurn * 1.1f);
-            float roll = (strafeLean * Mathf.Rad2Deg + (slide ? 5f : 0f) + swimRoll) * motion + tilt;
+            float roll = (strafeLean * Mathf.Rad2Deg + 2.2f * slideView + slideBank + swimRoll) * motion + tilt;
             cam.rotation = Quaternion.Euler(lookPitch, lookYaw, roll);
             if (GameSettings.ThirdPerson || ThirdPersonView.Count > 0)
                 ThirdPersonView.AfterEyePose(this, stableEye, new Vector3(lookPitch, lookYaw, tilt));
@@ -606,9 +596,11 @@ namespace PryingEyes
         CollisionFlags MoveBody(float dt)
         {
             float targetHeight = Swimming ? Mathf.Lerp(heightStand, heightCrouch, SwimSubmersion) : crouch || slide ? heightCrouch : heightStand;
-            cc.height = Mathf.Lerp(cc.height, targetHeight, 11f * dt);
+            cc.height = slide ? targetHeight : Mathf.Lerp(cc.height, targetHeight, 11f * dt);
             cc.center = new Vector3(0, cc.height / 2f, 0);
+            Vector3 from = transform.position;
             var hit = cc.Move(vel * dt);
+            SlideContact(from, hit, dt);
             WingsuitContact(hit);
             if (Deserto.DesertMode.Active && vel.y > 0f && (hit & CollisionFlags.Above) != 0) vel.y = 0f;
             return hit;

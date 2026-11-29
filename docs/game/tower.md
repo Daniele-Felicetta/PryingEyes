@@ -11,7 +11,7 @@ Related pages, for what this one does not repeat:
 - [equipment-and-trials.md](equipment-and-trials.md): holy water, the music box, the trials, the glass eyes, the reliquary mine.
 - [door-traps.md](door-traps.md), [barrels-and-rising.md](barrels-and-rising.md), [chandeliers.md](chandeliers.md), [power.md](power.md): the traps in the environment and the floor power.
 - [cathedrals-and-annexes.md](cathedrals-and-annexes.md): the cathedral halls and annexes of the wave layout.
-- [feel-and-reflections.md](feel-and-reflections.md): reflections, ragdolls, vaulting, hit reactions, light shafts, empty magazines, medals, music and surface impacts.
+- [feel-and-reflections.md](feel-and-reflections.md): reflections, ragdolls, sliding, hit reactions, light shafts, empty magazines, medals, music and surface impacts.
 - [display-and-menu.md](display-and-menu.md): display settings and the menu. [../multiplayer/README.md](../multiplayer/README.md): online co-op.
 - [../engineering/testing.md](../engineering/testing.md): how each of these is verified. [../history/zombies-redesign.md](../history/zombies-redesign.md): how the wave cycle came about.
 
@@ -193,7 +193,7 @@ There are four slots and four prices, depending on how many perks you already ha
 **Death** costs half of your points (rounded down to tens) and the last perk you bought (`FloorDirector.DeathPenalty`, `PlayerPerks.LoseLast`).
 
 **Downed and revive** (0.7.2). At zero health, unless the Rinascita book lifts you, you do not die at once: you go down. Down, you crawl
-at 0.85 m/s with the view low and tilted, you can still fire the weapon in hand, and you cannot run, jump, vault, use the knife, cast,
+at 0.85 m/s with the view low and tilted, you can still fire the weapon in hand, and you cannot run, jump, slide, use the knife, cast,
 throw, buy or use things; enemies ignore you (`ITarget.Alive` is false) and look for someone else. A teammate standing within 1.8 m
 revives you by holding Use (`F`, controller X held) for 3 s; once per floor you can get up by yourself by holding Use for 5 s. You get up
 with half your health and 2.5 s of grace. If nobody can revive you (alone with the floor's self-revive spent, or every teammate down or

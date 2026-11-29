@@ -87,15 +87,13 @@ namespace PryingEyes
             landNod = Mathf.Max(landNod, DesertLanding.Nod(k) * motion);
             fovKick = Mathf.Max(fovKick, 2f + 4f * k);
             landCarryT = Mathf.Max(landCarryT, DesertLanding.CarrySeconds(k, hs));
-            if (roll) StartLandingRoll(hv);
+            if (roll) StartLandingRoll();
         }
 
         /// <summary>The slide of the run key, started by the landing: at the speed the body has, crouched, for DesertLanding.RollSeconds; the speed is carried for a little after it too.</summary>
-        void StartLandingRoll(Vector3 hv)
+        void StartLandingRoll()
         {
-            slide = true; crouch = true;
-            slideT = DesertLanding.RollSeconds;
-            slideDir = hv.sqrMagnitude > 0.01f ? hv.normalized : new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            StartSlide(DesertLanding.RollSeconds);
             landRolling = true;
             landDustT = 0f;
             landSide = -landSide;

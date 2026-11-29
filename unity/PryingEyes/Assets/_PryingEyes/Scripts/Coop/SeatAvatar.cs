@@ -107,7 +107,7 @@ namespace PryingEyes
             }
             placed = true;
             lastPos = pos;
-            float heading = p.Riding ? p.RideHeading : p.OnClimbWall ? p.ClimbWallYaw : p.Swimming ? p.SwimYaw : p.yaw;
+            float heading = p.Riding ? p.RideHeading : p.OnClimbWall ? p.ClimbWallYaw : p.Mantling ? p.MantleYaw : p.Swimming ? p.SwimYaw : p.yaw;
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, heading * Mathf.Rad2Deg, 0f));
             if (visual == null) return;
             if (body != null)
@@ -145,7 +145,8 @@ namespace PryingEyes
             groundLost = supported ? 0f : groundLost + dt;
             // Briefly keep the feet planted over a step down. An ascending jump and the apex stay airborne.
             inp.grounded = supported || (groundLost < 0.07f && vel.y <= 0f && vel.y > -2.2f);
-            inp.climb = p.Mantling || p.OnClimbWall ? 1f : 0f;
+            inp.climb = p.OnClimbWall ? 1f : 0f;
+            inp.mantle = p.MantleVisual;
             inp.gliding = p.Gliding;
             inp.swimming = p.Swimming;
             inp.swimPhase = p.SwimPhase;

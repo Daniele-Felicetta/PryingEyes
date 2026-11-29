@@ -18,6 +18,7 @@ namespace PryingEyes
         public float ads;                   // 0..1 in mira
         public bool reloading;
         public float climb;                 // 0..1 mentre si arrampica
+        public MantlePose mantle;
         public bool gliding, swimming;
         public float swimPhase, swimEffort, swimSurface, swimTurn, swimSubmersion, swimDivePitch;
         public bool seated;                 // in sella a una moto: bacino sulla sella, piedi sulle pedane, mani sulle manopole (la radice del corpo sta sulla moto, girata come il suo telaio)
@@ -53,7 +54,7 @@ namespace PryingEyes
     /// per quell'arma (GripPoses: la stessa che usa la mano in prima persona). Chi lo possiede mette la radice (ai piedi, girata come
     /// il corpo) e riempie 'input'; il resto lo fa LateUpdate (o Step, per le prove).</summary>
     [DefaultExecutionOrder(1000)]
-    public sealed class SurvivorBody : MonoBehaviour
+    public sealed partial class SurvivorBody : MonoBehaviour
     {
         public static readonly string[] Ids = { "custode", "dottoressa", "reporter", "cacciatrice" };
         public static string IdOf(int slot) => Ids[((slot % Ids.Length) + Ids.Length) % Ids.Length];
@@ -346,7 +347,8 @@ namespace PryingEyes
         {
             if (hips == null) return;
             var inp = input;
-            SetWeapon(inp.alive && !inp.downed && !inp.gliding && !inp.swimming && (!inp.seated || inp.shotAge < 1.4f) ? inp.weapon : -1);
+            SetWeapon(inp.alive && !inp.downed && !inp.gliding && !inp.swimming && !inp.mantle.active &&
+                (!inp.seated || inp.shotAge < 1.4f) ? inp.weapon : -1);
             Vector3 vLoc = Quaternion.Inverse(transform.rotation) * new Vector3(inp.velocity.x, 0f, inp.velocity.z);
             velLocal = Vector3.Lerp(velLocal, vLoc, K(14f, dt));
             float spd = velLocal.magnitude;
@@ -356,7 +358,7 @@ namespace PryingEyes
             leanAmt = Mathf.Lerp(leanAmt, Mathf.Clamp(inp.lean, -1f, 1f), K(9f, dt));
             airAmt = Mathf.Lerp(airAmt, inp.grounded ? 0f : 1f, K(10f, dt));
             fallAmt = Mathf.Lerp(fallAmt, Mathf.InverseLerp(0.8f, -3f, inp.velocity.y), K(12f, dt));
-            slideAmt = Mathf.Lerp(slideAmt, inp.sliding && inp.grounded ? 1f : 0f, K(12f, dt));
+            BlendTraversal(inp, spd, dt);
             landing *= 1f - K(12f, dt);
             if (inp.grounded && fallSpeed > 2.5f)
                 landing = Mathf.Max(landing, Mathf.InverseLerp(2.5f, 11f, fallSpeed));
@@ -367,7 +369,8 @@ namespace PryingEyes
             glideAmt = Mathf.MoveTowards(glideAmt, inp.gliding && inp.alive && !inp.downed ? 1f : 0f, dt * 5f);
             swimAmount = Mathf.MoveTowards(swimAmount, inp.swimming && inp.alive ? 1f : 0f, dt * 5f);
             pitchSmooth = Mathf.Lerp(pitchSmooth, inp.pitch * (1f - 0.75f * swimAmount), K(18f, dt));
-            bool walking = inp.grounded && inp.alive && !inp.downed && !inp.seated && !inp.sliding && !inp.swimming && inp.climb <= 0f;
+            bool walking = inp.grounded && inp.alive && !inp.downed && !inp.seated && !inp.sliding &&
+                !inp.swimming && !inp.mantle.active && inp.climb <= 0f;
             float gaitGoal = walking ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.7f, spd)) : 0f;
             gait = Mathf.Lerp(gait, gaitGoal, K(10f, dt));
             float stepLen = (0.60f + 0.16f * Mathf.Min(spd, 6f)) * Mathf.Lerp(1f, 0.62f, crouchAmt);
@@ -382,6 +385,7 @@ namespace PryingEyes
             }
             if (lieAmt > 0.02f) { wings[0]?.Hide(); wings[1]?.Hide(); return; }
             PoseTorso(inp);
+            if (inp.mantle.active) FitMantleReach(inp.mantle);
             if (!inp.swimming && glideAmt > 0.02f && uarmL != null && uarmR != null && handL != null && handR != null)
             {
                 PoseWingsuit();
@@ -494,9 +498,13 @@ namespace PryingEyes
             float pitch = Mathf.Clamp(pitchSmooth * Mathf.Rad2Deg, -75f, 70f);
             float strideBob = -Mathf.Cos(2f * cyc) * Mathf.Lerp(0.012f, 0.025f, sprintAmt) * gait;
             float movingLean = 10f * sprintAmt + 14f * crouchAmt + 2f * gait + 9f * landing;
-            float fwdLean = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(movingLean, -17f, slideAmt), -34f, downAmt), inp.seatLean > 0f ? inp.seatLean : SeatLean, seatAmt);
-            float drop = 0.024f + 0.40f * crouchAmt + 0.06f * airAmt + 0.12f * landing + 0.14f * slideAmt;
-            Vector3 stand = rest[hips].prs + new Vector3(Mathf.Sin(cyc) * 0.020f * gait, strideBob - drop, -0.09f * crouchAmt - 0.15f * slideAmt);
+            float fwdLean = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(movingLean, -34f, slideAmt), -34f, downAmt), inp.seatLean > 0f ? inp.seatLean : SeatLean, seatAmt);
+            fwdLean = Mathf.Lerp(fwdLean, inp.mantle.vault ? 59f : 45f, tuckAmt) + 11f * mantleRecovery;
+            float drop = 0.024f + 0.40f * crouchAmt + 0.06f * airAmt + 0.12f * landing + 0.26f * slideAmt
+                + 0.32f * tuckAmt + 0.12f * mantleRecovery;
+            Vector3 slideDrift = -velLocal.normalized * (0.09f * slideAmt);
+            Vector3 stand = rest[hips].prs + slideDrift +
+                new Vector3(Mathf.Sin(cyc) * 0.020f * gait, strideBob - drop, -0.09f * crouchAmt * (1f - slideAmt) + 0.19f * tuckAmt);
             Vector3 sit = new Vector3(0f, 0.15f, -0.20f);
             hips.position = transform.TransformPoint(Vector3.Lerp(Vector3.Lerp(stand, sit, downAmt), inp.seatHips.y > 0f ? inp.seatHips : SeatHips, seatAmt));
             Vector3 r = Right, fw = transform.forward;
@@ -509,7 +517,7 @@ namespace PryingEyes
             Bend(spine, -leanAmt * 6f - Mathf.Clamp(velLocal.x * 1.2f, -5f, 5f) * gait, fw);
             Bend(chest, fwdLean * 0.3f + pitch * 0.28f + breath, r);
             Bend(chest, twist * 0.5f, Vector3.up);
-            Bend(chest, -leanAmt * 5f, fw);
+            Bend(chest, -leanAmt * 5f - Mathf.Clamp(velLocal.x * 3f, -12f, 12f) * slideAmt, fw);
             Bend(uchest, fwdLean * 0.3f + pitch * 0.24f + breath * 0.5f, r);
             Bend(uchest, -leanAmt * 3f, fw);
             // la testa guarda dove guarda il giocatore: compensa il busto
@@ -545,7 +553,7 @@ namespace PryingEyes
                 Vector3 air = rest[ft].prs + new Vector3(Mathf.Sign(rest[ft].prs.x) * 0.07f * fallAmt,
                     Mathf.Lerp(left ? 0.16f : 0.26f, 0.12f, fallAmt), Mathf.Lerp(left ? 0.22f : -0.21f, 0.12f, fallAmt));
                 target = Vector3.Lerp(target, air, airAmt);
-                target = Vector3.Lerp(target, rest[ft].prs + new Vector3(0f, left ? 0f : 0.13f, left ? 0.48f : 0.10f), slideAmt);
+                target = TraversalFoot(inp, target, left, md);
                 PlantFoot(ref target, side, ph, stance, walking && spd > 0.2f);
                 // seduto: gambe distese in avanti sul pavimento, un po' aperte
                 Vector3 sit = new Vector3(rest[ft].prs.x * 1.25f, 0.09f, 0.52f + (left ? 0f : 0.07f));
@@ -555,7 +563,7 @@ namespace PryingEyes
                 target = Vector3.Lerp(target, new Vector3(Mathf.Sign(rest[ft].prs.x) * peg.x, peg.y, peg.z), seatAmt);
                 // terreno sotto il piede: scale e dislivelli
                 float gy = 0f; Vector3 n = Vector3.up;
-                if (inp.grounded && seatAmt < 0.5f && Physics.Raycast(transform.TransformPoint(target) + Vector3.up * 0.6f, Vector3.down, out var hit, 1.2f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
+                if (inp.grounded && !inp.mantle.active && seatAmt < 0.5f && Physics.Raycast(transform.TransformPoint(target) + Vector3.up * 0.6f, Vector3.down, out var hit, 1.2f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
                 {
                     gy = Mathf.Clamp(hit.point.y - transform.position.y, -0.5f, 0.45f);
                     n = hit.normal;
@@ -597,13 +605,19 @@ namespace PryingEyes
         void SolveLeg(Transform th, Transform sh, Transform ft, int side, bool left)
         {
             Vector3 target = transform.TransformPoint(legTarget[side]);
-            Vector3 pole = transform.forward + Out(left) * 0.15f + Vector3.up * 0.25f * downAmt;
+            Vector3 pole = transform.forward + Out(left) * (0.15f + 0.75f * tuckAmt + 0.35f * slideAmt) + Vector3.up * 0.25f * downAmt;
             SolveLimb(th, sh, ft, target, pole, legL1, legL2);
             // piede: parallelo al terreno, punta in giu' alla spinta e un po' in su all'appoggio del tallone
             float off = legOff[side], pitch = (off < 0f ? -off * 22f : -off * 8f) * gait - legLift[side] * 8f * gait;
             Vector3 nl = transform.InverseTransformDirection(footN[side]);
             Quaternion tilt = Quaternion.FromToRotation(Vector3.up, nl);
-            ft.rotation = transform.rotation * tilt * Quaternion.AngleAxis(pitch, Vector3.right) * rest[ft].rs;
+            float heading = 0f;
+            if (slideAmt > 0.001f)
+            {
+                pitch = Mathf.Lerp(pitch, SlideLead(left) ? -12f : 15f, slideAmt);
+                heading = Mathf.Clamp(Mathf.Atan2(velLocal.x, velLocal.z) * Mathf.Rad2Deg, -55f, 55f) * slideAmt;
+            }
+            ft.rotation = transform.rotation * tilt * Quaternion.Euler(pitch, heading, 0f) * rest[ft].rs;
         }
 
         /// <summary>Due ossa a posizione raggiunta: l'estremo (polso, caviglia) va su 'target' (mondo), il gomito o il ginocchio verso 'pole'.</summary>
@@ -651,6 +665,8 @@ namespace PryingEyes
             // le braccia contro le gambe: la sinistra va avanti quando e' avanti il piede destro
             SwingArm(true, legOff[1] * swing, inp);
             SwingArm(false, legOff[0] * swing, inp);
+            PoseMantleHand(true, plantLeft);
+            PoseMantleHand(false, plantRight);
         }
 
         /// <summary>In sella: le due mani sulle manopole (che gli passa chi possiede il corpo, in coordinate del mondo), il gomito in fuori e un po' in basso, le dita in un pugno morbido. Dentro e fuori

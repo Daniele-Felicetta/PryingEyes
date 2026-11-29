@@ -442,6 +442,24 @@ namespace PryingEyes
             return s;
         }
 
+        public static float[] Slide(int material)
+        {
+            var random = new System.Random(912 + material);
+            var samples = Buf(0.58f);
+            var body = Biquad.BandPass(material == 1 ? 390f : 680f, 0.65f);
+            var grain = Biquad.BandPass(material == 0 ? 2800f : 1750f, 0.85f);
+            float grit = material == 1 ? 0.18f : material == 2 ? 0.62f : 0.42f;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = (float)i / samples.Length;
+                float envelope = Mathf.SmoothStep(0f, 1f, t * 18f) * (1f - t) * (1f - t);
+                float noise = U(random, -1f, 1f);
+                samples[i] = (body.Run(noise) + grit * grain.Run(noise)) * envelope;
+            }
+            Normalize(samples, 0.72f);
+            return samples;
+        }
+
         /// <summary>Passo: 0 marmo (tacco secco), 1 moquette (tonfo sordo), 2 legno del soppalco, 3 sabbia (sfregamento morbido e qualche granello).</summary>
         public static float[] Step(int surface, int seed)
         {
