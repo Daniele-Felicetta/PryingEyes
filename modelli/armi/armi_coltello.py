@@ -7,8 +7,10 @@ from armi_pistole import grip_sweep, gpt, GT
 
 
 def lozenge(hw, ht, z):
-    """Sezione a rombo della lama: (x, z) in senso antiorario, centrata a quota z."""
-    return [(-hw, z), (0.0, z + ht), (hw, z), (0.0, z - ht)]
+    """Cant the blade so its bevel reads in the first-person side view."""
+    angle = radians(27)
+    return [(x * cos(angle) - dz * sin(angle), z + x * sin(angle) + dz * cos(angle))
+            for x, dz in ((-hw, 0), (0, ht), (hw, 0), (0, -ht))]
 
 
 @arma

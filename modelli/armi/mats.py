@@ -9,7 +9,8 @@ I ruoli vetro, emit e retino sono semplici: in Unity li sostituiscono materiali 
 import bpy
 from math import radians
 
-BAKED = ('acciaio', 'alluminio', 'polimero', 'legno', 'gomma', 'ottone', 'cromo', 'inox', 'osso', 'carne')
+BAKED = ('acciaio', 'alluminio', 'polimero', 'legno', 'legno_verticale', 'legno_trasversale',
+         'gomma', 'ottone', 'cromo', 'inox', 'osso', 'carne')
 _cache = {}
 
 
@@ -212,12 +213,16 @@ def build_role(role, paint=None):
         nrm = bump(nt, math_(nt, 'ADD', math_(nt, 'MULTIPLY', stip, 0.8), math_(nt, 'MULTIPLY', mk['fine'], 0.3)), 0.55, 0.0006)
         p = _principled(nt, base, 0.0, rough, nrm)
         metal_sock = 0.0
-    elif role == 'legno':
-        # venatura lungo y: coordinate molto compresse in y
-        st = mapping(nt, obj, scale=(1.0, 0.045, 1.0))
+    elif role in ('legno', 'legno_verticale', 'legno_trasversale'):
+        scale, bands = {
+            'legno': ((1.0, 0.045, 1.0), 'X'),
+            'legno_verticale': ((1.0, 1.0, 0.045), 'Y'),
+            'legno_trasversale': ((0.045, 1.0, 1.0), 'Z'),
+        }[role]
+        st = mapping(nt, obj, scale=scale)
         wv = nt.nodes.new('ShaderNodeTexWave')
         wv.wave_type = 'BANDS'
-        wv.bands_direction = 'X'
+        wv.bands_direction = bands
         wv.wave_profile = 'SIN'
         wv.inputs['Scale'].default_value = 110.0      # fasce da ~3 mm: in mira il calcio e' a 20 cm dall'occhio e a 70 (4,5 mm) sembravano righe di zebra
         wv.inputs['Distortion'].default_value = 6.0
@@ -237,7 +242,7 @@ def build_role(role, paint=None):
         w = wear_of(nt, mk, 0.8, 0.20)
         base = mix(nt, math_(nt, 'MULTIPLY', w, 0.55), wood, (0.20, 0.11, 0.055))
         base = _mulrgb(nt, base, None, math_(nt, 'SUBTRACT', 1.0, math_(nt, 'MULTIPLY', mk['cav'], 0.5)))
-        pores = noise(nt, mapping(nt, obj, scale=(1.0, 0.06, 1.0)), 900.0, 1.0, 0.5)
+        pores = noise(nt, mapping(nt, obj, scale=tuple(max(0.06, axis) for axis in scale)), 900.0, 1.0, 0.5)
         # cera e non vernice: piu' ruvido e con la venatura appena in rilievo, cosi' il riflesso della luce di riempimento non segue ogni fascia
         rough = math_(nt, 'ADD', maprange(nt, w, 0.0, 1.0, 0.68, 0.86), math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', pores, 0.5), 0.12))
         nrm = bump(nt, math_(nt, 'ADD', math_(nt, 'MULTIPLY', grain, 0.08), math_(nt, 'MULTIPLY', pores, 0.35)), 0.18, 0.0005)

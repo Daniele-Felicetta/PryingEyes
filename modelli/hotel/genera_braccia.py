@@ -1227,6 +1227,7 @@ def stage_manica():
     uvd.name = 'UVMap'
     meta = dict(LAST_SLEEVE)
     meta.update(s0=s0, s1=s1, wrist=tuple(W), elbow=tuple(E), shoulder=tuple(S))
+    os.makedirs(OUT, exist_ok=True)
     dump_surface(os.path.join(OUT, 'manica_libera_uv.npz'), [(sleeve, {'s': sl, 'phi': phi})], Matrix.Identity(4), meta)
     sc = bpy.context.scene
     top = bpy.data.objects.new('manica_libera', None)
@@ -1245,7 +1246,6 @@ def stage_manica():
     for o in keep:
         o.select_set(True)
     bpy.context.view_layer.objects.active = top
-    os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, 'manica_libera.fbx'), use_selection=True, object_types={'EMPTY', 'MESH'}, apply_unit_scale=True,
                              apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', use_tspace=True,
                              add_leaf_bones=False, bake_anim=False, path_mode='RELATIVE', embed_textures=False)
@@ -1352,9 +1352,10 @@ def stage_vedi():
 
 
 if __name__ == '__main__':
-    cat = catalog()
-    all_ids = H.weapon_ids()
-    ids = [a for a in ARGS if a in all_ids] or all_ids
+    if any(mode in ARGS for mode in ('prova', 'build', 'pose')):
+        cat = catalog()
+        all_ids = H.weapon_ids()
+        ids = [a for a in ARGS if a in all_ids] or all_ids
     if 'prova' in ARGS:
         stage_prova(ids, cat)
     if 'build' in ARGS:

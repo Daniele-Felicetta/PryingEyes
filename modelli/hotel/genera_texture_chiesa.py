@@ -275,11 +275,19 @@ def quercia_portale(n=1024):
     pores = smooth(0.57, 0.78, perlin(n, 122, rng, cells_y=52) * 0.5 + 0.5)
     cloud = warped(n, rng, 3, 4, 0.23)
     grain = np.clip(0.42 + fiber * 0.5 + cloud * 0.16 - rings * 0.34 - pores * 0.30, 0, 1)
+    # Existing door meshes set the panel and ironwork. Offset the grain between the vertical boards.
+    x = (np.arange(n, dtype=F)[None, :] + 0.5) / n * 4
+    board = np.broadcast_to(x.astype(int), (n, n))
+    v = x % 1
+    joint = 1 - smooth(0.002, 0.009, np.minimum(v, 1 - v))
+    grain = block_shift(grain, board * 0, board, 149) * (0.84 + 0.28 * hash2(board, board * 0, 31))
     base = lerp(col((0.10, 0.097, 0.079), n), col((0.37, 0.29, 0.205), n), grain)
     damp = smooth(0.53, 0.81, warped(n, rng, 4, 4, 0.22))
     base = lerp(base, col((0.12, 0.14, 0.107), n), damp * 0.60)
-    h = fiber * 0.14 - rings * 0.15 - pores * 0.25
-    save("quercia_portale", base, normals(h, 6.2), np.zeros((n, n), F), 1 - pores * 0.25, 0.18 + grain * 0.15 - damp * 0.07)
+    base *= (1 - 0.15 * joint)[..., None]
+    detail = block_shift(fiber * 0.14 - rings * 0.15 - pores * 0.25, board * 0, board, 149)
+    h = detail - joint * 0.10
+    save("quercia_portale", base, normals(h, 6.2), np.zeros((n, n), F), 1 - pores * 0.25 - joint * 0.08, 0.18 + grain * 0.15 - damp * 0.07)
 
 
 def _rubble(n, cells, rng, jitter, warp, wmin, wmax):
@@ -418,14 +426,16 @@ def parquet(n=1024):
     gap =np.maximum(1 - smooth(0.8, 2.6, gap_y), 1 - smooth(0.8, 2.6, gap_x))
     wear = smooth(0.5, 0.82, fbm(n, 2, 5, rng))
     stain = smooth(0.66, 0.85, fbm(n, 4, 5, rng))
-    scr = scratches(n, 300, rng, (0.02, 0.12), 1)
+    scr = block_shift(scratches(n, 210, rng, (0.018, 0.082), 1), plank, row, 17)
+    scr *= smooth(1, 8, np.minimum(gap_x, gap_y)) * (0.30 + 0.50 * tone)
     base = lerp(base, col((0.45, 0.33, 0.20), n), wear * 0.3)
     base = lerp(base, col((0.05, 0.035, 0.025), n), stain * 0.55)
     base = lerp(base, col((0.52, 0.40, 0.26), n), scr * 0.3)
-    base = lerp(base, col((0.03, 0.02, 0.015), n), gap * 0.9)
-    h = g * 0.25 - gap * 0.3 - scr * 0.1
+    base = lerp(base, col((0.07, 0.04, 0.023), n), gap * 0.64)
+    cup = ((ly / rh - 0.5) * 2) ** 2
+    h = g * 0.19 - gap * 0.20 - scr * 0.066 + cup * 0.17
     sm = 0.34 + wear * 0.2 - stain * 0.2 - scr * 0.2
-    save("parquet", base, normals(h, 4.0), np.zeros((n, n), F), 1 - gap * 0.5, sm)
+    save("parquet", base, normals(h, 5.4), np.zeros((n, n), F), 1 - gap * 0.32, sm)
 
 
 def _tile_grid(n, cells, rng, warp_px):

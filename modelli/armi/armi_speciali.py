@@ -50,10 +50,10 @@ def tu_turibolo():
     # impugnatura, ponticello, grilletto, secondo impugno a pala e calcio a croce
     tilted_grip(g, 'legno', 12, 0.050, -0.056, 0.0170, 0.0220, rad=0.0080)
     trigger_guard(g, 'ottone', 0.056, -0.004, ZB - 0.033, ZB - 0.076, th=0.0050, w=0.0060)
-    g.prism('legno', [(0.228, ZB - 0.020), (0.264, ZB - 0.020), (0.260, ZB - 0.108), (0.232, ZB - 0.108)], -0.0160, 0.0160, r=0.0075, seg=3)
+    g.prism('legno_verticale', [(0.228, ZB - 0.020), (0.264, ZB - 0.020), (0.260, ZB - 0.108), (0.232, ZB - 0.108)], -0.0160, 0.0160, r=0.0075, seg=3)
     g.box('legno', (0, -0.080, ZB - 0.012), (0.0200, 0.1100, 0.0260), r=0.0060)
-    g.box('legno', (0, -0.145, ZB - 0.0475), (0.0260, 0.0200, 0.1550), r=0.0060)         # asta verticale della croce (sotto la linea di mira)
-    g.box('legno', (0, -0.145, ZB + 0.0160), (0.1100, 0.0200, 0.0280), r=0.0060)         # traversa
+    g.box('legno_verticale', (0, -0.145, ZB - 0.0475), (0.0260, 0.0200, 0.1550), r=0.0060)
+    g.box('legno_trasversale', (0, -0.145, ZB + 0.0160), (0.1100, 0.0200, 0.0280), r=0.0060)
     g.prism('gomma', [(-0.155, ZB - 0.126), (-0.160, ZB - 0.126), (-0.160, ZB + 0.034), (-0.155, ZB + 0.034)], -0.0140, 0.0140, r=0.0010) if False else None
     # mire: tacca d'ottone dietro, lama davanti sulla canna
     nb = ZB + 0.0415
