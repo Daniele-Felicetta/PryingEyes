@@ -128,9 +128,7 @@ namespace PryingEyes.Proc
             float drop = Mathf.Clamp(top.y - 2.7f, 0.4f, 3.4f);
             var g = Prop(c, "chi_lampadario", top + Vector3.down * drop, Vector3.forward, 1f, false);
             if (g == null) return;
-            // La luce sta dentro la gabbia del lampadario (anello, tre fili, mozzo) a pochi centimetri dai fili: con l'ombra accesa i fili gettavano sul soffitto righe nere larghe una spanna, a raggiera, che
-            // comparivano e sparivano con la lampada ("strisce nere che lampeggiano"). Il lampadario non fa ombra, ne' alla sua luce ne' alle altre.
-            foreach (var cast in g.GetComponentsInChildren<Renderer>()) cast.shadowCastingMode = ShadowCastingMode.Off;
+            // la luce sta dentro la gabbia di fili: Prop spegne l'ombra di ogni lampadario (strisce nere che lampeggiano sul soffitto)
             var chain = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Util.Kill(chain.GetComponent<Collider>());
             chain.name = "Catena";

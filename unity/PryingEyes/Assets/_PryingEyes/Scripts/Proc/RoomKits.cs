@@ -341,6 +341,9 @@ namespace PryingEyes.Proc
                 m.color = name.StartsWith("chi_") ? new Color(0.35f, 0.33f, 0.31f) : new Color(0.32f, 0.2f, 0.12f);
                 cube.GetComponent<MeshRenderer>().sharedMaterial = m;
             }
+            // A chandelier has its light inside, or just above, its cage of wires: with the shadow on, the wires throw wide black stripes on the ceiling and on the floor that come and go with the lamp.
+            // So every chi_lampadario casts nothing, neither with its own light nor with the others (the crowns of the churches, the nave of the cathedral, the rotunda, the rooms with a gallery).
+            if (name == "chi_lampadario") foreach (var cast in go.GetComponentsInChildren<Renderer>()) cast.shadowCastingMode = ShadowCastingMode.Off;
             if (def.solid)
             {
                 var bc = go.AddComponent<BoxCollider>();
