@@ -267,101 +267,15 @@ def pietra_colonna(n=1024):
 
 
 def quercia_portale(n=1024):
-    """Quercia brunita, con fibre verticali, pori e velature di umidità."""
-    rng = np.random.default_rng(149)
-    phase = 2 * np.pi * (np.arange(n, dtype=F)[None, :] * 47 / n + perlin(n, 8, rng, cells_y=4) * 2.0)
-    rings = (np.sin(phase) * 0.5 + 0.5) ** 5
-    fiber = perlin(n, 120, rng, cells_y=9) * 0.5 + 0.5
-    pores = smooth(0.57, 0.78, perlin(n, 122, rng, cells_y=52) * 0.5 + 0.5)
-    cloud = warped(n, rng, 3, 4, 0.23)
-    grain = np.clip(0.42 + fiber * 0.5 + cloud * 0.16 - rings * 0.34 - pores * 0.30, 0, 1)
-    # Existing door meshes set the panel and ironwork. Offset the grain between the vertical boards.
-    x = (np.arange(n, dtype=F)[None, :] + 0.5) / n * 4
-    board = np.broadcast_to(x.astype(int), (n, n))
-    v = x % 1
-    joint = 1 - smooth(0.002, 0.009, np.minimum(v, 1 - v))
-    grain = block_shift(grain, board * 0, board, 149) * (0.84 + 0.28 * hash2(board, board * 0, 31))
-    base = lerp(col((0.10, 0.097, 0.079), n), col((0.37, 0.29, 0.205), n), grain)
-    damp = smooth(0.53, 0.81, warped(n, rng, 4, 4, 0.22))
-    base = lerp(base, col((0.12, 0.14, 0.107), n), damp * 0.60)
-    base *= (1 - 0.15 * joint)[..., None]
-    detail = block_shift(fiber * 0.14 - rings * 0.15 - pores * 0.25, board * 0, board, 149)
-    h = detail - joint * 0.10
-    save("quercia_portale", base, normals(h, 6.2), np.zeros((n, n), F), 1 - pores * 0.25 - joint * 0.08, 0.18 + grain * 0.15 - damp * 0.07)
-
-
-def _rubble(n, cells, rng, jitter, warp, wmin, wmax):
-    """Multiplicatively weighted Voronoi on a torus: rounded stones of different sizes. Returns the distance to the stone border in px
-    (approximately), the id of the stone, the offset from its centre and the weighted distance to it (about 0.5 at the border)."""
-    pts = 0.5 + (rng.random((cells, cells, 2)).astype(F) - 0.5) * jitter
-    wgt = rng.uniform(wmin, wmax, (cells, cells)).astype(F)
-    c = (np.arange(n, dtype=F) + 0.5) * cells / n
-    cy, cx = np.meshgrid(c, c, indexing="ij")
-    cx, cy = cx + warp[0], cy + warp[1]
-    ix, iy = np.floor(cx).astype(np.int64), np.floor(cy).astype(np.int64)
-    d1 = np.full((n, n), 99.0, F)
-    d2 = d1.copy()
-    ident = np.zeros((n, n), np.int64)
-    w1 = np.ones((n, n), F)
-    for dj in range(-2, 3):
-        for di in range(-2, 3):
-            jx, jy = ix + di, iy + dj
-            p = pts[jy % cells, jx % cells]
-            w = wgt[jy % cells, jx % cells]
-            d = np.hypot(cx - (jx + p[..., 0]), cy - (jy + p[..., 1])) / w
-            closer = d < d1
-            d2 = np.where(closer, d1, np.minimum(d2, d))
-            ident = np.where(closer, (jy % cells) * cells + (jx % cells), ident)
-            w1 = np.where(closer, w, w1)
-            d1 = np.minimum(d1, d)
-    border = (d2 - d1) * 0.5 * w1 * (n / cells)
-    return border.astype(F), ident, d1.astype(F)
+    """Vertical grain from a scan of aged, quarter-sawn oak."""
+    gt.OUT = OUT
+    gt.scan_set("quercia_portale", n, (0.260903, 0.213902, 0.155518), 12.0, 0.24, 0.07)
 
 
 def pietra_cripta(n=1024):
-    """Rough rubble of the crypt on a 2 m repetition: rounded fieldstones of different sizes, wide dark lime mortar, damp, moss in the
-    hollows next to the joints and white salts (nitre) creeping over the stone. The old texture was the cells of a Voronoi diagram, which
-    reads as a pattern; here sizes, shapes and surfaces differ from stone to stone."""
-    rng = np.random.default_rng(107)
-    g = tl.gauss_field
-    mm = 2000.0 / n
-    px = 1.0 / mm
-    cells = 10
-    warp = (g(n, rng, 2, 7, 1.2) * 0.06, g(n, rng, 2, 7, 1.2) * 0.06)
-    border, ident, d1 = _rubble(n, cells, rng, 0.75, warp, 0.85, 1.2)
-    border = border + 2.2 * g(n, rng, n // 40, n // 10, 0.8)                         # wavy joints
-    sx, sy = ident % cells, ident // cells
-    tone, warm = tl.hash2(sx, sy, 3), tl.hash2(sx, sy, 5)
-    cloud = block_shift(g(n, rng, 2, 9, 1.2), sx, sy, 21)
-    grain = g(n, rng, n // 6, n // 2, 0.0)
-    t = np.clip(0.5 + 0.7 * (tone - 0.5) + 0.12 * cloud + 0.04 * grain, 0.0, 1.0)
-    stone = tl.mix((0.17, 0.16, 0.15), (0.34, 0.31, 0.27), t)
-    stone = stone * (1.0 + 0.14 * (warm - 0.5)[..., None] * np.array([1.0, 0.3, -1.0], F))
-    stone = stone * (1.0 + 0.05 * grain)[..., None]
-    pit = tl.smooth(2.7, 3.4, g(n, rng, n // 5, n // 2, 0.0))
-    stone = tl.mix(stone, (0.08, 0.075, 0.07), pit * 0.6)
-    mw = (8.0 + 14.0 * tl.smooth(-1.0, 1.5, g(n, rng, 2, 9, 1.0))) * px           # joints 8 to 22 mm: rubble is laid in a lot of mortar
-    mortar = 1.0 - tl.smooth(mw * 0.30, mw * 0.70, border)
-    near = 1.0 - tl.smooth(0.0, 16.0 * px, border)
-    damp = tl.smooth(0.7, 2.0, g(n, rng, 1, 5, 1.4))
-    moss = tl.smooth(1.0, 2.4, g(n, rng, 2, 9, 1.2)) * (0.35 + 0.65 * near) * (0.75 + 0.25 * tl.smooth(-1.0, 1.0, g(n, rng, n // 8, n // 3, 0.3)))
-    nitre = tl.smooth(1.6, 2.6, g(n, rng, 4, 20, 1.0)) * (0.4 + 0.6 * near)
-    base = tl.mix(stone, (0.08, 0.085, 0.075), damp * 0.45)
-    base = tl.mix(base, (0.15, 0.22, 0.09), moss * 0.62)
-    base = tl.mix(base, (0.62, 0.62, 0.57), nitre * 0.28)
-    sand = g(n, rng, n // 6, n // 2, 0.0)
-    lime = tl.mix((0.11, 0.105, 0.09), (0.22, 0.20, 0.17), tl.smooth(-1.0, 1.0, g(n, rng, 3, 14, 1.0))) * (1.0 + 0.45 * sand)[..., None]
-    base = tl.mix(base, lime, mortar * 0.95)
-    dome = 1.0 - np.clip(d1 / 0.62, 0.0, 1.0) ** 2
-    rough = block_shift(g(n, rng, 8, 40, 1.0), sx, sy, 27)
-    h = 5.5 * dome * (0.5 + tone) + 1.5 * rough + 0.25 * g(n, rng, n // 10, n // 3, 0.3) - 1.6 * pit + 0.8 * nitre
-    h = h - 3.0 * (1.0 - tl.smooth(0.0, 9.0 * px, border))
-    h = h * (1.0 - mortar) + (-7.0 + 1.6 * sand) * mortar
-    sm = 0.20 + 0.06 * tone + 0.28 * damp + 0.08 * moss - 0.12 * nitre
-    sm = sm * (1.0 - mortar) + 0.10 * mortar
-    ao = 1.0 - 0.65 * mortar - 0.18 * near * (1.0 - mortar) - 0.4 * pit
-    base = base * cavity(h, mm)[..., None]
-    save_mm("pietra_cripta", match(base, 0.203), h, sm, ao, mm)
+    """Weathered rubble limestone for the crypt walls and floors."""
+    gt.OUT = OUT
+    gt.scan_set("pietra_cripta", n, (0.217679, 0.202003, 0.178913), 16.0, 0.17, 0.05)
 
 
 def mattoni_volta(n=1024):
@@ -402,40 +316,19 @@ def mattoni_volta(n=1024):
 
 
 def parquet(n=1024):
-    """Parquet a listoni di rovere scurito (1,2 m, listoni da 12 cm): giunti sfalsati, graffi, macchie scure, cera consumata."""
-    rng = np.random.default_rng(113)
-    y, x = np.mgrid[0:n, 0:n].astype(F)
-    rows = 10
-    rh = n / rows
-    row = np.floor(y / rh).astype(int)
-    ly = y - row * rh
-    # un giunto per riga (a volte due), posizione casuale periodica
-    j1 = np.array([rng.random() for _ in range(rows)]) * n
-    j2 = (j1 + n * (0.45 + 0.2 * np.array([rng.random() for _ in range(rows)]))) % n
-    xs = (x - j1[row]) % n
-    L2 = ((j2 - j1) % n)[row]
-    plank = (xs > L2).astype(int) + row * 2
-    tone = hash2(plank, plank * 0 + 1, 5)
-    # fibre lungo x
-    fibers = perlin(n, 3, rng, cells_y=220) * 0.5 + 0.5
-    rings = np.sin(2 * np.pi * (y / n * 40 + (perlin(n, 2, rng, cells_y=30) * 1.2))) * 0.5 + 0.5
-    g = np.clip(0.55 - rings ** 2 * 0.25 + (fibers - 0.5) * 0.2, 0, 1)
-    base = lerp(col((0.14, 0.085, 0.045), n), col((0.34, 0.21, 0.11), n), g * (0.55 + 0.7 * tone))
-    gap_y = np.minimum(ly, rh - ly)
-    gap_x = np.minimum(np.minimum(xs, n - xs), np.abs(xs - L2))
-    gap =np.maximum(1 - smooth(0.8, 2.6, gap_y), 1 - smooth(0.8, 2.6, gap_x))
-    wear = smooth(0.5, 0.82, fbm(n, 2, 5, rng))
-    stain = smooth(0.66, 0.85, fbm(n, 4, 5, rng))
-    scr = block_shift(scratches(n, 210, rng, (0.018, 0.082), 1), plank, row, 17)
-    scr *= smooth(1, 8, np.minimum(gap_x, gap_y)) * (0.30 + 0.50 * tone)
-    base = lerp(base, col((0.45, 0.33, 0.20), n), wear * 0.3)
-    base = lerp(base, col((0.05, 0.035, 0.025), n), stain * 0.55)
-    base = lerp(base, col((0.52, 0.40, 0.26), n), scr * 0.3)
-    base = lerp(base, col((0.07, 0.04, 0.023), n), gap * 0.64)
-    cup = ((ly / rh - 0.5) * 2) ** 2
-    h = g * 0.19 - gap * 0.20 - scr * 0.066 + cup * 0.17
-    sm = 0.34 + wear * 0.2 - stain * 0.2 - scr * 0.2
-    save("parquet", base, normals(h, 5.4), np.zeros((n, n), F), 1 - gap * 0.32, sm)
+    """Scan of strip parquet with staggered seams across the repeat."""
+    def stagger_strip_ends(base):
+        # These cuts follow the horizontal joints in the 1254px source.
+        rows = np.rint(np.array((0, 137, 274, 415, 550, 692, 827, 961, 1100, 1254)) * n / 1254).astype(int)
+        offsets = (0.25, 0.78, 0.46, 0.10, 0.67, 0.38, 0.90, 0.54, 0.18)
+        for y0, y1, offset in zip(rows[:-1], rows[1:], offsets):
+            x = int(offset * n)
+            base[y0:y1] = np.roll(base[y0:y1], x, axis=1)
+            cols = (np.arange(-1, 2) + x) % n
+            base[y0:y1, cols] *= np.array((0.80, 0.65, 0.84), F)[None, :, None]
+
+    gt.OUT = OUT
+    gt.scan_set("parquet", n, (0.226961, 0.141325, 0.075051), 11.0, 0.40, 0.08, prepare=stagger_strip_ends)
 
 
 def _tile_grid(n, cells, rng, warp_px):
