@@ -61,7 +61,10 @@ namespace PryingEyes.Proc
                 LightPool.Tick(false, eye);
                 int id = p.RenderProbe();
                 int guard = 0;
-                do { yield return null; } while (!p.IsFinishedRendering(id) && ++guard < 30);
+                do { yield return null; } while (p != null && !p.IsFinishedRendering(id) && ++guard < 30);
+                // il piano si e' rifatto mentre si fotografava (un'opera costruita nella cattedrale, un cambio di livello): le sue sonde non ci sono piu' e un'altra foto e' gia' cominciata, che tiene
+                // lei le luci (HoldPoint) e il conteggio (Baked). Questa si ferma qui, senza toccare niente: prima la sonda distrutta faceva cadere la coroutine con un'eccezione
+                if (p == null) yield break;
                 Baked++;
             }
             LightPool.HoldPoint = null;

@@ -63,7 +63,7 @@ namespace PryingEyes.Cattedrale
                 catch (Exception ex) { Debug.LogWarning($"[PryingEyes] cattedrale: dati illeggibili ({ex.Message}), si riparte da zero"); d = new Dati(); }
                 banca = new Ledger();
                 banca.Restore(DaVoci(d.banca));
-                albero = Opere.Albero();
+                albero = NuovoAlbero();
                 albero.Restore(d.opere ?? new List<string>());
                 sconosciute.Clear();
                 // fuori dall'albero di questa modalita' (una versione piu' nuova, o le opere del deserto in una partita senza deserto): restano nel file
@@ -75,12 +75,23 @@ namespace PryingEyes.Cattedrale
                 if (sconosciute.Count > 0) Debug.Log($"[PryingEyes] cattedrale: {sconosciute.Count} opere di una versione piu' nuova ({string.Join(", ", sconosciute)}) restano nel file");
             }
 
+            /// <summary>Per le prove: questa cattedrale riparte da zero, come se il personaggio non avesse mai costruito ne' raccolto niente (si rilegge una cattedrale vuota; il file lo riscrive Fabbrica.AzzeraQuesta).</summary>
+            public void Azzera() => Leggi(null);
+
+            /// <summary>Un albero delle opere di questa modalita', che sa quali opere degli altri posti stanno in piedi nella stessa cattedrale (<see cref="Condivisa"/>).</summary>
+            WorkTree NuovoAlbero()
+            {
+                var t = Opere.Albero();
+                t.Shared = id => Condivisa(this, id);
+                return t;
+            }
+
             /// <summary>L'albero si rifa' con le opere della modalita' di adesso (il deserto le aggiunge) senza perdere quelle costruite.</summary>
             public void RifaiAlbero()
             {
                 var built = albero.BuiltIds();
                 foreach (string id in sconosciute) if (!built.Contains(id)) built.Add(id);
-                albero = Opere.Albero();
+                albero = NuovoAlbero();
                 albero.Restore(built);
                 sconosciute.Clear();
                 foreach (string id in built) if (!albero.Exists(id)) sconosciute.Add(id);
@@ -193,6 +204,17 @@ namespace PryingEyes.Cattedrale
             Carica();
         }
 
+        /// <summary>Per le prove con piu' posti: la cattedrale che gira (quella di UN posto, installata da Seats.Enter) riparte da zero e il suo file si riscrive subito. A differenza di
+        /// <see cref="Azzera"/> non rilegge il roster, quindi gli altri posti tengono i loro personaggi. Solo su un profilo di prova: i personaggi di prova (characters-prova) si portano dietro
+        /// quello che una prova di prima ha costruito, e una prova sulle opere deve partire da una cattedrale che non ne ha.</summary>
+        public static void AzzeraQuesta()
+        {
+            if (!Roster.IsTest) throw new InvalidOperationException("il profilo di chi gioca non si azzera");
+            if (st == null) return;
+            st.Azzera();
+            Salva(true);
+        }
+
         static Bundle DaVoci(List<Voce> v)
         {
             var list = new List<KeyValuePair<string, int>>();
@@ -207,7 +229,25 @@ namespace PryingEyes.Cattedrale
         }
 
         // ---------------------------------------------------------------- opere e bonus
+        /// <summary>L'opera e' stata pagata da chi gira (e sta nel suo salvataggio): sua e' la ricompensa (bonus, spedizioni), per questo i vantaggi leggono questa.</summary>
         public static bool Costruita(string id) => S.albero.IsBuilt(id);
+
+        /// <summary>L'opera sta in piedi nella cattedrale di pietra: l'ha costruita chi gira o, nello schermo condiviso (dove la cattedrale e' una sola per tutti i posti), un altro posto. E' quello che
+        /// si vede (la pianta, gli arredi, i cantieri che spariscono), che regge le opere che la richiedono e che i leggii e gli altari usano; fuori dallo schermo condiviso e' uguale a <see cref="Costruita"/>.</summary>
+        public static bool InPiedi(string id) => S.albero.Stands(id);
+
+        /// <summary>Nello schermo condiviso ogni posto ha il suo personaggio, quindi la sua cattedrale (magazzino, opere, salvataggio), ma il mondo ne ha una sola: un'opera costruita da un altro posto sta
+        /// in piedi anche per 'me'. Non e' mia: non regge la mia ricompensa e non entra nel mio salvataggio (WorkTree.Shared).</summary>
+        static bool Condivisa(Stato me, string id)
+        {
+            if (!Seats.Split) return false;
+            foreach (var seat in Seats.All)
+            {
+                var other = seat.cathedral;
+                if (other != null && other != me && other.albero.IsBuilt(id)) return true;
+            }
+            return false;
+        }
         public static bool BossVinto(int ramo) => (S.d.bossVinti & (1 << ramo)) != 0;
         public static bool RamoAperto(int ramo) => ramo >= 0 && ramo < Rami.Tutti.Length && Rami.Aperto(ramo, Costruita);
         public static string Benedizione => InGioco && !Diretta ? S.d.benedizione : "";

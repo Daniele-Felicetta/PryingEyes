@@ -15,7 +15,7 @@ namespace PryingEyes.Proc
         static Light HubDress(Ctx c)
         {
             ShrineKit.Mats();
-            System.Func<string, bool> built = Fabbrica.Costruita;
+            System.Func<string, bool> built = Fabbrica.InPiedi;
             switch (c.r.id)
             {
                 case HubPlan.Sagrato: HubSagrato(c); break;
@@ -142,7 +142,7 @@ namespace PryingEyes.Proc
         /// <summary>Una cappella della navatella est: statua, ceri e inginocchiatoio se fatta (con la luce del suo colore), altrimenti il cantiere.</summary>
         static void HubChapel(Ctx c, string opera, Vector3 at, Color glow)
         {
-            if (!Fabbrica.Costruita(opera)) { HubSite(c, opera, at + Vector3.left * 0.6f, Vector3.left); return; }
+            if (!Fabbrica.InPiedi(opera)) { HubSite(c, opera, at + Vector3.left * 0.6f, Vector3.left); return; }
             HubProp(c, "chi_statua", at, Vector3.left);
             HubProp(c, "chi_inginocchiatoio", at + Vector3.left * 1.4f, Vector3.right);
             HubCandles(c, at + Vector3.left * 0.4f, 0.9f, 3);
@@ -275,7 +275,7 @@ namespace PryingEyes.Proc
         // ---------------------------------------------------------------- la navata
         static void HubNave(Ctx c)
         {
-            bool volte = Fabbrica.Costruita("volte"), altare = Fabbrica.Costruita("altare");
+            bool volte = Fabbrica.InPiedi("volte"), altare = Fabbrica.InPiedi("altare");
             if (!volte)
             {
                 // senza tetto: il coronamento spezzato dei muri, macerie della volta caduta, l'impalcatura in mezzo
@@ -295,7 +295,7 @@ namespace PryingEyes.Proc
                 HubSite(c, "volte", c.Center + new Vector3(0f, 0f, -2f), Vector3.back, 3.2f);
             }
             // l'organo, a destra entrando; i banchi: in disordine prima dell'altare, in file ordinate dopo
-            if (Fabbrica.Costruita("organo")) HubProp(c, "chi_organo", new Vector3(c.ix0 + 2.2f, 0f, c.iz0 + 1.2f), Vector3.forward);
+            if (Fabbrica.InPiedi("organo")) HubProp(c, "chi_organo", new Vector3(c.ix0 + 2.2f, 0f, c.iz0 + 1.2f), Vector3.forward);
             else if (volte) HubSite(c, "organo", new Vector3(c.ix0 + 2.4f, 0f, c.iz0 + 2.2f), Vector3.forward);
             if (altare)
             {
@@ -315,16 +315,16 @@ namespace PryingEyes.Proc
                 HubLight(c, new Vector3(c.Center.x, 3.5f, c.Center.z), Warm, 2.0f, 12f);
             }
             // il deserto: la Biblioteca dei Voti si costruisce qui (finita, i leggii li mette DesertStations dopo la costruzione della cattedrale)
-            if (Deserto.DesertMode.Active && !Fabbrica.Costruita("biblioteca_voti"))
+            if (Deserto.DesertMode.Active && !Fabbrica.InPiedi("biblioteca_voti"))
                 HubSite(c, "biblioteca_voti", new Vector3(c.ix1 - 1.4f, 0f, c.Center.z + 2f), Vector3.left, 2.4f);
             // i cartoni del vetraio sotto le vetrate dei boss non ancora fatte (il cleristorio ovest), e il rosone sopra il portale
             for (int i = 0; i < HubPlan.VetrateOpere.Length; i++)
             {
-                if (Fabbrica.Costruita(HubPlan.VetrateOpere[i])) continue;
+                if (Fabbrica.InPiedi(HubPlan.VetrateOpere[i])) continue;
                 var at = new Vector3(c.ix0 + 1.1f, 0f, HubPlan.VetrateZ[i] * 0.1f + (i % 2 == 0 ? 1.4f : -1.4f));
                 if (volte) HubSite(c, HubPlan.VetrateOpere[i], at, Vector3.right, 1.3f);
             }
-            if (!Fabbrica.Costruita("rosone") && volte) HubSite(c, "rosone", new Vector3(c.ix1 - 2.6f, 0f, c.iz0 + 1.6f), Vector3.forward, 1.6f);
+            if (!Fabbrica.InPiedi("rosone") && volte) HubSite(c, "rosone", new Vector3(c.ix1 - 2.6f, 0f, c.iz0 + 1.6f), Vector3.forward, 1.6f);
             HubCandles(c, new Vector3(c.Center.x - 2.4f, 0f, c.iz0 + 2.2f), 0f, 1);
             HubCandles(c, new Vector3(c.Center.x + 2.4f, 0f, c.iz0 + 2.2f), 0f, 1);
         }
@@ -333,7 +333,7 @@ namespace PryingEyes.Proc
         static void HubChoir(Ctx c)
         {
             var altarAt = new Vector3(c.Center.x, 0f, c.iz1 - 2.6f);
-            if (Fabbrica.Costruita("altare"))
+            if (Fabbrica.InPiedi("altare"))
             {
                 HubProp(c, "chi_altare", altarAt, Vector3.back);
                 HubProp(c, "chi_pala", new Vector3(c.Center.x, 0f, c.iz1 - 0.6f), Vector3.back);
@@ -358,7 +358,7 @@ namespace PryingEyes.Proc
                 }
                 HubLight(c, new Vector3(c.Center.x, c.r.wallH - 3f, c.Center.z), Warm, 7f, 16f, true);
                 // il deserto: l'altare della consacrazione (le armi si potenziano) si costruisce a sinistra dell'altare maggiore
-                if (Deserto.DesertMode.Active && !Fabbrica.Costruita("consacrazione"))
+                if (Deserto.DesertMode.Active && !Fabbrica.InPiedi("consacrazione"))
                     HubSite(c, "consacrazione", new Vector3(c.ix0 + 2.2f, 0f, c.Center.z - 1.5f), Vector3.right, 2.2f);
             }
             else
@@ -372,13 +372,13 @@ namespace PryingEyes.Proc
         // ---------------------------------------------------------------- la sacrestia: rastrelliera, forgia, tesoro
         static void HubSacristy(Ctx c)
         {
-            bool sac = Fabbrica.Costruita("sacrestia");
+            bool sac = Fabbrica.InPiedi("sacrestia");
             if (sac)
             {
                 HubProp(c, "arr_armadio", new Vector3(c.ix0 + 0.5f, 0f, c.iz1 - 2.2f), Vector3.right);
                 HubProp(c, "arr_tavolo", new Vector3(c.Center.x, 0f, c.Center.z + 0.5f), Vector3.forward);
                 // la rastrelliera: tre armi gratis sul muro nord, scelte tra le migliori della pistola (grado 2, una di grado 3 con la Forgia)
-                var picks = SacristyWeapons(Fabbrica.Costruita("forgia"));
+                var picks = SacristyWeapons(Fabbrica.InPiedi("forgia"));
                 for (int i = 0; i < picks.Count; i++)
                 {
                     var pos = new Vector3(c.ix0 + 2.2f + i * 2.0f, 1.55f, c.iz1 + 0.03f);
@@ -387,7 +387,7 @@ namespace PryingEyes.Proc
             }
             else HubSite(c, "sacrestia", new Vector3(c.Center.x - 1f, 0f, c.iz1 - 1.6f), Vector3.back, 2.4f);
             var forge = new Vector3(c.ix1 - 1.6f, 0f, c.iz0 + 1.8f);
-            if (Fabbrica.Costruita("forgia"))
+            if (Fabbrica.InPiedi("forgia"))
             {
                 // l'incudine sul ceppo e il braciere con la brace accesa
                 ShrineKit.Prim(c.props, PrimitiveType.Cylinder, "Ceppo", ShrineKit.Wood, forge + new Vector3(0f, 0.3f, 0f), new Vector3(0.5f, 0.3f, 0.5f), default, true);
@@ -401,7 +401,7 @@ namespace PryingEyes.Proc
             }
             else if (sac) HubSite(c, "forgia", forge + Vector3.left * 0.4f, Vector3.left, 1.6f);
             var tesoro = new Vector3(c.ix0 + 1.4f, 0f, c.iz0 + 1.4f);
-            if (Fabbrica.Costruita("tesoro"))
+            if (Fabbrica.InPiedi("tesoro"))
             {
                 // due forzieri ferrati e lo scaffale con i calici
                 foreach (float dz in new[] { 0f, 1.1f })
@@ -440,7 +440,7 @@ namespace PryingEyes.Proc
                 for (int i = 3; i < 5; i++) HubGate(c, i, new Vector3(c.ix0, 0f, c.iz0 + 6.1f - (i - 3) * 2.8f), Vector3.right);
             }
             var oss = new Vector3(c.ix1 - 1.4f, 0f, c.iz0 + 1.2f);
-            if (Fabbrica.Costruita("ossario"))
+            if (Fabbrica.InPiedi("ossario"))
             {
                 HubProp(c, "chi_sarcofago", oss, Vector3.left);
                 for (int i = 0; i < 14; i++)

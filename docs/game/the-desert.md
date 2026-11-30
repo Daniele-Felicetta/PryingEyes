@@ -508,6 +508,10 @@ of the day and the weather, the places, the bosses, and the one audio listener (
   its own random seed; `I` stays the first one's); the fires are one component that lights the four nearest fires of each seat in turn (`DesertFires.PickNear`).
 - **Per seat and not per machine**: the objective line (`DesertDirector.WhereText` keeps its cache for each seat and `RefreshObjective` writes the lines from inside each seat), the edge of the world, the pick-ups
   (`DesertPickup`), the minimap markers (`HUD.DesertMap`) and the falls (`DesertFallGuard` already was).
+- **One cathedral, each seat's works** (30 November 2026). The cathedral of stone is a single building, but every seat pays for its works with its own store and owns them. A work built by any seat stands for all
+  (`Fabbrica.InPiedi`, which the plan of the hall, the furnishing, the lecterns, the altars and the prerequisites read), the bonus and the save stay with the buyer (`Fabbrica.Costruita`). The bug: the cathedral was
+  rebuilt from the works of seat 1 (the one installed at rest), so a work bought by seat 2, 3 or 4 was paid for and never built, and each rebuild also carried every seat to where the buyer stood. Now `FloorDirector.RebuildHub` notes where each player is
+  and `GoToHub` leaves them there (the ones inside the stone are put back on the new floor). In a co-op over the network each machine rebuilds its own cathedral from its own character, so a companion's works are not drawn on your screen.
 
 ## The motorbike
 
@@ -822,6 +826,8 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 .\tools\coop\run_all.ps1 -Only j                                       # the desert in co-op: a host and a guest, two processes, no graphics card (about three minutes)
 .\tools\coop\run_all.ps1 -Only m                                       # the motorbike in co-op: one rides and the other watches, then the other way round (two processes, no graphics card)
 .\tools\coop\run_all.ps1 -Only q                                       # the same with a bike bought at the store (the Gigante 1300): the other process must see that model under the rider
+.\tools\coop\run_all.ps1 -Only r                                       # the works of the cathedral in co-op: each process buys and builds the fountain, and its own cathedral must be rebuilt with it (two processes, no graphics card)
+.\tools\coop\run_split.ps1 -Players 2 -Desert                          # the desert in split screen, with the works step: one seat buys and builds, the cathedral shows it to all the seats (no window, about half a minute)
 & $exe -batchmode -autotest -desertotest -desertonly moto -desertshots -seed 1000   # the motorbike alone, with the ten photos (graphics card: not while another game runs)
 & $exe -batchmode -autotest -desertotest -desertonly motofuoco -desertshots -seed 1000      # shooting from the saddle, with its three photos
 & $exe -batchmode -autotest -desertotest -desertonly motodettagli -desertshots -seed 1000   # the model of the bike: the parts, the size, the cost and eight photos
@@ -1074,6 +1080,12 @@ Everything below was run on 18 and 19 November 2026 on the developer's PC (seed 
   of the bike on the screen and its body seen crouched on it; the bike stays parked where it gets off): two seats **38 of 38**, three **40 of 40** and four **42 of 42** (about 28 s each) without a window, and two seats with the graphics card and no window **40 of 40**, with the photograph that
   seat 1 takes of seat 2 riding away from the stair, its own bike parked beside it (`hotel_build/deserto/split_moto_posto2_in_sella.png`, looked at: the body of seat 2 is on the bike). The second round of the same day (a seated rider with its hands on the grips; the disc of each seat's bike on its minimap) made the step 10 checks:
   two seats **41 of 41**, three **43 of 43** and four **45 of 45** (28 to 30 s) without a window, and two seats with the graphics card and no window **43 of 43**, with two photographs of seat 2 on its bike, straight and in a bend, taken by seat 1 and looked at (seated, banking with the bike).
+- **The works of the cathedral in co-op and split screen** (30 November 2026, seed 1000 for the split screen and 2961 for the co-op, no graphics card; the report was *in co-op the works are bought and not built*). **Online**, `tools/coop/run_all.ps1 -Only r`
+  (two processes over loopback, 42 s): the host, and then the guest, pays for the *Fonte* into its store, uses the site with **F** and its own cathedral is rebuilt with the font standing, no site left and the co-op game still up: **9 of 9** (host) and **11 of 11** (guest). Nothing was wrong there.
+  **Split screen**, `tools/coop/run_split.ps1 -Players 2 -Desert`: the step of 19 checks described in [../multiplayer/split-screen.md](../multiplayer/split-screen.md#the-desert-in-split-screen-091), on the flying island (the default of split screen) **73 of 73** in 87 s with two seats and **77 of 77** in 88 s with four;
+  with the cathedral on the sand (`-Extra '-noisola'`) two seats **70 of 70** in 45 s. With the stone rebuilt from the works of seat 1 alone, as before the change (`Fabbrica.Condivisa` made to answer *no*, for a trial), the two-seat run on the island ends
+  **64 of 73**: the font that seat 2 pays for stays a site, the vaults are not built, the altar stays locked and the works after it too; with the second purchase not remembered (`HubBuilt` returning while the stone is rebuilt, as it did) it ends **72 of 73** (the organ is paid for and its site stays).
+  The rule itself is checked without Unity by `tools/economylab` (`WORK_SHARED_*`, 4 checks, 78 in all). The single-player runs that share the code of the rebuild are as before: `-cattedraletest` 72 of 72, `-desertonly isola` 72 of 72, `-desertotest -noisola` 153 of 154, the one red being the two chandeliers of the nave, which still cast shadows since the shadows of the towers were fixed (not touched here).
 - **The pure code**: `tools/desertlab`, 192 checks, all pass (the list is in [../engineering/testing.md](../engineering/testing.md), section 2.4).
 - **The real game**: `-desertotest`, 127 checks, all pass, in about three minutes without a window. In order: the game is in the desert and alone; the
   camera clears to a solid colour with a 1,500 m far plane (without it the scene's own sky is drawn over the dome); the cathedral is the usual plan with
@@ -1180,6 +1192,9 @@ What is **not** verified:
 - No physical controller in the desert. **The split screen in the desert** ran with real windows only for two seats (on two real monitors); three and four ran without a window. Nobody has played it with a second person: the sound of a seat
   kilometres from seat 1 (one listener), the cost of a frame with four seats looking at four different parts of the desert (not measured), a seat indoors beside one outdoors (the look is the outdoor one) and the night fires of two seats
   (`DesertFires.PickNear`, which fires to light for each seat, has no check of its own) were not looked at.
+- **The works of the cathedral in co-op and split screen were bought by a script, not by two people** (30 November 2026): the tests look at a site and press **F** as a player would (`Interact.Tick` and `Interact.TryUse`, inside the seat), but nobody has bought at two
+  sites at once with two keyboards or two pads, nor seen the rebuild on a second monitor. Online, each machine draws only its own works: what a companion builds is not on your screen (nothing carries it, and the protocol was not changed). In split screen the register of the factory (IMGUI,
+  drawn on the first monitor only) and the rewards of a work built by another seat (they stay with the payer) are as described above and were not played.
 - **Co-op in the desert was tried with two processes on this PC over loopback and one guest**: never between two machines (latency, lost packets), never with three or four players in the desert
   (the floors were, with the same code), and the guest was never seen *moving*: the one photo of the pair (taken by the host with the graphics card, `-cooppics`) has the companion standing 23 m from it,
   with his body, his name and the light of his torch on the sand, the *Compagni* panel and his blue dot on the minimap. Nobody has seen a puppet appear at 190 m or a companion run across the sand.

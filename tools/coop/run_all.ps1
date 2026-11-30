@@ -8,6 +8,7 @@
 #                                             m la moto del deserto (pe-coop-32): chi guida si vede in sella, con la sua moto, dall'altro processo, nei due versi
 #                                             n la gara su pista con un compagno, sotto la pioggia dell'ospite (pe-coop-36), o la seconda gara con il compagno che se ne va, p l'ospite che esce a gara in corso,
 #                                             q la moto del deserto comprata al negozio (pe-coop-37): chi guida ha la Gigante 1300 e l'altro processo la deve vedere col suo modello, nei due versi
+#                                             r le opere della cattedrale del deserto: ognuno compra la fonte al cantiere (F) e la sua cattedrale si rifa'
 # Esce con 0 solo se tutte sono superate.
 # A port and a log folder per run (T11): every scenario takes a free UDP port of its own (run_coop.ps1 prints it, and so does the line of the
 # scenario below) and the logs go to unity_logs\coop of the checkout this script is in, so two checkouts can run this at the same time.
@@ -39,6 +40,8 @@ $tests = [ordered]@{
     p_pista_ospite = @{ Clients = 1; H = @('-pistacooptest', '-pista', '-pistabot', '-pistalaps', '1', '-pistarivals', '3', '-pistacoopwait', '1', '-seed', '4242', '-pistacoopseed', '4242', '-pistacooplaps', '1', '-pistacoopscenario', 'hostquits'); C = @('-pistacooptest', '-pistabot', '-pistarivals', '3', '-pistacoopseed', '4242', '-pistacooplaps', '1', '-pistacoopscenario', 'hostquits') }
     # la moto del deserto comprata al negozio (pe-coop-37): come m, ma chi guida compra la Gigante 1300 (nel suo personaggio di prova) e ci sale; l'altro processo deve vedere quel modello sotto il pupazzo
     q_moto_comprata = @{ Clients = 1; H = @('-cooptest', '-coopdeserto', '-coopmoto', '-coopbike', 'gigante1300', '-deserto', '-catacombe', '-seed', $S); C = @('-cooptest', '-coopdeserto', '-coopmoto', '-coopbike', 'gigante1300', '-catacombe') }
+    # le opere della cattedrale del deserto in cooperativa: prima l'ospite poi l'ospitato compra la fonte al cantiere (con F), e la cattedrale di quella macchina si deve rifare con la fonte vera
+    r_cattedrale = @{ Clients = 1; H = @('-cooptest', '-coopdeserto', '-coopcathedral', '-deserto', '-catacombe', '-seed', $S); C = @('-cooptest', '-coopdeserto', '-coopcathedral', '-catacombe') }
 }
 # con 'powershell -File' l'elenco -Only a,c arriva come una stringa sola: la si spezza sulle virgole
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })

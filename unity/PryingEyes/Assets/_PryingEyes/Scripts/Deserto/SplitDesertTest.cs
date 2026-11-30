@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Production.Economy;
 using PryingEyes.Cattedrale;
 using PryingEyes.Proc;
 using PryingEyes.Testing;
@@ -168,6 +169,7 @@ namespace PryingEyes.Deserto
             var seats = Seats.All.ToArray();
 
             yield return Arrival(seats);
+            yield return Works(seats);
             yield return IslandMoves(seats);
             yield return Bikes(seats);
             yield return FarSeat(seats);
@@ -219,6 +221,161 @@ namespace PryingEyes.Deserto
             // the second line of the objective: the state of the ropes on the flying island, the advice for the way out on the sand (the words are those of DesertObjective)
             string hint = DesertIslandBody.Active ? "alle corde" : "foresta";
             for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("\n") && seats[i].hud.DesertObjectiveShown.Contains(hint), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown.Replace("\n", " / ") : "senza HUD");
+            yield return null;
+        }
+
+        static CantiereOpera SiteOf(string opera)
+        {
+            foreach (var s in FindObjectsByType<CantiereOpera>(FindObjectsSortMode.None)) if (s != null && s.opera == opera) return s;
+            return null;
+        }
+
+        /// <summary>Il posto si mette davanti a una cosa della cattedrale, la guarda e la usa con F come fa il suo giocatore: Interact.Tick sceglie e TryUse usa, dentro il suo posto (Seats.Enter, come
+        /// l'Update del suo PlayerController), perche' sono suoi il magazzino, le opere e i punti che l'uso tocca.</summary>
+        IEnumerator UseAsSeat(Seat s, IInteract it, string what)
+        {
+            var p = s.player;
+            Vector3 target = it.Point;
+            float floor = DesertIslandBody.Active ? DesertIslandBody.I.Position.y : 0f;      // the church floor: on the flying island it is 208 m up
+            var spots = new List<Vector3>();
+            if (it is Component comp)
+            {
+                var f = comp.transform.forward; f.y = 0f;
+                if (f.sqrMagnitude < 0.1f) f = Vector3.back;
+                f.Normalize();
+                foreach (float dist in new[] { 1.3f, 1.0f, 1.7f })
+                    foreach (var d in new[] { f, -f, Vector3.Cross(f, Vector3.up), -Vector3.Cross(f, Vector3.up) })
+                    {
+                        var q = target + d * dist; q.y = floor + 0.06f;
+                        if (Physics.CheckCapsule(q + Vector3.up * 0.4f, q + Vector3.up * 1.5f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                        spots.Add(q);
+                    }
+            }
+            if (spots.Count == 0) spots.Add(new Vector3(target.x, floor + 0.06f, target.z - 1.3f));
+            bool selected = false;
+            string seen = "niente", tried = "";
+            foreach (var from in spots)
+            {
+                p.Teleport(from);
+                // la camera segue il corpo con qualche fotogramma di ritardo: si aspetta che arrivi, o si guarderebbe da dove si era (un posto lontano sulla sabbia guarderebbe a vuoto)
+                yield return WaitFor(() => (p.cam.position - from).sqrMagnitude < 9f, 3f);
+                yield return null;
+                Vector3 look = target - p.cam.position;
+                p.yaw = Mathf.Atan2(look.x, look.z);
+                p.pitch = Mathf.Atan2(-look.y, new Vector2(look.x, look.z).magnitude);
+                yield return new WaitForSeconds(0.15f);
+                using (Seats.Enter(s))
+                {
+                    bool any = Interact.Tick(p.cam);
+                    selected = any && Interact.Current == it;
+                    seen = any ? Interact.Current.GetType().Name : "niente";
+                }
+                if (selected) break;
+                Vector3 to = it.Point - p.cam.position;
+                float dist = to.magnitude;
+                string hitName = Physics.Raycast(p.cam.position, to / dist, out var h, dist, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) ? h.transform.name : "libero";
+                tried += $" [{dist:F1} m, allineamento {Vector3.Dot(p.cam.forward, to / dist):F2}, il raggio trova {hitName}, {seen}]";
+            }
+            Check(what + ": si guarda e si usa con F", selected, selected ? "" : $"F userebbe {seen} da tutti i {spots.Count} posti provati:{tried}");
+            using (Seats.Enter(s)) { if (selected) Interact.TryUse(); else it.Use(); }
+            yield return new WaitForSeconds(0.2f);
+        }
+
+        /// <summary>Il posto compra un'opera al suo cantiere con le risorse del SUO magazzino e si aspetta che la cattedrale si rifaccia.</summary>
+        IEnumerator BuildAsSeat(Seat s, string id, Bundle cost)
+        {
+            var before = Fd.cur;
+            using (Seats.Enter(s)) Fabbrica.Banca.Deposit(cost);
+            var site = SiteOf(id);
+            string prompt = null;
+            if (site != null) using (Seats.Enter(s)) prompt = site.Prompt;
+            string who = $"posto {s.index + 1}";
+            Check($"il cantiere di {id} c'e' e dice al {who} che puo' costruire", prompt != null && prompt.StartsWith("COSTRUISCI"), site == null ? "nessun cantiere" : prompt ?? "senza scritta");
+            if (site == null) yield break;
+            yield return UseAsSeat(s, site, $"cantiere di {id} ({who})");
+            yield return WaitFor(() => Fd.cur != null && Fd.cur != before && !Fd.transitioning, 60f);
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        /// <summary>Le opere nello schermo condiviso: ogni posto ha il suo personaggio (magazzino, opere, salvataggio), ma la cattedrale di pietra e' una sola. Quello che un posto compra al cantiere
+        /// deve stare in piedi per tutti (fino al 30 novembre si rifaceva con le opere del primo posto e le compere degli altri si perdevano: pagate, scritte nel loro salvataggio e mai costruite),
+        /// reggere le opere che lo richiedono anche per chi non lo ha costruito, restare del posto che l'ha pagato, e la ricostruzione non deve portare via chi e' lontano.</summary>
+        IEnumerator Works(Seat[] seats)
+        {
+            // in prova il giocatore si gira da solo verso il nemico piu' vicino (PlayerController, il bot di -autotest): senza questo non guarderebbe i cantieri dove lo si mette a guardarli
+            bool heldLook = PlayerController.holdLook;
+            PlayerController.holdLook = true;
+            yield return WorksSteps(seats);
+            PlayerController.holdLook = heldLook;
+        }
+
+        IEnumerator WorksSteps(Seat[] seats)
+        {
+            Debug.Log("[PryingEyes] splitdesertotest --- le opere della cattedrale");
+            var s0 = seats[0]; var s1 = seats[1];
+            Vector3 at0 = Pos(s0), at1 = Pos(s1);
+            // i personaggi di prova si portano dietro quello che una prova di prima ha costruito (e un'opera di un posto sta in piedi per tutti): tutti i posti ripartono da una cattedrale vuota e la pietra si rifa' senza opere, cosi' i cantieri ci sono
+            foreach (var s in seats) using (Seats.Enter(s)) Fabbrica.AzzeraQuesta();
+            yield return WaitFor(() => !Fd.transitioning, 30f);
+            var first = Fd.cur;
+            Fd.HubBuilt(Opere.Of("fonte"));
+            yield return WaitFor(() => Fd.cur != null && Fd.cur != first && !Fd.transitioning, 60f);
+            yield return new WaitForSeconds(0.3f);
+            Check("senza opere la cattedrale ha i cantieri della fonte e delle volte", SiteOf("fonte") != null && SiteOf("volte") != null, $"fonte {SiteOf("fonte") != null}, volte {SiteOf("volte") != null}");
+            // il posto 1 se ne sta sulla sabbia, lontano, mentre il posto 2 costruisce: la ricostruzione non lo deve riportare accanto alla cattedrale
+            yield return Land(s0, 18f, -70f, Mathf.PI);
+            Vector3 away0 = Pos(s0);
+            Check("il posto 1 e' sulla sabbia, lontano dalla cattedrale", Flat(away0, at0) > 50f && Grounded(s0), $"{Flat(away0, at0):F0} m");
+
+            // ---- la fonte, del posto 2
+            yield return BuildAsSeat(s1, "fonte", Bundle.Of((Risorse.Ossa, 15), (Risorse.Acciaio, 15), (Risorse.Sangue, 2)));
+            bool own1, paid1, own0, stands0;
+            using (Seats.Enter(s1)) { own1 = Fabbrica.Costruita("fonte"); paid1 = Fabbrica.Banca.Get(Risorse.Ossa) == 0 && Fabbrica.Banca.Get(Risorse.Acciaio) == 0 && Fabbrica.Banca.Get(Risorse.Sangue) == 0; }
+            using (Seats.Enter(s0)) { own0 = Fabbrica.Costruita("fonte"); stands0 = Fabbrica.InPiedi("fonte"); }
+            Check("la fonte e' del posto 2: pagata dal suo magazzino e scritta nelle sue opere", own1 && paid1, $"opera sua {own1}, pagata {paid1}");
+            Check("la cattedrale si e' rifatta con la fonte vera al posto del cantiere", SiteOf("fonte") == null && GameObject.Find("chi_fonte") != null,
+                $"cantiere {SiteOf("fonte") != null}, fonte {GameObject.Find("chi_fonte") != null}");
+            Check("la fonte non e' del posto 1 (non l'ha pagata: i suoi vantaggi e il suo salvataggio restano suoi), ma per lui sta in piedi nella cattedrale", !own0 && stands0, $"sua {own0}, in piedi {stands0}");
+            Check("il posto 1, lontano sulla sabbia, non e' stato portato via dalla ricostruzione", Flat(Pos(s0), away0) < 2f && Pos(s0).y > away0.y - 2f, $"a {Flat(Pos(s0), away0):F1} m da dove stava, vivo {s0.player.alive}, ora a ({Pos(s0).x:F1}, {Pos(s0).y:F1}, {Pos(s0).z:F1}), prima a ({away0.x:F1}, {away0.y:F1}, {away0.z:F1})");
+
+            // ---- le volte, del posto 2: la navata riprende il tetto
+            yield return BuildAsSeat(s1, "volte", Bundle.Of((Risorse.Legno, 40), (Risorse.Acciaio, 20)));
+            Check("le volte sono fatte e la navata ha il tetto", Fd.cur != null && !Fd.cur.plan.rooms[HubPlan.Navata].ruined && Fd.cur.plan.rooms[HubPlan.Navata].ceil == CeilKind.BarrelPointed);
+
+            // ---- l'altare maggiore, del posto 1: richiede le volte, che sono del posto 2 e che lui non ha costruito
+            bool volte0;
+            using (Seats.Enter(s0)) volte0 = Fabbrica.Costruita("volte");
+            yield return BuildAsSeat(s0, "altare", Bundle.Of((Risorse.Ossa, 30), (Risorse.Legno, 20), (Risorse.Cuori, 3)));
+            bool altar0, altar1;
+            using (Seats.Enter(s0)) altar0 = Fabbrica.Costruita("altare");
+            using (Seats.Enter(s1)) altar1 = Fabbrica.Costruita("altare");
+            Check("l'altare maggiore e' del posto 1, anche se le volte che lo reggono sono del posto 2", altar0 && !volte0, $"altare suo {altar0}, volte sue {volte0}");
+            Check("la cattedrale si e' rifatta con l'altare al posto del cantiere", SiteOf("altare") == null);
+            Check("e l'altare non e' del posto 2: le opere restano di chi le ha pagate", !altar1);
+
+            // ---- due acquisti quasi insieme: il secondo cade quando la pietra nuova e' gia' fatta (il suo piano non ha l'opera) ma la dissolvenza di ritorno dura ancora, e non deve restare pagato e mai costruito
+            // (HubBuilt lo ricorda e la pietra si rifa' ancora)
+            yield return WaitFor(() => !Fd.transitioning, 30f);
+            Check("i cantieri della sacrestia e dell'organo (che le volte reggono) ci sono", SiteOf("sacrestia") != null && SiteOf("organo") != null, $"sacrestia {SiteOf("sacrestia") != null}, organo {SiteOf("organo") != null}");
+            var beforeBoth = Fd.cur;
+            var sacrestia = Opere.Of("sacrestia"); var organo = Opere.Of("organo");
+            WorkTree.Check cSac, cOrg;
+            using (Seats.Enter(s1)) { Fabbrica.Banca.Deposit(sacrestia.costo); cSac = Fabbrica.Costruisci("sacrestia"); }
+            Fd.HubBuilt(sacrestia);
+            yield return WaitFor(() => Fd.cur != null && Fd.cur != beforeBoth, 30f);          // la pietra nuova c'e': il suo piano e' fatto, e la dissolvenza di ritorno dura ancora
+            bool during = Fd.transitioning;
+            using (Seats.Enter(s0)) { Fabbrica.Banca.Deposit(organo.costo); cOrg = Fabbrica.Costruisci("organo"); }
+            Fd.HubBuilt(organo);
+            yield return WaitFor(() => !Fd.transitioning, 90f);
+            yield return new WaitForSeconds(0.3f);
+            Check("il secondo acquisto cade mentre la cattedrale si rifa', e tutti e due sono pagati", during && cSac == WorkTree.Check.Ok && cOrg == WorkTree.Check.Ok, $"si stava rifacendo {during}, sacrestia {cSac}, organo {cOrg}");
+            Check("e tutti e due sono costruiti: nessun cantiere resta", SiteOf("sacrestia") == null && SiteOf("organo") == null, $"cantiere della sacrestia {SiteOf("sacrestia") != null}, dell'organo {SiteOf("organo") != null}");
+
+            // la fase non lascia opere nei personaggi di prova (le troverebbero la prova di dopo e le altre), e tutti a casa, come prima
+            foreach (var s in seats) using (Seats.Enter(s)) Fabbrica.AzzeraQuesta();
+            s0.player.Teleport(at0);
+            s1.player.Teleport(at1);
+            yield return WaitFor(() => Grounded(s0) && Grounded(s1), 15f);
             yield return null;
         }
 

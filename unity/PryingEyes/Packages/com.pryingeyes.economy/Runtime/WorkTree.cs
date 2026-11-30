@@ -59,10 +59,18 @@ namespace Production.Economy
         public Work Get(string id) => id != null && works.TryGetValue(id, out var w) ? w : throw new ArgumentException("ECONOMY_WORK_UNKNOWN");
         public bool IsBuilt(string id) => id != null && built.Contains(id);
 
-        /// <summary>Every prerequisite is built (a construction can be offered).</summary>
+        /// <summary>Works that stand without being in this tree: a building shared with other players, whose works hold up the prerequisites of this
+        /// player's own works. Null (the default) means only what this tree built. The tree never saves them: <see cref="IsBuilt"/>,
+        /// <see cref="BuiltCount"/> and <see cref="BuiltIds"/> stay this tree's own, so what a player paid for is what is saved for them.</summary>
+        public Func<string, bool> Shared;
+
+        /// <summary>Built by this tree, or standing through <see cref="Shared"/>.</summary>
+        public bool Stands(string id) => IsBuilt(id) || (Shared != null && Exists(id) && Shared(id));
+
+        /// <summary>Every prerequisite stands (a construction can be offered).</summary>
         public bool Unlocked(string id)
         {
-            foreach (var r in Get(id).Requires) if (!built.Contains(r)) return false;
+            foreach (var r in Get(id).Requires) if (!Stands(r)) return false;
             return true;
         }
 

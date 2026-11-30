@@ -222,7 +222,7 @@ namespace PryingEyes.Deserto
             if (libT > 0f) return;
             libT = 1f;
             var fd = FloorDirector.I;
-            if (cathedral == null || fd == null || !fd.InHub || fd.transitioning || fd.cur != cathedral || !Fabbrica.Costruita("biblioteca_voti")) return;
+            if (cathedral == null || fd == null || !fd.InHub || fd.transitioning || fd.cur != cathedral || !Fabbrica.InPiedi("biblioteca_voti")) return;
             var lib = Biblioteca.Current;
             if (lib != libWatched) { libWatched = lib; libTakenAt = -1f; if (libPerks < 0) libPerks = Perks.Count; }
             bool renew = false;
