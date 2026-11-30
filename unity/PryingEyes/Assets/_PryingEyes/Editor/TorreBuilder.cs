@@ -262,6 +262,7 @@ namespace PryingEyes.EditorTools
                 // fase 5 (modelli/hotel/genera_arredi5.py): scatole di cartone e fogli dello scaffale e della scrivania
                 { "A_cartone", Flat("kit_cartone", new Color(0.58f, 0.44f, 0.28f), 0f, 0.10f) },
                 { "A_carta", Flat("kit_carta", new Color(0.74f, 0.71f, 0.62f), 0f, 0.08f) },
+                { "A_intarsio", Existing("ReceptionInlay") },
             };
             var prefabs = new List<ProcKit.PrefabRef>();
             if (!AssetDatabase.IsValidFolder("Assets/_PryingEyes/Prefabs")) AssetDatabase.CreateFolder("Assets/_PryingEyes", "Prefabs");

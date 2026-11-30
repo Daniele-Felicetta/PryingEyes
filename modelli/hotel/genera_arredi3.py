@@ -250,6 +250,15 @@ def faro():
     merge(gl, lens, Matrix.Translation(V(0, 0, cz)) @ Matrix.Rotation(tilt, 4, 'X'))
     for sx in (-1, 1):
         box(iron, V(sx * 0.15, 0.0, cz), V(0.02, 0.07, 0.30), bevel=0.004, seg=1)       # forcella
+        cyl(st, V(sx * 0.14, 0, cz), V(sx * 0.176, 0, cz), 0.025, 12)
+    cyl(iron, V(-0.155, 0, cz - 0.16), V(0.155, 0, cz - 0.16), 0.015, 12)
+    # The clear glass role darkens against the housing. Give the Fresnel a metal reflector.
+    frame = Matrix.Translation(V(0, 0, cz)) @ Matrix.Rotation(tilt, 4, 'X')
+    lens_rings = bmesh.new()
+    for r, depth in ((0.034, 0.236), (0.058, 0.231), (0.080, 0.226), (0.104, 0.220)):
+        lathe(lens_rings, [(r, depth), (r + 0.0025, depth + 0.002), (r + 0.005, depth)],
+              segs=24, axis='Y', closed_top=False, closed_bottom=False)
+    merge(st, lens_rings, frame)
     # alette: quattro lamiere aperte davanti al proiettore
     for (dx, dz, vertical) in ((0.14, 0.0, True), (-0.14, 0.0, True), (0.0, 0.14, False), (0.0, -0.14, False)):
         fl = bmesh.new()
@@ -259,6 +268,44 @@ def faro():
 
 
 # ============================================================================= SANATORIO
+def vasca():
+    asset = Asset('arr_vasca')
+    porcelain, steel, dark = (asset.bm(role) for role in ('A_porcellana', 'A_acciaio', 'A_scuro'))
+    # Closed porcelain shell, from the underside through the rolled lip to the basin floor.
+    rings = []
+    for w, d, z in ((0.66, 1.55, 0.17), (0.77, 1.72, 0.43), (0.80, 1.75, 0.48),
+                    (0.78, 1.73, 0.51), (0.70, 1.65, 0.51), (0.67, 1.62, 0.47),
+                    (0.53, 1.44, 0.26), (0.48, 1.39, 0.23)):
+        ring = []
+        for sx, sy, quadrant in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+            for step in range(5):
+                a = pi * (quadrant + step / 4) / 2
+                ring.append(porcelain.verts.new(V(sx * (w / 2 - 0.085) + 0.085 * cos(a),
+                                                    sy * (d / 2 - 0.085) + 0.085 * sin(a), z)))
+        rings.append(ring)
+    for lower, upper in zip(rings, rings[1:]):
+        for i in range(len(lower)):
+            j = (i + 1) % len(lower)
+            porcelain.faces.new((lower[i], lower[j], upper[j], upper[i]))
+    porcelain.faces.new(rings[0][::-1])
+    porcelain.faces.new(rings[-1])
+    for x in (-0.24, 0.24):
+        for y in (-0.60, 0.60):
+            cyl(steel, V(x, y, 0.02), V(x * 0.9, y, 0.22), 0.028, 12)
+            cyl(steel, V(x, y, 0), V(x, y, 0.026), 0.044, 12)
+    cyl(steel, V(0, -0.49, 0.228), V(0, -0.49, 0.237), 0.052, 24)
+    for i in range(7):
+        a = i * 2 * pi / 7
+        x, y = 0.030 * cos(a), -0.49 + 0.030 * sin(a)
+        cyl(dark, V(x, y, 0.237), V(x, y, 0.239), 0.0045, 8)
+    tube(steel, [V(0, -0.84, 0.50), V(0, -0.84, 0.68), V(0, -0.75, 0.72),
+                 V(0, -0.64, 0.65), V(0, -0.64, 0.61)], [0.015, 0.015], segs=12, n=16)
+    for x in (-0.11, 0.11):
+        cyl(steel, V(x, -0.835, 0.50), V(x, -0.835, 0.56), 0.020, 12)
+        cyl(steel, V(x - 0.033, -0.835, 0.56), V(x + 0.033, -0.835, 0.56), 0.008, 8)
+    return asset
+
+
 def letto_ferro():
     A = Asset('san_letto')
     fe, mat, sheet, gum, steel = A.bm('A_ruggine'), A.bm('A_lenzuolo'), A.bm('A_lenzuolo'), A.bm('A_gomma'), A.bm('A_acciaio')
@@ -417,9 +464,16 @@ def scialitica():
     sphere(neon, V(0, 0, 0.004), 0.046, 8)
     cyl(st, V(0, 0, -0.10), V(0, 0, 0.0), 0.022, 10)                                  # impugnatura centrale
     cyl(gum, V(0, 0, -0.17), V(0, 0, -0.10), 0.03, 10)
-    cyl(st, V(0, 0, 0.14), V(0, 0, 0.62), 0.028, 12)
-    sphere(st, V(0, 0, 0.62), 0.05, 12)
-    cyl(st, V(0, 0, 0.62), V(0.0, 0.0, 0.92), 0.022, 12)
+    for sign in (-1, 1):
+        tube(gum, [V(sign * 0.33, -0.18, 0.08), V(sign * 0.40, -0.12, 0.09),
+                   V(sign * 0.41, 0.12, 0.09), V(sign * 0.33, 0.18, 0.08)],
+             [0.015, 0.021, 0.021, 0.015], segs=8, n=12)
+    joints = [V(0, 0, 0.14), V(0.20, 0, 0.32), V(-0.16, 0, 0.64), V(0, 0, 0.92)]
+    for a, b in zip(joints, joints[1:]):
+        cyl(st, a, b, 0.025, 12)
+    for p in joints[1:-1]:
+        cyl(st, p - V(0, 0.049, 0), p + V(0, 0.049, 0), 0.053, 16)
+        cyl(gum, p - V(0, 0.052, 0), p + V(0, 0.052, 0), 0.027, 10)
     return A
 
 
@@ -453,6 +507,7 @@ def paravento():
 
 
 ASSETS = {
+    'arr_vasca': vasca,
     'tea_fila': lambda: fila('tea_fila'),
     'tea_fila_b': lambda: fila('tea_fila_b', up=(0, radians(82), radians(38), 0), tilts=(0.23, 0.23, 0.26, 0.20)),
     'tea_fila_c': lambda: fila('tea_fila_c', up=(radians(80), 0, 0, radians(84)), missing=(2,), tilts=(0.22, 0.30, 0.23, 0.18)),
@@ -461,6 +516,7 @@ ASSETS = {
     'san_scialitica': scialitica, 'san_paravento': paravento,
 }
 VIEWS = {
+    'arr_vasca': ((1.6, 2.3, 1.8), (0, 0, 0.32), 40),
     'tea_fila': ((1.9, 1.9, 1.35), (0, 0, 0.5), 38), 'tea_fila_b': ((1.9, 1.9, 1.35), (0, 0, 0.5), 38), 'tea_fila_c': ((-1.7, -1.6, 1.4), (0, 0, 0.5), 38),
     'tea_toeletta': ((1.5, 2.0, 1.4), (0, 0, 0.9), 40), 'tea_manichino': ((1.5, 2.0, 1.2), (0, 0, 0.85), 40),
     'tea_faro': ((2.4, 3.0, 1.9), (0, 0, 1.0), 40),

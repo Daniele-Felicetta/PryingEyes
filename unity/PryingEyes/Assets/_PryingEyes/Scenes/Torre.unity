@@ -681,6 +681,8 @@ MonoBehaviour:
     prefab: {fileID: 233424151633389189, guid: c32220e1e0b984343b13ebc1eb8cd9db, type: 3}
   - name: arr_tavolo_acciaio
     prefab: {fileID: 5198038973150084625, guid: a68d83295df29774ab83ad433354551b, type: 3}
+  - name: arr_vasca
+    prefab: {fileID: 6723829838531941659, guid: 7384f325bb1b3ac4c880ed858fbe679d, type: 3}
   - name: gu_albero_secco
     prefab: {fileID: 4299114066245194506, guid: 58eaf1e825af9cf4996589e540140f25, type: 3}
   - name: gu_armadio
@@ -753,6 +755,8 @@ MonoBehaviour:
     prefab: {fileID: 7243818472620567709, guid: 0a806a25d385cf543a19343da331b0c1, type: 3}
   - name: chi_lampadario
     prefab: {fileID: 382080712109970344, guid: 4fed39aa70de52d4b91c8d5ac0315561, type: 3}
+  - name: chi_occhio
+    prefab: {fileID: 6987524814989704526, guid: 1877963e2decc9f4cb5ac75b69993904, type: 3}
   - name: chi_organo
     prefab: {fileID: 8893648346462643655, guid: 08b05c666d142bf4283a042bd5a1bbf4, type: 3}
   - name: chi_pala

@@ -643,7 +643,12 @@ def sleeve():
     warp = perlin(np.stack([arc / 0.0011, s / 0.045, np.full(Mn, 3.3)], 1), seed=5)
     weft = perlin(np.stack([arc / 0.05, s / 0.0010, np.full(Mn, 7.7)], 1), seed=6)
     slub = np.clip(0.6 * warp + 0.4 * weft, -1, 1)
-    h += 0.000010 * slub
+    h += 0.000070 * slub
+    # Follow the bend of the arm with shallow compression wrinkles on the inside elbow.
+    elbow = (s - sE) / 0.050
+    folds = np.cos(2 * np.pi * (elbow * 1.85 + 0.39 * np.cos(2 * np.pi * (phi - phi_in))))
+    inner = (0.5 + 0.5 * np.cos(2 * np.pi * (phi - phi_in))) ** 3
+    h += 0.00052 * np.exp(-elbow * elbow) * inner * folds
 
     # --- polsino: impunture vicino all'orlo e alla cucitura del polsino
     for srow in (0.0058, 0.0098, 0.0315, 0.0405):
@@ -655,9 +660,9 @@ def sleeve():
 
     # --- cucitura ribattuta interna: fascia rialzata, solco nel mezzo, due file di punti da un lato
     band = smooth(0.0052, 0.0030, np.abs(sd_seam - 0.0012))
-    h += 0.00022 * band
+    h += 0.00042 * band
     sg = np.exp(-(sd_seam / 0.0006) ** 2)
-    h -= 0.00016 * sg
+    h -= 0.00029 * sg
     groove += sg
     for off in (0.0021, 0.0043):
         tt, hs, hl = stitch_row(sd_seam - off, s, pitch=0.0032, width=0.00032)
@@ -716,7 +721,13 @@ def detail():
     src = Image.open(TEX / 'Hotel' / 'giacca_base.png').convert('RGB')
     a = np.asarray(src, np.float64) / 255.0
     lum = a @ np.array([0.2126, 0.7152, 0.0722])
-    g = 0.5 + (lum / lum.mean() - 1.0) * 0.5 * 0.8
+    height, width = lum.shape
+    y, x = np.mgrid[:height, :width]
+    shift_x = np.rint(1.1 * np.sin(2 * np.pi * y / height * 13) +
+                      0.6 * np.cos(2 * np.pi * x / width * 17)).astype(int)
+    shifted = lum[y, (x + shift_x) % width]
+    slubs = 1 + 0.16 * np.sin(2 * np.pi * y / height * 37) * np.sin(2 * np.pi * x / width * 11)
+    g = 0.5 + (shifted / shifted.mean() - 1.0) * slubs * 0.39
     g = np.clip(g, 0, 1)
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray((np.repeat(g[..., None], 3, 2) * 255 + 0.5).astype(np.uint8)).save(OUT / 'tela_dettaglio_base.png', optimize=True)

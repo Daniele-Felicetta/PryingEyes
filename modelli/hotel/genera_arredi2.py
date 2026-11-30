@@ -29,18 +29,30 @@ def rot_z(a):
 
 # ----------------------------------------------------------------------------- letto
 def letto():
-    A = Asset('arr_letto')
+    from arredi5_lib import Asset5, cushion, rect_loop, round_profile, sweep
+
+    A = Asset5('arr_letto')
+    A.WITH_LODS = 'build' in ga.ARGS
     wood = A.bm('A_noce')
     sheet = A.bm('A_lenzuolo')
-    pad = A.bm('A_tessuto')
+    pad = A.bm('A_velluto_v')
+    brass = A.bm('A_ottone')
     W, L = 1.75, 2.15
     y0 = -L / 2
-    # testiera alta e piediera bassa con profilo curvo
-    hb = [(-W / 2, 0.16), (W / 2, 0.16), (W / 2, 0.82), (0.55, 0.96), (0.0, 1.05), (-0.55, 0.96), (-W / 2, 0.82)]
+    # A stepped headboard with separate velvet panels, echoed in the footboard.
+    crest = [(-0.875, 0.84), (-0.67, 0.84), (-0.67, 0.94), (-0.37, 0.94), (-0.37, 1.05),
+             (0.37, 1.05), (0.37, 0.94), (0.67, 0.94), (0.67, 0.84), (0.875, 0.84)]
+    hb = [(-W / 2, 0.16), (W / 2, 0.16)] + crest[::-1]
     poly_prism(wood, hb, 'y', y0 + 0.02, y0 + 0.10)
-    poly_prism(pad, [(-0.74, 0.50), (0.74, 0.50), (0.74, 0.86), (0.42, 0.93), (0.0, 0.98), (-0.42, 0.93), (-0.74, 0.86)], 'y', y0 + 0.10, y0 + 0.14)
-    fb = [(-W / 2, 0.16), (W / 2, 0.16), (W / 2, 0.52), (0.5, 0.58), (0.0, 0.60), (-0.5, 0.58), (-W / 2, 0.52)]
+    sweep(brass, [V(x, y0 + 0.108, z - 0.012) for x, z in crest], round_profile(0.009, 6), ref=V(0, 1, 0))
+    for i in range(-3, 4):
+        h = (0.46, 0.46, 0.36, 0.26)[abs(i)]
+        rounded_grid(pad, V(i * 0.212, y0 + 0.105, 0.54 + h / 2), V(0.208, 0.128, h), 0.06,
+                     nx=5, ny=3, nz=6)
+    fb = [(-W / 2, 0.16), (W / 2, 0.16), (W / 2, 0.43), (0.63, 0.43), (0.63, 0.51),
+          (0.40, 0.51), (0.40, 0.59), (-0.40, 0.59), (-0.40, 0.51), (-0.63, 0.51), (-0.63, 0.43), (-W / 2, 0.43)]
     poly_prism(wood, fb, 'y', L / 2 - 0.08, L / 2 - 0.01)
+    sweep(brass, [V(x, L / 2 - 0.006, z - 0.018) for x, z in fb[2:]], round_profile(0.008, 6), ref=V(0, 1, 0))
     # telaio e gambe
     for sx in (-1, 1):
         box(wood, V(sx * (W / 2 - 0.04), 0.0, 0.30), V(0.06, L - 0.08, 0.16), bevel=0.006, seg=1)
@@ -48,16 +60,22 @@ def letto():
             box(wood, V(sx * (W / 2 - 0.05), sy * (L / 2 - 0.08), 0.12), V(0.08, 0.08, 0.24), bevel=0.01, seg=1)
     box(wood, V(0, 0.0, 0.31), V(W - 0.1, L - 0.2, 0.04))
     # materasso e lenzuola sfatte
-    rounded_grid(sheet, V(0, 0.02, 0.44), V(W - 0.16, L - 0.22, 0.22), 0.05, nx=26, ny=34, nz=5)
-    top = rounded_grid(sheet, V(0, 0.18, 0.575), V(W - 0.22, L - 0.62, 0.05), 0.02, nx=30, ny=38, nz=3)
-    for v in top:
-        n = noise.noise(Vector((v.co.x * 3.0, v.co.y * 3.0, 0.0)))
-        if v.co.z > 0.58:
-            v.co.z += 0.03 * n + 0.02 * noise.noise(Vector((v.co.x * 9.0, v.co.y * 9.0, 1.0)))
-    # piega del lenzuolo gettata verso il piede e cuscini
-    rounded_grid(sheet, V(0.05, 0.84, 0.62), V(W - 0.30, 0.34, 0.14), 0.06, nx=18, ny=8, nz=4)
-    for sx in (-1, 1):
-        rounded_grid(sheet, V(sx * 0.42, y0 + 0.40, 0.68), V(0.64, 0.42, 0.16), 0.07, nx=14, ny=10, nz=5)
+    rounded_grid(sheet, V(0, 0.02, 0.44), V(W - 0.16, L - 0.22, 0.22), 0.05, nx=12, ny=14, nz=3)
+    blanket = rounded_grid(pad, V(0, 0.40, 0.571), V(W - 0.18, 1.18, 0.06), 0.025, nx=26, ny=25, nz=3)
+    for v in blanket:
+        x, y, z = v.co
+        # Broad folds run towards the foot. The sides turn down over the mattress.
+        drape = max(0, (abs(x) - 0.66) / 0.125)
+        fold = sin(x * 26 + y * 4.8) * (0.012 + 0.009 * cos(y * 8))
+        v.co.z = z + fold - 0.041 * drape
+        v.co.x += 0.043 * drape * (-1 if x < 0 else 1)
+    cushion(sheet, V(0, -0.22, 0.579), (1.50, 0.17, 0.058), 0.026,
+            nx=14, ny=5, nz=3, crown=0.008, wrinkle=0.007)
+    for i, x in enumerate((-0.42, 0.42)):
+        y = y0 + 0.40 + 0.036 * i
+        cushion(sheet, V(x, y, 0.627), (0.65, 0.43, 0.15), 0.065,
+                nx=14, ny=10, nz=4, crown=0.025, sag=0.012, wrinkle=0.022, seed=i)
+        sweep(sheet, rect_loop(x, y, 0.636, 0.324, 0.214, 0.064), round_profile(0.0037, 6), closed=True)
     return A
 
 
@@ -202,7 +220,10 @@ def pianoforte():
     for f in d.faces:
         lac.faces.new([mp[v] for v in f.verts])
     d.free()
-    cyl(blk, V(Wd / 2 - 0.45, y_back + 0.9, 0.93), V(Wd / 2 - 0.45 - 0.35, y_back + 0.9, 1.40), 0.01, 6)
+    cyl(br, V(0.18, -0.09, 0.94), M @ V(0.46, -0.09, 0.007), 0.012, 10)
+    for i, (x, y) in enumerate(pts):
+        tx, ty = pts[(i + 1) % len(pts)]
+        cyl(lac, V(x, y, 0.917), V(tx, ty, 0.917), 0.013, 8)
     # tastiera: 36 tasti bianchi e neri, e il leggio
     kx0 = -0.58
     for i in range(36):
@@ -218,7 +239,10 @@ def pianoforte():
     # gambe a rocchetto e lira dei pedali
     for (x, y) in ((-Wd / 2 + 0.07, y_front - 0.08), (Wd / 2 - 0.1, y_front - 0.08), (-Wd / 2 + 0.2, y_back + 0.22)):
         lathe(lac, [(0.0, 0.0), (0.04, 0.0), (0.045, 0.06), (0.03, 0.12), (0.055, 0.3), (0.07, 0.5), (0.07, 0.68), (0.0, 0.68)], c=V(x, y, 0.0), segs=10, closed_bottom=False)
-    box(lac, V(0, y_front - 0.15, 0.30), V(0.22, 0.05, 0.5))
+    for sign in (-1, 1):
+        tube(lac, [V(sign * 0.075, y_front - 0.15, 0.08), V(sign * 0.14, y_front - 0.15, 0.26),
+                   V(sign * 0.12, y_front - 0.15, 0.46), V(sign * 0.19, y_front - 0.15, 0.69)],
+             [0.021, 0.026, 0.020, 0.024], segs=8, n=12)
     for dx in (-0.07, 0.0, 0.07):
         box(br, V(dx, y_front - 0.08, 0.06), V(0.04, 0.12, 0.012))
     return A

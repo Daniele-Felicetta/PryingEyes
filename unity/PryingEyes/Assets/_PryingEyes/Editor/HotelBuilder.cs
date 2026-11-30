@@ -262,7 +262,7 @@ namespace PryingEyes.EditorTools
             leatherMat = pbr ? PbrMat("Leather", "cuoio", Color.white, 0.4f) : LitMat("Leather", new Color(0.30f, 0.16f, 0.08f), 0f, 0.4f);
             potMat = pbr ? PbrMat("Pot", "intonaco", new Color(0.62f, 0.34f, 0.22f), 0.7f) : LitMat("Pot", new Color(0.45f, 0.25f, 0.16f), 0f, 0.1f);
             soilMat = LitMat("Soil", new Color(0.05f, 0.04f, 0.03f), 0f, 0.05f);
-            leafMat = LitMat("Leaf", new Color(0.24f, 0.21f, 0.07f), 0f, 0.15f);
+            leafMat = LitMat("Leaf", new Color(0.10f, 0.27f, 0.07f), 0f, 0.22f);
             feltMat = LitMat("Felt", new Color(0.035f, 0.075f, 0.05f), 0f, 0.03f);
             faceMat = LitMat("ClockFace", new Color(0.78f, 0.74f, 0.62f), 0f, 0.4f);
             shadeMat = LitMat("LampShade", new Color(0.30f, 0.22f, 0.14f), 0f, 0.1f);
@@ -425,7 +425,7 @@ namespace PryingEyes.EditorTools
 
         static void Lounge()
         {
-            // quattro chesterfield attorno al tavolino, due poltrone sugli angoli del tappeto
+            // Four sofas and two armchairs around the lounge table.
             var sofa = new Vector3(2.48f, 0.9f, 1.02f);
             Place("arr_divano", new Vector3(-12, 0, 6), 0f, velvetR, sofa);
             Place("arr_divano", new Vector3(-12, 0, 12), 180f, velvetG, sofa);
@@ -477,6 +477,8 @@ namespace PryingEyes.EditorTools
             if (n.StartsWith("A_vaso")) return potMat;
             if (n.StartsWith("A_terra")) return soilMat;
             if (n.StartsWith("A_foglia")) return leafMat;
+            if (n.StartsWith("A_intarsio"))
+                return AssetDatabase.LoadAssetAtPath<Material>("Assets/_PryingEyes/Materials/ReceptionInlay.mat");
             if (n.StartsWith("A_paralume")) return shadeMat;
             if (n.StartsWith("A_vetro")) return glassMat;
             if (n.StartsWith("A_scuro")) return darkMat;

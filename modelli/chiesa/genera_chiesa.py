@@ -247,14 +247,47 @@ def pala():
     lathe(gold, [(0.028, 0), (0.062, 0), (0.069, 0.010), (0.057, 0.025), (0.028, 0.029)],
           c=V(0, 0.125, z), segs=24, axis='Y')
     sphere(dark, V(0, 0.138, z), 0.029, 12)
+    for i in range(18):
+        a = i * 2 * pi / 18 + pi / 2
+        inner = V(cos(a) * 0.29, 0.055, z + sin(a) * 0.29)
+        outer = V(cos(a) * 0.48, 0.081, z + sin(a) * (0.51 + 0.045 * (i % 2)))
+        cyl(gold, inner, outer, 0.008, 7)
+    for i in range(12):
+        a = i * 2 * pi / 12
+        cyl(dark, V(0.037 * cos(a), 0.153, z + 0.037 * sin(a)),
+            V(0.053 * cos(a), 0.151, z + 0.053 * sin(a)), 0.002, 6)
     return A
+
+
+def occhio():
+    asset = Asset('chi_occhio')
+    stone, gold, dark = (asset.bm(role) for role in ('A_pietra', 'A_oro', 'A_scuro'))
+    z = 0.60
+    box(stone, V(0, -0.027, z), V(1.18, 0.058, 1.18), bevel=0.025, seg=3)
+    lathe(gold, [(0.475, 0.005), (0.49, 0.021), (0.48, 0.034), (0.458, 0.034),
+                 (0.449, 0.015)], c=V(0, 0, z), segs=48, axis='Y', loop=True)
+    eye = [(0.345 * cos(pi * i / 24), z + sign * 0.162 * sin(pi * i / 24))
+           for sign in (1, -1) for i in (range(24) if sign == 1 else range(24, 0, -1))]
+    poly_prism(dark, eye, 'y', 0.006, 0.019)
+    for sign in (-1, 1):
+        points = [V(0.345 * cos(pi * i / 24), 0.027, z + sign * 0.162 * sin(pi * i / 24)) for i in range(25)]
+        tube(gold, points, [0.010, 0.018, 0.010], segs=8, n=24)
+    lathe(gold, [(0.053, 0.02), (0.119, 0.02), (0.133, 0.031), (0.112, 0.048),
+                 (0.053, 0.055)], c=V(0, 0, z), segs=36, axis='Y', loop=True)
+    lathe(dark, [(0.054, 0.039), (0.054, 0.055), (0.0, 0.062)], c=V(0, 0, z), segs=24, axis='Y')
+    for sign in (-1, 1):
+        for i in range(7):
+            a = pi * (i + 2) / 10
+            inner = V(0.36 * cos(a), 0.024, z + sign * 0.20 * sin(a))
+            outer = V(0.435 * cos(a), 0.020, z + sign * (0.39 + 0.027 * (i % 2)) * sin(a))
+            cyl(gold, inner, outer, 0.006, 6)
+    return asset
 
 
 # ----------------------------------------------------------------------------- candele
 def candelabro():
     A = Asset('chi_candelabro')
     iron = A.bm('A_ferro')
-    brass = A.bm('A_ottone')
     wax = A.bm('A_cera')
     fl = A.bm('A_fiamma')
     # tre piedi a voluta e fusto a nodi
@@ -275,7 +308,7 @@ def candelabro():
         else:
             a = 2 * pi * (k - 1) / 6
             pts = [V(0.0, 0.0, h0 - 0.02), V(0.10 * cos(a), 0.10 * sin(a), h0 - 0.0), V(0.20 * cos(a), 0.20 * sin(a), h0 + 0.07), V(0.25 * cos(a), 0.25 * sin(a), h0 + 0.15)]
-            tube(iron, pts, [0.012, 0.012, 0.01, 0.01], 8, 12)
+            tube(iron, pts, [0.014, 0.014, 0.012, 0.012], 8, 12)
             cx, cy, ch = 0.25 * cos(a), 0.25 * sin(a), h0 + 0.15
         # coppetta, candela e fiamma
         lathe(iron, [(0.0, 0.0), (0.028, 0.0), (0.03, 0.012), (0.018, 0.02)], c=V(cx, cy, ch), segs=10, closed_top=False)
@@ -344,6 +377,13 @@ def confessionale():
     arch_slab(w, 0.0, 0.18, cw - 0.22, 0.78, D / 2 - 0.02, D / 2 + 0.01)
     box(w, V(0, D / 2 - 0.03, 0.14 + 1.05), V(cw - 0.10, 0.045, 0.1))
     arch_slab(dk, 0.0, 1.38, cw - 0.22, 1.05, D / 2 - 0.04, D / 2 - 0.02, rise=0.5)           # sopra: apertura buia a sesto acuto
+    for i in range(-4, 5):
+        x = i * 0.067
+        cyl(br, V(x, D / 2 - 0.012, 1.39), V(x, D / 2 - 0.012, 2.38 - abs(x) * 1.35), 0.006, 8)
+    for z in (1.51, 1.70, 1.89, 2.08):
+        span = min(0.335, (2.42 - z) * 0.71)
+        cyl(br, V(-span, D / 2 - 0.009, z), V(span, D / 2 - 0.009, z), 0.004, 8)
+    box(w, V(0, 0.47, 0.15), V(cw - 0.1, 0.18, 0.10), bevel=0.012, seg=2)
     # coronamento: frontone con pinnacoli
     pointed_gable(w, 0.0, 0.14 + 2.58, cw + 0.1, 0.34, -0.05, 0.05)
     pinnacle(w, (0.0, 0.0, 0.14 + 2.9), 0.28, 0.035)
@@ -358,7 +398,14 @@ def confessionale():
             cyl(br, V(gx, -0.20, 1.50 + k * 0.03), V(gx, 0.10, 1.50 + k * 0.03), 0.003, 6)
         # tenda del penitente
         tx = sx * (cw / 2 + sw / 2 + 0.02)
-        box(cl, V(tx, D / 2 - 0.05, 0.14 + 0.95), V(sw - 0.14, 0.02, 1.7), bevel=0.006, seg=2)
+        curtain = ga.grid_box(cl, 18, 1, 8)
+        for v in curtain:
+            x, y, z = v.co
+            drop = z + 0.5
+            pinch = 1.0 - 0.42 * math.exp(-((drop - 0.37) / 0.21) ** 2)
+            v.co = V(tx + x * 0.58 * pinch + sx * (1 - pinch) * 0.28,
+                     D / 2 - 0.09 + y * 0.018 + cos(x * 8 * pi) * (0.019 + 0.018 * (1 - drop)),
+                     0.44 + drop * 1.49 + 0.045 * (1 - drop) * cos(x * 10))
         box(br, V(tx, D / 2 - 0.045, 0.14 + 1.82), V(sw - 0.10, 0.02, 0.02))
         # inginocchiatoio interno
         box(w, V(tx, D / 2 - 0.30, 0.28), V(sw - 0.2, 0.22, 0.10))
@@ -377,15 +424,29 @@ def pulpito():
           segs=8, closed_bottom=False)
     # piattaforma e parapetto ottagonale con pannelli a sesto acuto
     R = 0.58
-    box(w, V(0, 0, 1.43), V(1.08, 1.08, 0.06), bevel=0.01, seg=2, rot=Matrix.Rotation(pi / 8, 3, 'Z'))
+    lathe(w, [(0.52, 1.38), (0.57, 1.41), (0.62, 1.45), (0.62, 1.48), (0, 1.48)], segs=8)
     for k in range(8):
         a = 2 * pi * k / 8 + pi / 8
         px, py = cos(a) * R * 0.92, sin(a) * R * 0.92
         rot = Matrix.Rotation(a + pi / 2, 3, 'Z')
-        if k == 0:
-            continue                                      # il varco della scaletta tolta
+        if k == 6:
+            continue
         box(w, V(px, py, 1.46 + 0.45), V(0.46, 0.05, 0.9), bevel=0.006, seg=1, rot=rot)
-    box(gold, V(0, 0, 1.46 + 0.9), V(1.15, 1.15, 0.03), bevel=0.01, seg=1, rot=Matrix.Rotation(pi / 8, 3, 'Z'))
+        ornament = bmesh.new()
+        arch_slab(ornament, 0, 1.58, 0.35, 0.62, -0.018, 0.012, rise=0.29)
+        transform = Matrix.Translation(V(cos(a) * 0.57, sin(a) * 0.57, 0)) @ Matrix.Rotation(a - pi / 2, 4, 'Z')
+        for v in ornament.verts:
+            v.co = transform @ v.co
+        mp = {v: w.verts.new(v.co) for v in ornament.verts}
+        for f in ornament.faces:
+            w.faces.new([mp[v] for v in f.verts])
+        ornament.free()
+        box(w, V(cos(a) * 0.55, sin(a) * 0.55, 2.36), V(0.47, 0.097, 0.071), bevel=0.012, seg=2, rot=rot)
+    box(w, V(0, 0.40, 2.38), V(0.40, 0.29, 0.045), bevel=0.010, seg=2,
+        rot=Matrix.Rotation(radians(-16), 3, 'X'))
+    for z, radius in ((0.21, 0.27), (1.03, 0.23), (1.20, 0.32)):
+        lathe(st, [(radius - 0.025, z - 0.027), (radius, z - 0.018), (radius, z + 0.018),
+                   (radius - 0.025, z + 0.027)], segs=8)
     box(cl, V(0, -R * 0.9 + 0.05, 2.05), V(0.5, 0.02, 0.35), bevel=0.01, seg=1)
     # pannello dorsale e baldacchino
     box(w, V(0, -0.58, 2.6), V(0.95, 0.06, 2.3), bevel=0.01, seg=1)
@@ -460,6 +521,21 @@ def organo():
         arch_slab(w, x, 0.25, 0.38, 1.1, D / 2 - 0.005, D / 2 + 0.03, rise=0.55)
     box(w, V(0, D / 2 + 0.12, 1.02), V(1.5, 0.3, 0.07), bevel=0.01, seg=1)                    # leggio/tastiera
     box(dk, V(0, D / 2 + 0.17, 1.065), V(1.40, 0.18, 0.015))
+    ivory = A.bm('A_porcellana')
+    for row in range(2):
+        y, z = D / 2 + 0.22 - 0.10 * row, 1.08 + row * 0.074
+        for i in range(30):
+            x = (i - 14.5) * 0.033
+            box(ivory, V(x, y, z), V(0.031, 0.10, 0.012))
+            if i % 7 in (0, 1, 3, 4, 5):
+                box(dk, V(x + 0.016, y - 0.022, z + 0.010), V(0.017, 0.056, 0.014))
+        for sign in (-1, 1):
+            for i in range(4):
+                x = sign * (0.54 + i * 0.043)
+                cyl(ivory, V(x, y - 0.10, z - 0.010), V(x, y - 0.075, z - 0.010), 0.013, 8)
+    for i in range(17):
+        box(w, V((i - 8) * 0.066, 0.76, 0.10 + 0.022 * (i % 2)),
+            V(0.045, 0.29 - 0.073 * (i % 2), 0.030), bevel=0.004, seg=1)
     box(gold, V(0, D / 2 + 0.03, 1.55), V(W - 0.2, 0.04, 0.05))
     # canne: tre torri e due campi intermedi; ogni canna con la sua bocca
     def tower(cx, n, base_h, top_h, radius, spread, y):
@@ -468,10 +544,12 @@ def organo():
             x = cx - spread / 2 + spread * t
             hh = base_h + (top_h - base_h) * (1 - abs(2 * t - 1))
             r = radius * (0.8 + 0.4 * (1 - abs(2 * t - 1)))
-            zb = 1.9
-            cyl(pipes, V(x, y, zb), V(x, y, zb + hh), r, 12)
-            # bocca
-            box(pipes, V(x, y + r * 0.95, zb + hh * 0.12), V(r * 1.5, 0.02, r * 1.3))
+            zb = 2.01
+            lathe(pipes, [(r * 0.35, -0.11), (r * 0.40, 0), (r, 0.12), (r, hh)],
+                  c=V(x, y, zb), segs=12)
+            mouth_y = y + r * 0.84
+            box(dk, V(x, mouth_y, zb + 0.19), V(r * 1.24, 0.024, r * 0.48))
+            box(pipes, V(x, mouth_y + 0.007, zb + 0.19 - r * 0.39), V(r * 1.44, 0.024, r * 0.22))
             lathe(pipes, [(r, 0.0), (r * 0.5, 0.08), (0.0, 0.1)], c=V(x, y, zb + hh), segs=12)
     tower(-1.2, 11, 1.6, 3.4, 0.045, 1.0, 0.3)
     tower(0.0, 13, 2.0, 3.6, 0.052, 1.2, 0.36)
@@ -583,11 +661,13 @@ def inginocchiatoio():
 
 
 ASSETS = {
+    'chi_occhio': occhio,
     'chi_panca': panca, 'chi_altare': altare, 'chi_pala': pala, 'chi_candelabro': candelabro, 'chi_ceri': ceri,
     'chi_confessionale': confessionale, 'chi_pulpito': pulpito, 'chi_fonte': fonte, 'chi_statua': statua, 'chi_organo': organo,
     'chi_sarcofago': sarcofago, 'chi_lampadario': lampadario, 'chi_stallo': stallo, 'chi_inginocchiatoio': inginocchiatoio,
 }
 VIEWS = {
+    'chi_occhio': ((1.35, 2.25, 1.25), (0, 0, 0.60), 44),
     'chi_panca': ((2.6, 3.0, 1.5), (0, 0, 0.5), 40), 'chi_altare': ((2.8, 3.4, 1.7), (0, 0, 0.6), 40), 'chi_pala': ((3.6, 5.2, 2.6), (0, 0, 1.7), 36),
     'chi_candelabro': ((1.5, 2.0, 1.6), (0, 0, 0.9), 40), 'chi_ceri': ((1.8, 2.2, 1.3), (0, 0, 0.6), 40),
     'chi_confessionale': ((3.2, 4.4, 2.2), (0, 0, 1.2), 40), 'chi_pulpito': ((2.8, 3.6, 2.4), (0, 0, 1.7), 40),
