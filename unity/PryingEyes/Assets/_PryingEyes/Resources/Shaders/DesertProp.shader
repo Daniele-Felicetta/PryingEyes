@@ -9,10 +9,20 @@ Shader "PryingEyes/DesertProp"
     // Il canale UV0.y e' la materia (PropMeshes.Surf): 0 pietra, 1 organico (legno, piante, tela), 2 liscio. Nel fragment la grana e' tutta procedurale e sta attaccata all'oggetto
     // (posizione nello spazio dell'oggetto, quindi non scivola se la cosa si muove): chiazze larghe e grana fine con il loro gradiente (che muove la normale), strati e polvere sulle
     // facce rivolte in su e alla base per la pietra, venature lungo l'altezza per il legno e le piante, e un'ombra di contatto alla base.
+    // Five more properties exist for the rock of the flying island (Scripts/Deserto/DesertIslandBody.Rock.cs) and are inert for everything else (their defaults leave every number as it was):
+    // _DetailScale 1 is the grain of a stone; a smaller value stretches the grain (the patches, the fine grain, the layers and the distance at which the fine grain fades) so that a cliff of
+    // a hundred metres has patches of a few metres. _Paving 1 turns the vertex alpha from the wind into the amount of paving (1: slabs, 0: bare rock or turf) on the faces that look up.
+    // _FogFloor is the least that the low fog keeps of itself high above the camera (0.45 for the things of the desert) and _FogMul multiplies what is left (1): the island, 200 m up, hangs above
+    // the dust and takes much less. _Bounce lights the faces that look down with the light of the sand under them (0: none): from under it the island is a black mass otherwise, and the sun cannot reach it.
     Properties
     {
         _Smooth ("Levigatezza", Range(0, 1)) = 0.12
         _Fixed ("Luminosita' fissa", Range(0, 1)) = 0
+        _DetailScale ("Scala della grana (1 sassi, meno pareti grandi)", Range(0.02, 1)) = 1
+        _Paving ("Lastricato (1: l'alfa dei vertici e' la quantita' di lastre)", Range(0, 1)) = 0
+        _FogFloor ("Nebbia minima in quota (0.45 le cose del deserto)", Range(0, 1)) = 0.45
+        _FogMul ("Moltiplicatore della nebbia (1 le cose del deserto)", Range(0, 1)) = 1
+        _Bounce ("Rimbalzo della sabbia sulle facce rivolte in basso (0 nessuno)", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -53,6 +63,11 @@ Shader "PryingEyes/DesertProp"
             CBUFFER_START(UnityPerMaterial)
                 half _Smooth;
                 half _Fixed;
+                half _DetailScale;
+                half _Paving;
+                half _FogFloor;
+                half _FogMul;
+                half _Bounce;
             CBUFFER_END
 
             float _DSWind;      // 0..1: il vento (le raffiche piegano i cespugli); lo scrive DesertSky
@@ -76,6 +91,7 @@ Shader "PryingEyes/DesertProp"
                 half emit         : TEXCOORD4;
                 float4 detail     : TEXCOORD0;      // xyz: posizione nell'oggetto, w: la fase della copia (0..1)
                 half surf         : TEXCOORD7;      // la materia (UV0.y dei vertici)
+                half pave         : TEXCOORD9;      // the amount of paving (the vertex alpha when _Paving is on), 0 otherwise
             #ifdef _ADDITIONAL_LIGHTS_VERTEX
                 half4 fogFactorAndVertexLight : TEXCOORD5;
             #else
@@ -131,7 +147,7 @@ Shader "PryingEyes/DesertProp"
                 float hc = max(_WorldSpaceCameraPos.y + 2.4, 0.0), hp = max(P.y + 2.4, 0.0);
                 float a = exp(-k * hc), b = exp(-k * hp);
                 float dh = k * (hp - hc);
-                return max(abs(dh) < 0.002 ? a : (a - b) / dh, 0.45);
+                return max(abs(dh) < 0.002 ? a : (a - b) / dh, _FogFloor) * _FogMul;
             }
 
             // rumore di valore 3D con le derivate analitiche: xyz = gradiente, w = valore (0..1)
@@ -177,7 +193,8 @@ Shader "PryingEyes/DesertProp"
                 posOS.y *= lerp(1.0, _DSNight * (0.92 + 0.10 * flick), flame);
                 posOS.xz *= 1.0 + flame * 0.10 * sin(_Time.y * 9.0 + posOS.y * 11.0 + h * 30.0);
                 float3 posWS = TransformObjectToWorld(posOS);
-                float sway = input.color.a;
+                float pavingOn = step(0.5, _Paving);
+                float sway = input.color.a * (1.0 - pavingOn);
                 float wind = max(_DSWind, 0.22);
                 float w = sin(_Time.y * 1.6 + h * 6.283 + posWS.x * 0.21) * 0.6 + sin(_Time.y * 0.83 + h * 11.0 + posWS.z * 0.17) * 0.4;
                 posWS.xz += float2(0.82, 0.57) * (w * sway * sway * 0.11 * wind);
@@ -198,6 +215,7 @@ Shader "PryingEyes/DesertProp"
                 output.albedo = input.color.rgb * (0.80 + 0.40 * h);
                 output.detail = float4(input.positionOS.xyz, h);
                 output.surf = input.uv.y;
+                output.pave = input.color.a * pavingOn;
                 output.emit = emitK * lerp(1.0, 2.2 + 0.9 * flick, flame) * lerp(1.0, _DSNight, flame);
                 OUTPUT_SH4(posWS, output.normalWS.xyz, GetWorldSpaceNormalizeViewDir(posWS), output.vertexSH, output.probeOcclusion);
             #ifdef _ADDITIONAL_LIGHTS_VERTEX
@@ -231,22 +249,40 @@ Shader "PryingEyes/DesertProp"
                 float stoneW = 1.0 - step(0.5, s);
                 float orgW = step(0.5, s) * (1.0 - step(1.5, s));
                 float3 off = float3(hh * 31.7, hh * 17.3, hh * 53.1);
-                float fadeNear = saturate(1.0 - dist / 45.0);
-                float4 big = FbmD(q * 2.6 + off);                          // chiazze larghe
-                float4 fine = FbmD(q * 9.5 + off + 7.7);                   // grana
+                float ds = _DetailScale;                                   // 1 for everything but the rock of the island
+                float fadeNear = saturate(1.0 - dist * ds / 45.0);
+                float4 big = FbmD(q * (2.6 * ds) + off);                   // chiazze larghe
+                float4 fine = FbmD(q * (9.5 * ds) + off + 7.7);            // grana
+                float pixelSize = max(fwidth(q.x), fwidth(q.z));           // metres of the object per pixel (the paving's joints are lost when they get thinner than a pixel)
                 float bigV = big.w / 0.875, fineV = fine.w / 0.875;
                 float3 base = input.albedo;
                 const float3 sandCol = float3(0.58, 0.43, 0.26);
 
                 // pietra: chiazze, strati orizzontali un po' ondulati, polvere di sabbia sulle facce rivolte in su e in basso dove tocca terra, grana che muove la normale
-                float strata = sin((q.y + (bigV - 0.5) * 0.45) * 24.0);
+                float strata = sin((q.y + (bigV - 0.5) * (0.45 / ds)) * (24.0 * ds));
                 float3 stoneAlb = base * lerp(0.70, 1.24, bigV) * lerp(0.86, 1.14, lerp(0.5, fineV, fadeNear));
-                stoneAlb *= 1.0 - 0.11 * smoothstep(0.5, 1.0, strata) * fadeNear;
+                stoneAlb *= 1.0 - (0.11 + 0.15 * (1.0 - ds)) * smoothstep(0.5, 1.0, strata) * fadeNear;
                 // la polvere copre al piu' un terzo (il resto e' il colore della pietra: con un coprire del 60% tutti i sassi, rossi, scuri o chiari, venivano color crema); la pietra poi e' un poco
                 // piu' scura di quel che dicono i vertici (la luce radente la schiarisce molto sulle facce rivolte al sole)
                 float dust = smoothstep(0.50, 0.92, saturate(N.y) + (fineV - 0.5) * 0.5 + (bigV - 0.5) * 0.3) * 0.34;
                 dust = max(dust, (1.0 - smoothstep(0.08, 0.42, q.y + (bigV - 0.5) * 0.2)) * 0.30);
                 stoneAlb = lerp(stoneAlb, sandCol * (0.80 + 0.40 * bigV), dust) * 0.82;
+                // paving (only where the vertex alpha asks for it and the face looks up): slabs of 1.8 x 1.2 m in courses that break joint, each a little lighter or darker and warmer or cooler than
+                // its neighbours, with a dark joint that fades out as soon as it is thinner than a pixel; the slabs stay (at 300 m a slab is still twenty pixels wide)
+                if (_Paving > 0.5)          // a uniform branch: the thousands of props of the desert never pay for it
+                {
+                    float pm = saturate(input.pave) * smoothstep(0.90, 0.98, N.y) * stoneW;
+                    const float2 slab = float2(1.8, 1.2);
+                    float rowI = floor(q.z / slab.y);
+                    float2 pq = float2(q.x / slab.x + 0.5 * fmod(abs(rowI), 2.0), q.z / slab.y);
+                    float2 cell = floor(pq);
+                    float2 dj = min(frac(pq), 1.0 - frac(pq)) * slab;
+                    float jointD = min(dj.x, dj.y);
+                    float joint = (1.0 - smoothstep(0.02, 0.05 + pixelSize, jointD)) * saturate(1.0 - pixelSize * 6.0);
+                    float slabLum = lerp(0.76, 1.14, H21(cell + float2(rowI * 0.173, 3.1)));
+                    float3 slabTint = lerp(float3(0.96, 0.98, 1.04), float3(1.05, 1.00, 0.94), H21(cell.yx * 1.7 + 9.0));
+                    stoneAlb *= lerp(float3(1.0, 1.0, 1.0), slabLum * slabTint * (1.0 - 0.55 * joint), pm);
+                }
                 float3 gS = big.xyz * 0.5 + fine.xyz * 0.16 * fadeNear;
                 float3 NS = normalize(N - 0.30 * (gS - dot(gS, N) * N));
 
@@ -327,6 +363,11 @@ Shader "PryingEyes/DesertProp"
             #endif
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+                if (_Bounce > 0.001)          // a uniform branch: the light of the sunlit sand, on the faces that look down
+                {
+                    Light bounceLight = GetMainLight();
+                    color.rgb += albedo * bounceLight.color * (_Bounce * saturate(-Nd.y));
+                }
                 color.rgb *= CloudShade(P.xz);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord * HeightFog(P));
                 color.a = 1;

@@ -101,7 +101,11 @@ namespace PryingEyes.Deserto
             int nl = objStart.IndexOf('\n');
             Check("dalla scalinata la prima riga dell'obiettivo nomina il dungeon e da che parte sta", nl > 0 && objStart.Substring(0, nl).Contains("dungeon a "), objStart.Replace("\n", " / "));
             Check("quella riga sta nella larghezza della scritta", nl > 0 && nl <= 110, nl + " caratteri");
-            Check("la seconda riga dice dove sta il primo dungeon e come si riconosce sulla mappa", nl > 0 && objStart.Substring(nl).Contains("sud-sud-ovest un dungeon") && objStart.Substring(nl).Contains("arco rosso"), objStart.Replace("\n", " / "));
+            // con l'isola volante la seconda riga e' quella dell'isola (la corda che pende dal molo): il suggerimento del primo dungeon sta nel consiglio per la sabbia (-noisola)
+            bool onIsland = DesertIslandBody.Active;
+            string line2 = nl > 0 ? objStart.Substring(nl) : "";
+            Check(onIsland ? "la seconda riga dice come risalire all'isola (la corda)" : "la seconda riga dice dove sta il primo dungeon e come si riconosce sulla mappa",
+                nl > 0 && (onIsland ? line2.Contains("corda") : line2.Contains("sud-sud-ovest un dungeon") && line2.Contains("arco rosso")), objStart.Replace("\n", " / "));
             int second = nl > 0 ? System.Text.RegularExpressions.Regex.Replace(objStart.Substring(nl + 1), "<[^>]+>", "").Length : 999;
             Check("anche la seconda riga sta nella scritta (la fotografia la vide tagliata a 115 caratteri)", second <= 112, second + " caratteri");
 
@@ -211,7 +215,10 @@ namespace PryingEyes.Deserto
             godMode = true;
             p = pl.transform.position;
             Check("si rinasce nel deserto", pl.alive && DesertMode.Active && !DesertMode.Suspended && fd.InHub && !fd.InDungeon && fd.Desert != null && DesertTerrain.I != null && DesertSky.I != null);
-            Check("si rinasce in cima alla scalinata della cattedrale", Mathf.Abs(p.y) < 0.6f && Flat(p, new Vector3(18f, 0f, 2.2f)) < 3f, p.ToString("F1"));
+            // con l'isola volante si rinasce sul sagrato dell'isola (dov'e' adesso), senza -noisola in cima alla scalinata sulla sabbia
+            var homeIsland = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            Vector3 home = homeIsland != null ? homeIsland.SpawnWorld() : new Vector3(18f, 0f, 2.2f);
+            Check("si rinasce in cima alla scalinata della cattedrale (o sul sagrato dell'isola)", Mathf.Abs(p.y - home.y) < 0.6f && Flat(p, home) < 3f, p.ToString("F1") + " invece di " + home.ToString("F1"));
             Check("la morte costa meta' dei punti", gm.score == score1 - score1 / 20 * 10, $"{score1} -> {gm.score}");
             Check("il dungeon non e' vinto: resta da fare", !DesertMode.IsWon(s));
             Check("il seme e le cose prese sono quelli di prima", DesertMode.Seed == seed0 && DesertMode.Taken.Count >= taken0);

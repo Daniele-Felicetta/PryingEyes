@@ -100,6 +100,35 @@ namespace PryingEyes.Deserto
             g.transform.SetParent(root, false);
             g.AddComponent<MeshFilter>().sharedMesh = mesh;
             g.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            BraziersAndBanners(root);
+        }
+
+        /// <summary>The cathedral on the flying island: the same one, without the plinth and the stairs (the island's rock is under it, DesertIslandBody). What stood on the terrace stays: the four
+        /// corner turrets of the churchyard, the two braziers by the gate and the two banners. Built at the origin like the rest of the cathedral and carried to the island with it.</summary>
+        public static void BuildIsland(FloorInstance fi)
+        {
+            ShrineKit.Mats();
+            var root = new GameObject("Torrette, bracieri e stendardi").transform;
+            root.SetParent(fi.root.transform, false);
+            var st = FacadeKit.For(fi.plan.theme, true, 0);
+            var mb = new MeshBuilder();
+            var turrets = new List<(Vector3 centre, Vector3 size)>();
+            FloorBuilder.Turrets(fi.plan, fi.plan.rooms[HubPlan.Sagrato], 0f, st, mb, true, 2.6f, turrets);
+            foreach (var tt in turrets) Solid(root, "Torretta", tt.centre, tt.size);
+            var mesh = mb.ToMesh("Torrette", out var mats);
+            var g = new GameObject("Pietra");
+            g.transform.SetParent(root, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            g.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            BrazierFire.LocalSimulation = true;           // the flames move with the island: in the world's space they would stream behind it like a flag
+            BraziersAndBanners(root);
+            BrazierFire.LocalSimulation = false;
+        }
+
+        /// <summary>Two lit braziers at the top of the stairs (on the island, by the gate), and the two banners with the eye on iron poles on either side.</summary>
+        static void BraziersAndBanners(Transform root)
+        {
+            float xa = HubPlan.StairX0, xb = HubPlan.StairX1;
             // due bracieri in cima alla scalinata, accesi: si vede da lontano dove si scende, anche di notte
             foreach (float bx in new[] { xa + 0.6f, xb - 0.6f })
             {
@@ -178,10 +207,14 @@ namespace PryingEyes.Deserto
         {
             /// <summary>Il numero di sistemi di particelle che il fuoco monta (fiamma, nucleo, fumo, brace): la prova controlla che ci siano tutti e che girino.</summary>
             public const int Systems = 4;
+            /// <summary>On the flying island the particles live in the braziers' own space (set while they are built); everywhere else in the world's.</summary>
+            public static bool LocalSimulation;
             Material flameMat, smokeMat, sparkMat;
+            bool localSpace;
 
             void Awake()
             {
+                localSpace = LocalSimulation;
                 flameMat = Fx.Unlit(Fx.PuffTex(), true);
                 smokeMat = Fx.Unlit(Fx.PuffTex(), false);
                 sparkMat = Fx.Unlit(Fx.SparkTex(), true);
@@ -216,7 +249,7 @@ namespace PryingEyes.Deserto
                 var ps = go.AddComponent<ParticleSystem>();
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = ps.main;
-                main.loop = true; main.playOnAwake = false; main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.loop = true; main.playOnAwake = false; main.simulationSpace = localSpace ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(life0, life1);
                 main.startSpeed = new ParticleSystem.MinMaxCurve(speed0, speed1);
                 main.startSize = new ParticleSystem.MinMaxCurve(size0, size1);
@@ -290,8 +323,12 @@ namespace PryingEyes.Deserto
             if (!Fabbrica.Costruita("biblioteca_voti")) return;
             var plan = fi.plan;
             var rng = new Rng(plan.seed + 977 + Time.frameCount);
-            Biblioteca.Place(fi, plan, plan.rooms[HubPlan.Navata], rng);
-            Physics.SyncTransforms();
+            // on the flying island the cathedral is carried away from the origin, and the stands are placed in plan coordinates: it is brought back for the moment they are made
+            using (DesertIslandBody.WithHubAtOrigin(fi))
+            {
+                Biblioteca.Place(fi, plan, plan.rooms[HubPlan.Navata], rng);
+                Physics.SyncTransforms();
+            }
         }
     }
 }

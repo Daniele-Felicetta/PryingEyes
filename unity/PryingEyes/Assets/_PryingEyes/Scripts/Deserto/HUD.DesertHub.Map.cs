@@ -181,7 +181,7 @@ namespace PryingEyes
                 youRim.rectTransform.localRotation = rot; you.rectTransform.localRotation = rot;
 
                 // la cattedrale: un rombo d'oro dove sta, o una freccia d'oro sul bordo che dice da che parte
-                DesertWorld.CathedralCentre(out float hx, out float hz);
+                DesertHome.Centre(p, out float hx, out float hz);
                 float dx = hx - p.x, dz = hz - p.z;
                 var homeAt = new Vector2(dx * Scale, dz * Scale);
                 bool homeIn = Inside(homeAt);

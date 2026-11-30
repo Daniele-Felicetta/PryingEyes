@@ -76,6 +76,7 @@ namespace PryingEyes
         /// <summary>Teletrasporto, rinascita: lo scavalco in corso si interrompe (il chiamante rimette a posto il controller).</summary>
         void CancelMantle()
         {
+            if (OnRope) EndRope(RopeEnd.Cancel);
             if (Mantling) EndMantle(false);
             ClearGrapple();
             ResetParkour();

@@ -33,7 +33,7 @@ namespace PryingEyes
 
         public bool OnClimbWall => climbMove != ClimbMove.Free;
         public float ClimbWallYaw => Mathf.Atan2(-grip.normal.x, -grip.normal.z);
-        public bool ParkourHandsBusy => Swimming || Mantling || OnClimbWall || Gliding || transferTime > 0f || parkourStow > 0.3f;
+        public bool ParkourHandsBusy => Swimming || Mantling || OnClimbWall || OnRope || Gliding || transferTime > 0f || parkourStow > 0.3f;
         Vector3 ClimbEyeOffset => Swimming ? Vector3.zero :
             (-grip.normal * 0.075f - Vector3.up * 0.035f) * (parkourStow * (1f - WingAmount) * GameSettings.Motion);
 
@@ -346,13 +346,14 @@ namespace PryingEyes
         void DrawParkourHands(float dt)
         {
             bool attached = OnClimbWall;
-            bool busy = Swimming || Mantling || attached || Gliding || transferTime > 0f;
+            bool busy = Swimming || Mantling || attached || Gliding || transferTime > 0f || OnRope;
             parkourStow = Mathf.MoveTowards(parkourStow, busy ? 1f : 0f, dt / (busy ? 0.12f : 0.20f));
             swimHandsBlend = Mathf.MoveTowards(swimHandsBlend, Swimming ? 1f : 0f, dt * 5f);
             weapon.ParkourStow = parkourStow;
             weapon.ParkourHolding = busy;
             if (parkourStow <= 0f) { climbHands?.Hide(); return; }
             climbHands ??= ParkourHands.Build(cam, Seats.ViewLayer);
+            if (OnRope) { DrawRopeHands(dt); return; }
             if (Mantling) { climbHands?.Vault(mantleHand, mantleDir, mantleSide, MantleProgress, mantleVault, dt); return; }
             if (!attached && WingAmount > 0.02f) { climbHands?.Glide(WingAmount, WingsuitRoll, dt); return; }
             if (!attached && transferTime > 0f) { climbHands?.Leap(rightHandLeads, 1f - transferTime / TransferWindow, dt); return; }
@@ -367,6 +368,7 @@ namespace PryingEyes
         bool ParkourPrompt()
         {
             if (!DesertMode.Active) return false;
+            if (OnRope) return RopePrompt();
             if (OnClimbWall)
             {
                 hud?.SetPrompt(PadControls.Preferred ? "STICK  ARRAMPICATI  (CORSA: IN FRETTA)   /   STICK + A  SALTO" : "WASD  ARRAMPICATI  (MAIUSC: IN FRETTA)   /   DIREZIONE + SPAZIO  BALZO");

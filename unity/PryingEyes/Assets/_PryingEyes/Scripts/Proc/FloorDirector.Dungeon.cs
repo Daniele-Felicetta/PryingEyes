@@ -88,6 +88,7 @@ namespace PryingEyes.Proc
             DesertNav.Clear();
             if (DesertTerrain.I != null) Destroy(DesertTerrain.I.gameObject);
             if (DesertSky.I != null) Destroy(DesertSky.I.gameObject);
+            DesertIslandBody.I?.Suspend();          // the flying island waits where it is, with its men (the cathedral on it goes with the floor that replaces it)
             DesertMode.Suspend();
             yield return null;
             yield return null;          // il cielo rimette a posto la camera e la nebbia (OnDestroy) prima che il piano scelga le sue
@@ -134,9 +135,11 @@ namespace PryingEyes.Proc
             yield return null;
             // il deserto torna: si rifa' attorno a chi esce (davanti al cancello) o, dopo una morte, in cima alla scalinata della cattedrale
             var pl = gm.player;
-            Vector3 at = won ? run.outPos : new Vector3(18f, 0.06f, 2.2f);
+            var isl = DesertIslandBody.I;
+            Vector3 at = won ? run.outPos : isl != null ? isl.SpawnWorld() : new Vector3(18f, 0.06f, 2.2f);
             pl.Teleport(at);
             DesertMode.Resume();
+            isl?.Resume();
             var terrain = DesertTerrain.Create(pl.transform);
             DesertSky.Create(Camera.main);
             Desert = DesertDirector.Create(pl.transform, terrain);

@@ -152,6 +152,7 @@ namespace PryingEyes
         {
             ResetCheats();
             spawnPos = p;
+            spawnOnIsland = Deserto.DesertIslandBody.LocalIfOn(p);          // born on the flying island: the world place of the spawn moves with it (Respawn makes it again)
             if (cc == null) cc = GetComponent<CharacterController>();
             ResetSwimming();
             CancelMantle();
@@ -281,6 +282,7 @@ namespace PryingEyes
             {
                 if (Swimming || swimHandsBlend > 0f) ResetSwimming();
                 if (Mantling) EndMantle(false);
+                if (OnRope) EndRope(RopeEnd.Fall);
                 ResetSlide();
                 if (ThirdPersonView.Count > 0) ThirdPersonView.Suspend(this);
                 respawnT -= dt;
@@ -288,6 +290,7 @@ namespace PryingEyes
                 return;
             }
             bool inputEnabled = !GameMenu.Blocked;
+            if (Downed && OnRope) EndRope(RopeEnd.Fall);          // a hand that cannot hold lets go (the island's rope, PlayerController.Rope.cs)
             if (Downed) { DownedTick(dt, inputEnabled); if (!alive || !Downed) return; }
 
             // --- mouse look (camera faces +z at yaw 0; movement basis must match) ---
@@ -355,13 +358,15 @@ namespace PryingEyes
 #endif
             if (jumpPressed && !Swimming) jumpBuf = OnClimbWall ? 0.26f : 0.15f; else jumpBuf -= dt;
             if (Downed) { wantCrouch = true; sprintInput = false; wantSprint = false; jumpBuf = 0f; }      // a terra: niente corsa ne' salto
+            // la corda dell'isola volante (PlayerController.Rope.cs): il corpo va dove vanno le mani; se la lascia, da qui in poi si cammina o si cade come sempre
+            if (OnRope) RopeStep(dt, f, inputEnabled, sprintKey, jumpPressed);
 
             ReadGrapple(inputEnabled, jumpPressed, dt);
             bool grappleMovement = GrappleAttached;
             Vector3 hv = new Vector3(vel.x, 0, vel.z);
             bool jumpFromSlide = slide && jumpBuf > 0f && (cc.isGrounded || coyote > 0f);
             UpdateSlide(dt, !Downed && !Swimming && !wading && !CheatFlight && !grappleMovement &&
-                !Mantling && !OnClimbWall && !Gliding, cc.isGrounded, wantCrouch, sprintInput, hv.magnitude);
+                !Mantling && !OnClimbWall && !Gliding && !OnRope, cc.isGrounded, wantCrouch, sprintInput, hv.magnitude);
             // Non espandere la capsula se il soffitto impedisce di rialzarsi.
             if (!crouch && !slide && cc.height < heightStand - 0.01f)
             {
@@ -400,7 +405,7 @@ namespace PryingEyes
                 Vector3 flight = wish * wishAmount + Vector3.up * ((up ? 1f : 0f) - (down ? 1f : 0f));
                 vel = Vector3.ClampMagnitude(flight, 1f) * 12f;
             }
-            else if (Mantling || jumpFromSlide) { } // Preserve the entry velocity until the traversal moves the body.
+            else if (OnRope || Mantling || jumpFromSlide) { } // Preserve the entry velocity until the traversal moves the body (on the rope, the rope moves it).
             else if (slide) MoveSlide(hv, wish, wishAmount, dt);
             else if (cc.isGrounded)
             {
@@ -444,7 +449,7 @@ namespace PryingEyes
             }
 
             if (CheatFlight) MoveBody(dt);
-            else if (!Swimming && !grappleMovement)
+            else if (!Swimming && !grappleMovement && !OnRope)
             {
                 vel.y -= gravity * dt;
                 vel.y = Mathf.Max(vel.y, -22f);
@@ -481,11 +486,11 @@ namespace PryingEyes
                 }
             }
             // atterraggi del deserto: si sentono, la velocita' si porta dietro, dopo il salto dalla moto si rotola (PlayerController.Landing.cs)
-            LandingTick(dt, !CheatFlight && !Swimming && !grappleMovement && !Mantling && !OnClimbWall);
+            LandingTick(dt, !CheatFlight && !Swimming && !grappleMovement && !Mantling && !OnClimbWall && !OnRope);
 
             // --- lean: Q a sinistra, E a destra; non in corsa ne' in scivolata, non nei muri ---
             float leanWant = 0f;
-            if (inputEnabled && !Swimming && !slide && !wantSprint && !Downed && !OnClimbWall && !Gliding) leanWant = float.IsNaN(debugLean) ? (SeatInput.GetKey(KeyCode.E) || TouchControls.Held(TouchControls.Action.Right) ? 1f : 0f) - (SeatInput.GetKey(KeyCode.Q) || TouchControls.Held(TouchControls.Action.Left) ? 1f : 0f) : debugLean;
+            if (inputEnabled && !Swimming && !slide && !wantSprint && !Downed && !OnClimbWall && !Gliding && !OnRope) leanWant = float.IsNaN(debugLean) ? (SeatInput.GetKey(KeyCode.E) || TouchControls.Held(TouchControls.Action.Right) ? 1f : 0f) - (SeatInput.GetKey(KeyCode.Q) || TouchControls.Held(TouchControls.Action.Left) ? 1f : 0f) : debugLean;
             float room = leanWant != 0f ? LeanRoom(leanWant) : 1f;
             float leanTarget = leanWant * room;
             // se la testa e' gia' contro un muro rientra piu' in fretta
@@ -504,7 +509,7 @@ namespace PryingEyes
             IsSprinting = wantSprint && !slide && !grappleMovement && hs > 1f;
             IsCrouching = crouch || slide;
             float motion = GameSettings.Motion;
-            float bobAmp = (Swimming || Mantling || OnClimbWall ? 0f : crouch ? 0.45f : 1f)
+            float bobAmp = (Swimming || Mantling || OnClimbWall || OnRope ? 0f : crouch ? 0.45f : 1f)
                 * (1f - slideView) * (1f - weapon.ads * 0.8f) * Mathf.Min(1f, hs / 6f) * motion;
             bobPhase += dt * (4f + hs * 1.35f) * (cc.isGrounded ? 1f : 0.15f);
             // un passo per ogni ciclo del dondolio (bobY = sin(2*fase): un ciclo ogni pi greco di fase)
@@ -678,6 +683,7 @@ namespace PryingEyes
         void Respawn()
         {
             alive = true; Downed = false; hp = MaxHp; shield = 50f; reviveInv = sedT = 0f;
+            if (spawnOnIsland.HasValue && Deserto.DesertIslandBody.Active) spawnPos = Deserto.DesertIslandBody.I.WorldOf(spawnOnIsland.Value);
             SetSpawn(spawnPos);
             if (GameManager.proc) Proc.FloorDirector.I?.OnRespawn(); else yaw = Mathf.PI;
             pitch = 0f;

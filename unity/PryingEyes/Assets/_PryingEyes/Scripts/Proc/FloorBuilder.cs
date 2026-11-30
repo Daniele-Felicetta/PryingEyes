@@ -24,8 +24,14 @@ namespace PryingEyes.Proc
         /// <summary>Gli annessi costruiti (torri, cripte, giardini): vedi AnnexRuntime.cs.</summary>
         public readonly List<AnnexSite> annexSites = new List<AnnexSite>();
 
+        /// <summary>The frame the plan lives in when the floor does not stand at the origin: the flying island of the desert carries the cathedral (Scripts/Deserto/DesertIsland*.cs), so the
+        /// plan's coordinates are the world ones minus the position of this transform. Null (the usual case): plan and world are the same.</summary>
+        public Transform frame;
+        Vector3 Local(Vector3 world) => frame != null ? world - frame.position : world;
+
         public Room RoomAt(Vector3 p)
         {
+            p = Local(p);
             // sotto il pavimento c'e' al piu' la camera di una cripta, che puo' sporgere fuori dalla sala madre: conta come la sala madre
             if (p.y < -1.5f) { var below = plan.AnnexHostBelow(p.x, p.z); if (below != null) return below; }
             foreach (var r in plan.rooms)
@@ -35,14 +41,16 @@ namespace PryingEyes.Proc
         }
 
         /// <summary>Altezza del soffitto sopra il punto (per chi vola).</summary>
-        public float CeilingAt(Vector3 p)
+        public float CeilingAt(Vector3 world)
         {
-            if (p.y < -1.5f) { var crypt = plan.CryptAt(p.x, p.z); if (crypt != null) return crypt.FloorY + PlanAnnexGen.CryptHeight; }
-            var r = RoomAt(p);
-            if (r == null) return 3f;
+            Vector3 p = Local(world);
+            float lift = frame != null ? frame.position.y : 0f;       // the answer is a world height
+            if (p.y < -1.5f) { var crypt = plan.CryptAt(p.x, p.z); if (crypt != null) return lift + crypt.FloorY + PlanAnnexGen.CryptHeight; }
+            var r = RoomAt(world);
+            if (r == null) return lift + 3f;
             // all'aperto (giardino) il soffitto e' il cielo: una quota ragionevole per chi vola
-            if (!r.Contains(p.x, p.z)) return 6.5f;
-            return FloorBuilder.CeilHeight(r, p.x, p.z);
+            if (!r.Contains(p.x, p.z)) return lift + 6.5f;
+            return lift + FloorBuilder.CeilHeight(r, p.x, p.z);
         }
     }
 

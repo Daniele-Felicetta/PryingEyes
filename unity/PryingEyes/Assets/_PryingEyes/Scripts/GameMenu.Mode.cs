@@ -33,7 +33,7 @@ namespace PryingEyes
             Label(modePanel, "DescrizioneStandard", new Vector2(-380, -64), new Vector2(340, 190), 18, TextAnchor.UpperCenter,
                 "I piani sotto la cattedrale, divisi in rami: ondate di nemici, porte da comprare, un boss in fondo a ogni ramo. Si scende e si risale con il bottino. Anche in cooperativa e a schermo condiviso.", Dim, FontStyle.Normal);
             Label(modePanel, "DescrizioneDeserto", new Vector2(0, -64), new Vector2(340, 190), 18, TextAnchor.UpperCenter,
-                "Un deserto enorme, con il giorno e la notte. Scendi la scalinata della cattedrale: edifici interi e in rovina, torri altissime e catacombe con i boss. In giro armi comuni, punti, munizioni, medikit ed essenza. Anche in cooperativa e a schermo condiviso, fino a quattro.", Dim, FontStyle.Normal);
+                "Un deserto enorme, con il giorno e la notte. Da soli e a schermo condiviso la cattedrale è un'isola che vola, tirata dagli uomini che assoldi: a terra si scende con una corda. Torri altissime, catacombe con i boss. Anche in cooperativa, fino a quattro.", Dim, FontStyle.Normal);
             Label(modePanel, "DescrizionePista", new Vector2(380, -64), new Vector2(340, 190), 18, TextAnchor.UpperCenter,
                 "Gare in moto su un circuito disegnato a ogni partita: griglia, semaforo, giri e piazzamenti contro i piloti del computer. Fisica vera: inclinazione, gomme, frenata, impennate. In cooperativa fino a quattro, con la minimappa. Non a schermo condiviso.", Dim, FontStyle.Normal);
             MakeButton(modePanel, "Indietro", new Vector2(0, -250), ModeCancel);

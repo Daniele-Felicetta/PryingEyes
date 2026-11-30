@@ -89,12 +89,19 @@ namespace PryingEyes.Proc
             LightPool.Dim = 1f;
             exitOpen = false; lit = total = 0;
             bool desert = DesertMode.Active;
+            // the flying island carries the cathedral (Scripts/Deserto/DesertIslandBody.cs): the cathedral is made where its plan is the world's, as all the code that makes it expects, and carried up once done
+            var isl = desert && DesertIslandBody.Active ? DesertIslandBody.I : null;
             var plan = HubPlan.Build(Fabbrica.Costruita, desert);
             var faults = HubPlan.Validate(plan);
             if (faults.Count > 0) Debug.LogWarning("[PryingEyes] cattedrale: " + string.Join("; ", faults));
             float t0 = Time.realtimeSinceStartup;
+            if (isl != null) WallBuy.Capture = new List<WallBuy>();           // the panels of the armoury are made without a parent: they go up with it
             cur = FloorBuilder.Build(plan, null);
-            if (desert) { DesertCathedral.Build(cur); DesertCathedral.PlaceStations(cur); }      // basamento, scalinata, leggii e altare (Scripts/Deserto)
+            if (desert)
+            {
+                if (isl != null) DesertCathedral.BuildIsland(cur); else DesertCathedral.Build(cur);      // basamento e scalinata sulla sabbia, o le torri sull'isola; poi leggii e altare (Scripts/Deserto)
+                DesertCathedral.PlaceStations(cur);
+            }
             Physics.SyncTransforms();
             yield return null;
             if (desert) { DesertNav.Dirty(cur.bounds); Desert?.SetCathedral(cur); }      // la navmesh del deserto segue il giocatore e comprende la cattedrale (DesertNav.cs)
@@ -103,19 +110,27 @@ namespace PryingEyes.Proc
             if (desert) DesertSky.I?.Resync();          // ApplyLook ha scritto l'esposizione di una stanza: il cielo la riscrive
             Power.Reset(null);
             LightShafts.Build(cur);
-            StartCoroutine(RoomProbes.Bake(cur));
+            if (isl != null)
+            {
+                yield return RoomProbes.Bake(cur);            // le sonde si cuociono dove il piano e' il mondo; poi la cattedrale sale sull'isola
+                isl.Dock(cur, WallBuy.Capture);
+                WallBuy.Capture = null;
+                DesertNav.Dirty(cur.bounds);                  // e la sabbia all'origine dimentica che c'e' stata
+            }
+            else StartCoroutine(RoomProbes.Bake(cur));
             Seats.Players(everyone);
             // in cooperativa nel deserto ognuno nasce al suo posto sulla scalinata, a fianco degli altri (non sulla stessa mattonella)
             float slotShift = desert && Coop.Active ? (Coop.Slot - 1.5f) * 0.9f : 0f;
             for (int i = 0; i < everyone.Count; i++)
             {
                 var one = everyone[i];
-                // nel deserto si nasce in cima alla scalinata, a guardare la sabbia (yaw e' in radianti: pi greco = verso -z)
-                Vector3 spot = keepAt ?? (desert ? new Vector3(18f + slotShift, 0.06f, 2.2f) : new Vector3(HubPlan.SpawnX, 0.06f, HubPlan.SpawnZ));
+                // nel deserto si nasce in cima alla scalinata, a guardare la sabbia (yaw e' in radianti: pi greco = verso -z); sull'isola, sul sagrato, nel punto di casa dell'isola
+                Vector3 home = isl != null ? isl.SpawnWorld(slotShift) : new Vector3(18f + slotShift, 0.06f, 2.2f);
+                Vector3 spot = keepAt ?? (desert ? home : new Vector3(HubPlan.SpawnX, 0.06f, HubPlan.SpawnZ));
                 if (desert && keepAt.HasValue)
                 {
                     // una ricostruzione lascia dove si era, ma la rinascita resta in cima alla scalinata: dopo una morte non ci si ritrova in fondo alla navata
-                    one.SetSpawn(SideBySide(new Vector3(18f + slotShift, 0.06f, 2.2f), Vector3.forward, i, everyone.Count));
+                    one.SetSpawn(SideBySide(home, Vector3.forward, i, everyone.Count));
                     one.Teleport(SideBySide(spot, Vector3.forward, i, everyone.Count));
                 }
                 else one.SetSpawn(SideBySide(spot, Vector3.forward, i, everyone.Count));

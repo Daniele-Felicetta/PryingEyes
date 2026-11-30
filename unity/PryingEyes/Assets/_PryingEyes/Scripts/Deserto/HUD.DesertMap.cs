@@ -163,7 +163,7 @@ namespace PryingEyes
             for (; n < dmEnemyRims.Count; n++) if (dmEnemyRims[n].gameObject.activeSelf) dmEnemyRims[n].gameObject.SetActive(false);
 
             // la strada di casa sul bordo, se la cattedrale non e' nella finestra
-            DesertWorld.CathedralCentre(out float hx, out float hz);
+            DesertHome.Centre(p, out float hx, out float hz);
             float dx = hx - p.x, dz = hz - p.z, lim = DesertMapGen.WindowSize * 0.5f - 14f;
             bool outside = (Mathf.Abs(dx) > lim || Mathf.Abs(dz) > lim) && pl.alive;
             if (dmHome.gameObject.activeSelf != outside) { dmHome.gameObject.SetActive(outside); dmHomeRim.gameObject.SetActive(outside); }
