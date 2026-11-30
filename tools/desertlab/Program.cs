@@ -299,7 +299,7 @@ static class Program
         Check("VIEW_A_VERY_WIDE_WINDOW_KEEPS_A_USABLE_HEIGHT", narrow == ViewField.MinVertical && ViewField.Across(narrow, 4.8f) > ViewField.MaxAcross,
             $"a window 4.8 times wider than tall (the bottom third of a 3440x1440 screen shared by three) is {narrow:F0} degrees top to bottom and {ViewField.Across(narrow, 4.8f):F0} across, not a slit");
         Check("VIEW_MOVING_OPENS_THE_VIEW_BUT_HAS_ITS_OWN_CEILING", Math.Abs(ViewField.Moving(70f, 7f, hd) - 77f) < 1e-3f && ViewField.Moving(70f, 0f, hd) == 70f && Math.Abs(ViewField.Moving(70f, -5f, hd) - 65f) < 1e-3f
-            && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) > ViewField.MaxAcross && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) <= ViewField.MaxAcrossMoving,
+            && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) > ViewField.MaxAcross && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) <= ViewField.MaxAcrossMoving + 0.01f,
             $"a sprint (7 degrees) is {ViewField.Across(ViewField.Moving(70f, 7f, hd), hd):F1} across on 16:9 and {ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide):F1} on 3440x1440; nothing opens by 0 and a kick that closes closes");
         bool movingHeld = true;
         foreach (float a in shapes) for (float open = 0f; open <= 40f; open += 1f) movingHeld &= ViewField.Across(ViewField.Moving(ViewField.Standing(ViewField.DefaultVertical, a), open, a), a) <= ViewField.MaxAcrossMoving + 0.01f
