@@ -165,7 +165,7 @@ namespace PryingEyes.Pista
 
             TickFx(dt, speed);
             fov = Mathf.Lerp(fov, tFov, 1f - Mathf.Exp(-3f * dt));
-            cam.fieldOfView = fov;
+            cam.fieldOfView = ViewField.Held(fov, cam.aspect, ViewField.MaxAcrossMoving);       // a very wide monitor does not stretch the edges past the ceiling the foot camera has
             cam.transform.SetPositionAndRotation(pos, rot);
         }
     }

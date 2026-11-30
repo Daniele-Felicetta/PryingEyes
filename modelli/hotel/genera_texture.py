@@ -401,6 +401,8 @@ def damasco(n=1024):
     leggermente sbiadita e consumata. Le macchie grandi le fanno le decalcomanie (non si ripetono)."""
     rng = np.random.default_rng(41)
     y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
+    x += (perlin(n, 32, rng, cells_y=47) + 0.45 * perlin(n, 121, rng)) * 0.009
+    y += (perlin(n, 46, rng, cells_y=30) + 0.45 * perlin(n, 117, rng)) * 0.009
 
     def local(cx, cy):
         u = np.abs(((x - cx + 0.5) % 1.0) - 0.5)       # simmetria a specchio
@@ -448,7 +450,8 @@ def damasco(n=1024):
     m |= np.minimum(lx, 0.5 - lx) < 0.004
     m = blur(m.astype(F), 1)                           # bordo antialias
 
-    paper = fbm(n, 32, 3, rng)
+    tooth = perlin(n, 194, rng, cells_y=256)
+    paper = fbm(n, 32, 3, rng) + tooth * 0.55
     fade_ = fbm(n, 2, 4, rng)
     # bordeaux tendente al marrone: con la luce calda delle applique un rosso puro diventava rosso fuoco
     ground = col((0.35, 0.13, 0.10), n)
@@ -456,11 +459,9 @@ def damasco(n=1024):
     base = lerp(ground, figure, m)
     base = lerp(base, col((0.42, 0.20, 0.18), n), smooth(0.45, 0.8, fade_) * 0.35)   # sbiadito
     base *= (0.92 + 0.16 * paper)[..., None]
-    wear = scratches(n, 120, rng, (0.02, 0.08), 1)
-    base = lerp(base, col((0.55, 0.45, 0.35), n), wear * 0.25)
-    h = m * 0.6 + (paper - 0.5) * 0.15
+    h = m * 0.26 + (paper - 0.5) * 0.17
     smooth_ = np.where(m > 0.5, 0.18, 0.42) - (paper - 0.5) * 0.1      # fondo satinato, motivo vellutato
-    save("damasco", base, normals(blur(h, 1), 3.0), np.zeros((n, n), F), 1 - m * 0.08, smooth_)
+    save("damasco", base, normals(h, 3.0), np.zeros((n, n), F), 1 - m * 0.08, smooth_)
 
 
 def noce(n=1024):
@@ -473,13 +474,12 @@ def noce(n=1024):
     rings = rings ** 2.2                                           # linee scure sottili, legno chiaro largo
     fibers = perlin(n, 3, rng, cells_y=300) * 0.5 + 0.5            # pori in fila
     tone = fbm(n, 2, 4, rng)                                       # tavole un po' diverse
-    g = np.clip(0.55 - rings * 0.35 + (fibers - 0.5) * 0.25 + (tone - 0.5) * 0.3, 0, 1)
+    pores = smooth(0.20, 0.48, perlin(n, 48, rng, cells_y=310))
+    g = np.clip(0.60 - rings * 0.52 + (fibers - 0.5) * 0.72 + (tone - 0.5) * 0.34 - pores * 0.22, 0, 1)
     base = lerp(col((0.075, 0.042, 0.022), n), col((0.20, 0.115, 0.06), n), g)
-    scr = scratches(n, 250, rng, (0.02, 0.1), 1)
-    base = lerp(base, col((0.30, 0.20, 0.12), n), scr * 0.4)
-    h = g * 0.3 - scr * 0.1
-    smooth_ = 0.58 - scr * 0.3 - (1 - g) * 0.08
-    save("noce", base, normals(h, 4.0), np.zeros((n, n), F), np.ones((n, n), F), smooth_)
+    h = (fibers - 0.5) * 0.13 - pores * 0.11 - rings * 0.11
+    smooth_ = 0.58 - pores * 0.20 - (1 - g) * 0.08
+    save("noce", match_luminance(base, 0.0837), normals(h, 4.0), np.zeros((n, n), F), 1 - pores * 0.12, smooth_)
 
 
 def intonaco(n=1024):
@@ -523,7 +523,7 @@ def moquette(n=1024):
     rng = np.random.default_rng(53)
     y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
     u, v = (x * 2) % 1.0 - 0.5, (y * 2) % 1.0 - 0.5          # 4 medaglioni per tessera
-    r = np.hypot(u, v)
+    r = np.hypot(u, v) + perlin(n, 57, rng) * 0.014 + perlin(n, 190, rng) * 0.007
     ang = np.arctan2(v, u)
     petals = 0.16 + 0.05 * np.cos(4 * ang)
     med = 1 - smooth(petals - 0.006, petals + 0.006, r)
@@ -531,13 +531,14 @@ def moquette(n=1024):
     ringm = np.exp(-((r - 0.24) / 0.008) ** 2)
     diag = np.exp(-(((np.abs(u) - np.abs(v))) / 0.01) ** 2) * smooth(0.27, 0.29, r) * (1 - smooth(0.47, 0.5, np.maximum(np.abs(u), np.abs(v))))
     pattern = np.clip(med - med_in * 0.7 + ringm + diag * 0.6, 0, 1)
-    pile = perlin(n, 256, rng) * 0.5 + 0.5
-    wear = smooth(0.45, 0.8, fbm(n, 2, 5, rng))
-    base = lerp(col((0.32, 0.035, 0.05), n), col((0.42, 0.28, 0.10), n), pattern * 0.85)
-    base = lerp(base, col((0.40, 0.22, 0.20), n), wear * 0.35)
+    pile = 0.5 + perlin(n, 256, rng, cells_y=190) * 0.48 + perlin(n, 360, rng) * 0.23
+    wear = smooth(0.43, 0.74, perlin(n, 6, rng, cells_y=2) * 0.5 + fbm(n, 3, 4, rng) * 0.65)
+    base = lerp(col((0.32, 0.035, 0.05), n), col((0.42, 0.28, 0.10), n), pattern * (0.85 - wear * 0.36))
+    base = lerp(base, col((0.40, 0.22, 0.20), n), wear * 0.29)
     base *= (0.85 + 0.3 * pile)[..., None]
-    h = pile * 0.5 + pattern * 0.15 - wear * 0.2
-    save("moquette", base, normals(h, 2.5), np.zeros((n, n), F), np.full((n, n), 0.95, F), 0.06 + wear * 0.08)
+    h = pile * (0.55 - wear * 0.31) + pattern * 0.11 - wear * 0.11
+    save("moquette", match_luminance(base, 0.1253), normals(h, 2.5), np.zeros((n, n), F),
+         np.full((n, n), 0.95, F), 0.06 + wear * 0.08)
 
 
 def ottone(n=512):
@@ -578,19 +579,17 @@ def velluto(n=512):
     save("velluto", base, normals(h, 2.0), np.zeros((n, n), F), np.ones((n, n), F), 0.12 + crush * 0.12)
 
 
-def cuoio(n=512):
-    """Cuoio di valigie e rivestimenti: grana a cellette, pieghe lunghe e usura; marrone."""
-    rng = np.random.default_rng(73)
-    d1, d2, _ = voronoi(n, 44, rng)
-    grain = smooth(0.0, 0.16, d2 - d1)                      # i bordi delle cellette sono solchi
-    wear = smooth(0.55, 0.85, fbm(n, 3, 5, rng))
-    creases = 1 - smooth(0.0, 0.03, np.abs(perlin(n, 5, rng)))
-    base = lerp(col((0.28, 0.15, 0.075), n), col((0.46, 0.30, 0.17), n), wear * 0.7)
-    base = base * (0.8 + 0.2 * grain[..., None])
-    base = lerp(base, col((0.14, 0.07, 0.04), n), creases * 0.5)
-    h = grain * 0.25 - creases * 0.15 + (fbm(n, 24, 3, rng) - 0.5) * 0.1
-    smooth_ = 0.34 + wear * 0.28 - creases * 0.12 + (grain - 0.5) * 0.1
-    save("cuoio", base, normals(h, 2.8), np.zeros((n, n), F), 1 - (1 - grain) * 0.3, smooth_)
+def cuoio(n=1024):
+    """Luggage leather from a GPT Image tile, with relief limited to the fine grain."""
+    source = Path(__file__).resolve().parent / "materials" / "cuoio_scan.png"
+    with Image.open(source) as scan:
+        base = np.asarray(scan.convert("RGB").resize((n, n), Image.Resampling.LANCZOS), dtype=F) / 255
+    base = match_luminance(base, 0.1708)
+    lum = base @ np.array((0.2126, 0.7152, 0.0722), dtype=F)
+    grain = blur(lum, 1) - blur(lum, 5)
+    wear = smooth(0.145, 0.195, blur(lum, 8))
+    ao = 1 - np.clip(-grain * 2.5, 0, 0.12)
+    save("cuoio", base, normals(grain, 5.4), np.zeros((n, n), F), ao, 0.34 + 0.15 * wear)
 
 
 def guanto(n=512):

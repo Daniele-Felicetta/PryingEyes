@@ -41,8 +41,8 @@ split screen.
 The parts cover the window exactly, with no gaps and no overlaps (`SplitScreen.ViewOf`, used as `Camera.rect`): on 1920x1080 two players
 get 960x1080 each, three get 960x540, 960x540 and 1920x540, four get 960x540 each. Two black lines of 3 pixels mark the borders. Each HUD is
 the normal one, laid out for 1280x720 and scaled to fit its part (`min(width / 1280, height / 720)`), so the reading size follows the part and
-not the window. The vertical field of view is the player's setting; in a part much wider than tall it is shortened so that the horizontal
-angle never passes 125 degrees (`SplitScreen.FovFor`). The window can be resized; the parts follow.
+not the window. The vertical field of view is the player's setting; in a part wider than about 1.9 to 1 (at the default setting) it is shortened so that the horizontal
+angle never passes 105 degrees (`ViewField.Standing`, the ceiling of the whole game: [../game/display-and-menu.md](../game/display-and-menu.md)) and the height never falls below 45 degrees. The window can be resized; the parts follow.
 
 ## Several monitors
 
@@ -166,8 +166,8 @@ silences only the reader's controller, `GrimoireUI` keeps one book per seat unde
 that seat's rectangle), and the reader's IMGUI minimap is hidden while the others' stay.
 
 Code (`Assets/_PryingEyes/Scripts/`): `Coop/Seats.cs` (seat, context swap, helpers), `Coop/Seats.Rig.cs` (birth of seats 2 to 4, layout, HUD
-placement, borders), `Coop/SeatInput.cs`, `Coop/SeatTarget.cs`, `Coop/SplitScreen.cs` (pure rules: layout, controller assignment, field of view,
-start), `Coop/SplitScreen.Monitors.cs` and `Coop/WinWindows.cs` (monitors and the Windows windows), `PadControls.cs` (XInput and the
+placement, borders), `Coop/SeatInput.cs`, `Coop/SeatTarget.cs`, `Coop/SplitScreen.cs` (pure rules: layout, controller assignment,
+start; the field of view is `Rules/View/ViewField.cs`), `Coop/SplitScreen.Monitors.cs` and `Coop/WinWindows.cs` (monitors and the Windows windows), `PadControls.cs` (XInput and the
 channels), `GameMenu.Split.cs` (panel, pause and leave texts), `SeatsTest.cs` and `SplitScreenTest.cs`.
 About fifty other files wrap an entry point or ask for "every player": `Enemy*`, `FloorDirector`, `RoundDirector`, `Drops`, `DropPickup`,
 `Equipment`, `Mine`, `Barrels`, `Chandeliers`, `HUD*`, `PlayerController`, `Weapon*`, `Fx`, `LightPool`, `Power` and others. The split screen

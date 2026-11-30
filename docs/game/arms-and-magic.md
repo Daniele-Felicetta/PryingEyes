@@ -223,7 +223,11 @@ of its hot reds, which glow).
   sleeve reaches the glove's cuff wherever the hand holds the weapon.
 - **The body moves the shoulders** (`ArmRig.BodyMotion`): breathing lifts both shoulders, walking swings them alternately forward and
   back with the step, the recoil pushes the right shoulder back and the left follows a little. The shoulders move with the torso and
-  the weapon with the hands: elbows and wrists live on what lies between. The left hand regrips the handguard every 4-8 seconds and
+  the weapon with the hands: elbows and wrists live on what lies between. The step is the player's own (`PlayerController.bobPhase`,
+  the phase that also bobs the camera and times the footsteps): the swing of the shoulders, the dip of both and the weapon's sway
+  all read it, so the weapon falls and rises once per step, a quarter of a step behind the head, and never drifts against the footsteps
+  (before 0.10.3 it swayed on a clock of its own, at about half of the head's rate at a walk and a third at a run, so it never agreed
+  with the head or with the feet, like a hand that does not belong to the body; `-feeltest` fits the weapon's height against the step phase). The left hand regrips the handguard every 4-8 seconds and
   tightens at every shot (`OffHand.Idle`); the right fingers tighten with the recoil.
 - **Realistic hold** (every weapon but the knives, `Weapon.RealHold`; `-presavecchia` brings back the old one): the weapon at human
   distance (the rifle's right hand 31 cm from the eye instead of 63), the torso turned like a shooter's (35 degrees with long guns, 25
@@ -418,7 +422,7 @@ stop the game and takes at most 88% of the window.
   its colour on the mannequin's right hand while it lasts and that weapon is in hand (see
   [../multiplayer/README.md](../multiplayer/README.md)).
 - The gestures were authored by numbers and checked on photographs, not motion-captured.
-- The view model shares the world camera's field of view (75 degrees by default), so a forearm reaching forward 30 cm from the eye
+- The view model shares the world camera's field of view (70 degrees from top to bottom by default, 57 on a 3440x1440 screen where the ceiling of 105 degrees across shortens it, and a weapon looks 28 % bigger there), so a forearm reaching forward 30 cm from the eye
   looks large.
 - Aiming on the four straight-stock weapons (`lv_predicatore`, `bolt_rosario`, `sg_cappellano`, `sg_breacher12`): the right hand's
   modelled hold on the stock asks the forearm for 130-170 degrees of rotation (a real one gives about 90), and no elbow keeps both the

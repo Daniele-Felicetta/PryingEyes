@@ -17,6 +17,7 @@ from mathutils import Vector, Matrix, noise
 from math import sin, cos, pi, radians, sqrt
 
 DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, DIR)
 OUT = os.path.join(DIR, 'arredi')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 
@@ -172,9 +173,10 @@ def tube(bm, pts, radii, segs=10, n=40):
 # ----------------------------------------------------------------------------- oggetti e materiali
 ROLE = {   # nome del ruolo -> colore/metallo/ruvidezza per le anteprime (in Unity li sostituisce HotelBuilder)
     'A_velluto': ((0.10, 0.30, 0.22), 0.0, 0.85), 'A_noce': ((0.17, 0.09, 0.045), 0.0, 0.38),
+    'A_velluto_v': ((0.09, 0.30, 0.25), 0.0, 0.85), 'A_intarsio': ((0.31, 0.22, 0.08), 0.0, 0.44),
     'A_ottone': ((0.72, 0.52, 0.17), 1.0, 0.32), 'A_marmo': ((0.80, 0.78, 0.74), 0.0, 0.15),
     'A_cuoio': ((0.30, 0.15, 0.07), 0.0, 0.5), 'A_vaso': ((0.50, 0.26, 0.16), 0.0, 0.8),
-    'A_terra': ((0.06, 0.045, 0.03), 0.0, 1.0), 'A_foglia': ((0.22, 0.20, 0.07), 0.0, 0.7),
+    'A_terra': ((0.06, 0.045, 0.03), 0.0, 1.0), 'A_foglia': ((0.08, 0.24, 0.075), 0.0, 0.65),
     'A_paralume': ((0.95, 0.80, 0.55), 0.0, 0.9), 'A_vetro': ((0.8, 0.9, 0.9), 0.0, 0.05),
     'A_scuro': ((0.03, 0.03, 0.035), 0.0, 0.6), 'A_fondo': ((0.04, 0.09, 0.06), 0.0, 0.95),
     'A_quadrante': ((0.82, 0.78, 0.66), 0.0, 0.5),
@@ -197,6 +199,12 @@ def material(role):
         bs.inputs['Emission Strength'].default_value = 2.0
     if role == 'A_vetro':
         bs.inputs['Transmission Weight'].default_value = 1.0
+    if role == 'A_intarsio':
+        tex = m.node_tree.nodes.new('ShaderNodeTexImage')
+        tex.image = bpy.data.images.load(os.path.join(DIR, '..', '..', 'unity', 'PryingEyes',
+                                                    'Assets', '_PryingEyes', 'Textures', 'Hotel', 'intarsio_banco_base.png'),
+                                         check_existing=True)
+        m.node_tree.links.new(tex.outputs['Color'], bs.inputs['Base Color'])
     _mats[role] = m
     return m
 
@@ -266,91 +274,53 @@ class Asset:
 
 
 # ----------------------------------------------------------------------------- divano e poltrona chesterfield
-def tufted_pad(bm, c, s, r, ncols, rows_z, depth=0.034, side=+1, margin=0.07, res=0.014):
-    """Imbottitura a bottoni a rombi sul lato +Y (o -Y): maglia suddivisa, con affossamenti ai bottoni e pieghe lungo le
-    diagonali che li uniscono. Ritorna le posizioni dei bottoni (in coordinate del mondo)."""
-    verts = rounded_grid(bm, c, s, r, nx=max(24, int(s[0] / res)), ny=6, nz=max(16, int(s[2] / res)))
-    hx, hz = s[0] / 2 - margin, s[2] / 2 - margin
-    pts = []
-    for ri, zr in enumerate(rows_z):
-        n = ncols if ri % 2 == 0 else ncols - 1
-        for ci in range(n):
-            x = -hx + (2 * hx) * ((ci + (0.5 if ri % 2 else 0.0)) / (ncols - 1))
-            pts.append((x, zr))
-    segs = []
-    # collegamenti diagonali: punti vicini in colonna alternata
-    step_x = (2 * hx) / (ncols - 1) / 2.0
-    step_z = abs(rows_z[1] - rows_z[0]) if len(rows_z) > 1 else 0.2
-    for i, (x0, z0) in enumerate(pts):
-        for j in range(i + 1, len(pts)):
-            x1, z1 = pts[j]
-            if abs(abs(x1 - x0) - step_x) < 1e-3 and abs(abs(z1 - z0) - step_z) < 1e-3:
-                segs.append(((x0, z0), (x1, z1)))
-    cx, cy, cz = c
-    for v in verts:
-        local = v.co - Vector(c)
-        if side * local.y < s[1] / 2 * 0.55:
-            continue
-        x, z = local.x, local.z
-        # dentro i bordi arrotondati l'effetto sfuma
-        edge = smoothstep(0.0, 0.07, min(s[0] / 2 - abs(x), s[2] / 2 - abs(z)))
-        d = 0.0
-        for (px, pz) in pts:
-            dd = (x - px) ** 2 + (z - pz) ** 2
-            if dd < 0.03:
-                d -= depth * math.exp(-dd / (2 * 0.020 ** 2))
-        for (a, b) in segs:
-            ax, az = a
-            bx, bz = b
-            vx, vz = bx - ax, bz - az
-            L2 = vx * vx + vz * vz
-            t = max(0.0, min(1.0, ((x - ax) * vx + (z - az) * vz) / L2))
-            dd = (x - (ax + t * vx)) ** 2 + (z - (az + t * vz)) ** 2
-            if dd < 0.0030:
-                d -= depth * 0.50 * math.exp(-dd / (2 * 0.013 ** 2)) * (0.65 + 0.35 * sin(pi * t))
-        # rigonfiamento tra i bottoni: effetto cuscino
-        bulge = 0.016 * (1 - (2 * x / s[0]) ** 4)
-        v.co.y += side * (d + bulge) * edge
-    return [(Vector((cx + x, cy + side * (s[1] / 2 - depth * 1.0), cz + z))) for x, z in pts]
+def deco_seating(name, width, depth, height, seats):
+    from arredi5_lib import Asset5, cushion, rect_loop, round_profile, sweep
 
+    asset = Asset5(name)
+    asset.WITH_LODS = 'build' in ARGS
+    velvet, lacquer, brass = (asset.bm(role) for role in ('A_velluto_v', 'A_lacca', 'A_ottone'))
+    # Visible underframe and sloping open arms distinguish the silhouette from a Chesterfield.
+    box(lacquer, V(0, 0, 0.287), V(width - 0.09, depth - 0.08, 0.122), bevel=0.042, seg=4)
+    edge = rect_loop(0, 0, 0.309, (width - 0.09) / 2, (depth - 0.08) / 2, 0.095)
+    sweep(brass, edge, round_profile(0.007, 6), closed=True)
+    for sign in (-1, 1):
+        x = sign * (width / 2 - 0.056)
+        for y in (-depth * 0.34, depth * 0.34):
+            heel = V(x + sign * 0.018, y * 1.15, 0.011)
+            knee = V(x, y, 0.27)
+            cyl(lacquer, heel, knee, 0.040, 12)
+            cyl(brass, V(heel.x, heel.y, 0), heel.lerp(knee, 0.20), 0.043, 12)
+        arm = [V(x, depth * 0.41, 0.38), V(x, depth * 0.40, 0.56), V(x, depth * 0.23, 0.65),
+               V(x, -depth * 0.10, 0.66), V(x, -depth * 0.36, 0.72)]
+        tube(lacquer, arm, [0.041, 0.044, 0.034], segs=12, n=18)
+        sweep(brass, [p + V(sign * 0.038, 0, 0.008) for p in arm],
+              round_profile(0.008, 6), ref=V(1, 0, 0))
 
-def chesterfield(name, W, D=0.95, arm_w=0.22, ncols=6, back_h=0.88, arm_h=0.68):
-    A = Asset(name)
-    vel, wood = A.bm('A_velluto'), A.bm('A_noce')
-    seat_top = 0.48
-    # struttura imbottita
-    box(vel, V(0, 0, 0.245), V(W - 0.02, D - 0.02, 0.27), bevel=0.04, seg=4)
-    # cuscino del sedile: piu' soffice e rigonfio al centro
-    sw, sd = W - 2 * arm_w + 0.02, D - 0.30
-    rounded_grid(vel, V(0, 0.07, seat_top - 0.065), V(sw, sd, 0.14), 0.065, nx=36, ny=16, nz=6)
-    # schienale a bottoni
-    back_t = 0.25
-    bw = W - 2 * arm_w + 0.06
-    by = -D / 2 + back_t / 2 + 0.01
-    bz0, bz1 = 0.36, back_h
-    hh = bz1 - bz0
-    rows = [-0.30 * hh, 0.0, 0.30 * hh]            # righe di bottoni, relative al centro dell'imbottitura
-    pts = tufted_pad(vel, V(0, by, (bz0 + bz1) / 2), V(bw, back_t, bz1 - bz0), 0.07, ncols, rows, depth=0.042, side=+1)
-    # braccioli a rotolo, con la fronte tonda e il bottone al centro
-    for sx in (-1, 1):
-        ax = sx * (W / 2 - arm_w / 2)
-        rr = 0.142
-        zc = arm_h - rr
-        box(vel, V(ax, 0, (zc + 0.10) / 2), V(arm_w, D - 0.02, zc - 0.10), bevel=0.02, seg=3)
-        lathe(vel, [(0.0, -(D - 0.02) / 2), (rr * 0.95, -(D - 0.02) / 2 + 0.01), (rr, -(D - 0.02) / 2 + 0.05), (rr, (D - 0.02) / 2 - 0.05),
-                    (rr * 0.98, (D - 0.02) / 2 - 0.012), (rr * 0.78, (D - 0.02) / 2 + 0.014), (rr * 0.5, (D - 0.02) / 2 + 0.03), (0.0, (D - 0.02) / 2 + 0.035)],
-              c=V(ax, 0, zc), segs=32, axis='Y')
-        sphere(vel, V(ax, (D - 0.02) / 2 + 0.034, zc), 0.019, 12)
-        # bottoni sul retro e sul fianco
-        sphere(vel, V(ax, -(D - 0.02) / 2 - 0.004, zc), 0.019, 12)
-    for p in pts:
-        sphere(vel, p + V(0, 0.003, 0), 0.016, 10)
-    # piedini torniti
-    foot = [(0.032, 0.0), (0.050, 0.012), (0.036, 0.032), (0.028, 0.050), (0.046, 0.080), (0.060, 0.098), (0.055, 0.112)]
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            lathe(wood, foot, c=V(sx * (W / 2 - 0.13), sy * (D / 2 - 0.13), 0.0), segs=20)
-    return A
+    seat_width = (width - 0.25) / seats
+    for i in range(seats):
+        x = (i - (seats - 1) / 2) * seat_width
+        cushion(velvet, V(x, 0.046, 0.403), (seat_width - 0.014, depth - 0.24, 0.137), 0.052,
+                nx=10, ny=10, nz=3, crown=0.024, wrinkle=0.006, seed=i)
+
+    # Fan-shaped back with individual flutes and a stepped crest in plan and elevation.
+    flutes = 11 if seats == 3 else 7
+    span = (width - 0.18) / flutes
+    low = 0.434
+    by = -depth / 2 + 0.126
+    box(lacquer, V(0, by - 0.045, 0.55), V(width - 0.19, 0.126, 0.32), bevel=0.034, seg=3)
+    for i in range(flutes):
+        u = (2 * i + 1) / flutes - 1
+        high = height - 0.036 * round(abs(u) * 4)
+        center = V(u * (width - 0.18) / 2, by + 0.095 * u * u, (low + high) / 2)
+        verts = rounded_grid(velvet, center, V(span + 0.018, 0.181, high - low), min(span * 0.4, 0.068),
+                             nx=6, ny=4, nz=8)
+        for vert in verts:
+            t = (vert.co.z - low) / (high - low)
+            vert.co.x += u * 0.035 * t
+            vert.co.y += (0.028 - 0.070 * t) * (1 - 0.45 * abs(u))
+
+    return asset
 
 
 # ----------------------------------------------------------------------------- tavolino
@@ -384,38 +354,61 @@ def tavolino():
 
 
 # ----------------------------------------------------------------------------- banco della reception
-def banco(L=4.0):
-    A = Asset('arr_banco')
-    wood, brass, marble = A.bm('A_noce'), A.bm('A_ottone'), A.bm('A_marmo')
-    Dp, H = 1.04, 1.12
-    # basamento e corpo
-    box(wood, V(0, 0, 0.07), V(L - 0.02, Dp + 0.06, 0.14), bevel=0.012)
-    box(wood, V(0, 0, 0.14 + (H - 0.14 - 0.1) / 2), V(L - 0.08, Dp, H - 0.14 - 0.10), bevel=0.01)
-    # cornice sotto il piano
-    box(wood, V(0, 0.01, H - 0.07), V(L - 0.02, Dp + 0.08, 0.06), bevel=0.014)
-    box(wood, V(0, 0.015, H - 0.12), V(L - 0.04, Dp + 0.05, 0.05), bevel=0.01)
-    # pannelli in rilievo con cornici sul lato clienti (+Y)
-    n = 4
-    pw = (L - 0.2) / n
-    for i in range(n):
-        cx = -L / 2 + 0.1 + pw * (i + 0.5)
-        box(wood, V(cx, Dp / 2 + 0.01, 0.62), V(pw - 0.14, 0.03, 0.78), bevel=0.012)
-        # cornice a bordo + riquadro interno
-        box(wood, V(cx, Dp / 2 + 0.022, 0.62), V(pw - 0.22, 0.014, 0.66), bevel=0.006)
-        # medaglione d'ottone al centro del pannello
-        lathe(brass, [(0.0, 0.0), (0.060, 0.0), (0.066, 0.006), (0.05, 0.016), (0.018, 0.02), (0.0, 0.02)], c=V(cx, Dp / 2 + 0.03, 0.62), segs=24, axis='Y')
-    # lesene scanalate tra i pannelli
-    for i in range(n + 1):
-        cx = -L / 2 + 0.1 + pw * i
-        lathe(wood, [(0.06, 0.16), (0.066, 0.17), (0.058, 0.20), (0.058, 0.96), (0.066, 0.99), (0.075, 1.0)], c=V(cx, Dp / 2 + 0.03, 0.0), segs=18)
-    # piano di marmo con bordo bombato e filo d'ottone
-    box(marble, V(0, 0.08, H + 0.025), V(L + 0.04, Dp + 0.42, 0.05), bevel=0.02, seg=4)
-    box(brass, V(0, 0.08 + (Dp + 0.42) / 2 + 0.003, H + 0.03), V(L + 0.05, 0.008, 0.02))
-    # poggiapiedi d'ottone sul lato clienti
-    cyl(brass, V(-L / 2 + 0.2, Dp / 2 + 0.16, 0.16), V(L / 2 - 0.2, Dp / 2 + 0.16, 0.16), 0.028, 18)
-    for x in np_linspace(-L / 2 + 0.3, L / 2 - 0.3, 4):
-        cyl(brass, V(x, Dp / 2 + 0.03, 0.16), V(x, Dp / 2 + 0.16, 0.16), 0.016, 12)
-    return A
+class ReceptionCounter(Asset):
+    def build(self):
+        root = super().build()
+        inlay = next(obj for obj in self.objs if obj.name == f'{self.name}_intarsio')
+        for loop, uv in zip(inlay.data.loops, inlay.data.uv_layers.active.data):
+            p = inlay.data.vertices[loop.vertex_index].co
+            uv.uv = (p.x / 1.08 + 0.5, (p.z - 0.205) / 0.72)
+        return root
+
+
+def banco():
+    from arredi5_lib import round_profile, sweep
+    from genera_chiesa import poly_prism
+
+    asset = ReceptionCounter('arr_banco')
+    wood, brass, marble, dark, inlay, paper = (asset.bm(role) for role in
+                                               ('A_noce', 'A_ottone', 'A_marmo', 'A_lacca', 'A_intarsio', 'A_carta'))
+    # Rounded wings step away from the centre, leaving a broad flat surface for the marquetry.
+    front = [(0.00, 0.66), (0.56, 0.66), (0.82, 0.62), (1.58, 0.48),
+             (1.83, 0.40), (1.96, 0.26), (1.99, 0.08)]
+    outline = [(-x, y) for x, y in reversed(front[1:])] + front + [(1.99, -0.59), (-1.99, -0.59)]
+    poly_prism(wood, outline, 'z', 0.13, 1.08)
+    for mesh, bottom, top, margin in ((dark, 0, 0.14, 0.017), (dark, 0.96, 1.08, 0.017),
+                                       (marble, 1.075, 1.18, 0.029), (brass, 1.048, 1.065, 0.024)):
+        rim = [(x * (1 + margin / 1.99), y + margin * (1 if y > 0 else -1)) for x, y in outline]
+        poly_prism(mesh, rim, 'z', bottom, top)
+    # The inlay is one front-facing UV island behind a protruding brass frame.
+    box(dark, V(0, 0.675, 0.565), V(1.18, 0.057, 0.82), bevel=0.023, seg=3)
+    xy = [V(-0.54, 0.710, 0.205), V(0.54, 0.710, 0.205),
+          V(0.54, 0.710, 0.925), V(-0.54, 0.710, 0.925)]
+    inlay.faces.new([inlay.verts.new(p) for p in xy[::-1]])
+    sweep(brass, xy, round_profile(0.016, 8), ref=V(0, 1, 0), closed=True)
+    for sign in (-1, 1):
+        for i in range(19):
+            t = i / 18
+            x = sign * (0.63 + 1.18 * t)
+            y = 0.672 - 0.25 * t
+            h = 0.68 - 0.17 * (i // 6) / 3
+            box(wood, V(x, y, 0.17 + h / 2), V(0.048, 0.066, h), bevel=0.014, seg=2)
+            if i % 6 == 0:
+                box(brass, V(x, y + 0.029, 0.17 + h / 2), V(0.018, 0.010, h), bevel=0.004, seg=1)
+        rail = [V(x * sign, y + 0.10, 0.16) for x, y in front[1:]]
+        tube(brass, rail, [0.022, 0.022], segs=10, n=14)
+        for x, y in (front[2], front[4]):
+            cyl(brass, V(x * sign, y, 0.16), V(x * sign, y + 0.10, 0.16), 0.016, 10)
+
+    for z, w, d, h, mesh in ((1.185, 0.44, 0.31, 0.012, dark),
+                             (1.207, 0.42, 0.29, 0.034, paper),
+                             (1.230, 0.44, 0.31, 0.010, dark)):
+        box(mesh, V(-0.62, 0.30, z), V(w, d, h), bevel=0.004, seg=1,
+            rot=Matrix.Rotation(radians(9), 3, 'Z'))
+    lathe(brass, [(0.087, 0), (0.087, 0.013), (0.074, 0.018), (0.068, 0.06),
+                  (0.042, 0.092), (0.017, 0.102), (0.008, 0.103)], c=V(0.65, 0.31, 1.18), segs=24)
+    sphere(brass, V(0.65, 0.31, 1.294), 0.012, 10)
+    return asset
 
 
 def np_linspace(a, b, n):
@@ -474,7 +467,10 @@ def carrello():
     for sx in (-1, 1):
         for sy in (-1, 1):
             c = V(sx * (L / 2 - 0.07), sy * (Wd / 2 + 0.01), 0.075)
-            cyl(dark, c - V(0, 0.03 * sy * 0.0, 0), c + V(0, 0.04 * sy, 0), 0.075, 22)
+            lathe(dark, [(0.044, -0.003), (0.068, -0.003), (0.075, 0.005),
+                         (0.075, 0.033), (0.068, 0.040), (0.044, 0.040), (0.042, 0.030), (0.042, 0.007)],
+                  c=c - V(0, 0.04 if sy < 0 else 0, 0), segs=16, axis='Y', loop=True)
+            cyl(brass, c, c + V(0, 0.039 * sy, 0), 0.048, 14)
             cyl(brass, c + V(0, 0.04 * sy, 0), c + V(0, 0.046 * sy, 0), 0.03, 14)
     # telaio ad anello attorno alla pedana, due montanti, traversa e pomelli
     for y in (-1, 1):
@@ -492,10 +488,20 @@ def carrello():
     rounded_grid(leather, V(-0.05, 0.02, 0.40), V(0.78, 0.34, 0.45), 0.04, nx=14, ny=8, nz=10)
     rounded_grid(leather, V(0.03, 0.02, 0.76), V(0.60, 0.30, 0.30), 0.04, nx=12, ny=8, nz=8)
     lathe(leather, [(0.0, 0.0), (0.20, 0.0), (0.21, 0.012), (0.21, 0.24), (0.205, 0.255), (0.0, 0.255)], c=V(0.31, 0.0, 0.18), segs=26)
-    for x in (-0.25, 0.20):
-        box(brass, V(x, 0.02, 0.40), V(0.03, 0.352, 0.455), bevel=0.004)
-        box(brass, V(x + 0.05, 0.02, 0.76), V(0.03, 0.312, 0.305), bevel=0.004)
-    box(brass, V(-0.05, 0.195, 0.43), V(0.05, 0.012, 0.03), bevel=0.003)
+    for x, z, w, d, h in ((-0.05, 0.40, 0.78, 0.34, 0.45), (0.03, 0.76, 0.60, 0.30, 0.30)):
+        front = 0.02 + d / 2
+        for side in (-1, 1):
+            strap = x + side * (w / 2 - 0.13)
+            box(dark, V(strap, front, z), V(0.032, 0.012, h - 0.027), bevel=0.004, seg=1)
+            box(dark, V(strap, 0.02, z + h / 2), V(0.032, d - 0.04, 0.012), bevel=0.004, seg=1)
+            box(brass, V(strap, front + 0.007, z + h * 0.25), V(0.041, 0.012, 0.034), bevel=0.003, seg=1)
+        tube(dark, [V(x - 0.070, front, z + 0.03), V(x - 0.047, front + 0.047, z + 0.045),
+                    V(x + 0.047, front + 0.047, z + 0.045), V(x + 0.070, front, z + 0.03)],
+             [0.012, 0.010, 0.010, 0.012], segs=8, n=12)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                box(brass, V(x + sx * (w / 2 - 0.031), front - 0.004, z + sz * (h / 2 - 0.027)),
+                    V(0.039, 0.018, 0.027), bevel=0.006, seg=1)
     return A
 
 
@@ -521,9 +527,12 @@ def orologio():
     wood, brass, glass, face = A.bm('A_noce'), A.bm('A_ottone'), A.bm('A_vetro'), A.bm('A_quadrante')
     box(wood, V(0, 0, 0.14), V(0.56, 0.34, 0.28), bevel=0.016)
     box(wood, V(0, 0, 0.30), V(0.50, 0.30, 0.06), bevel=0.012)
-    box(wood, V(0, 0, 1.10), V(0.40, 0.25, 1.62), bevel=0.012)                 # fusto
-    box(wood, V(0, 0.126, 0.99), V(0.30, 0.01, 1.04), bevel=0.004)               # incorniciatura della finestra
-    box(glass, V(0, 0.134, 0.99), V(0.26, 0.004, 1.00))
+    box(wood, V(0, -0.106, 1.10), V(0.40, 0.038, 1.62), bevel=0.012)
+    for x in (-0.168, 0.168):
+        box(wood, V(x, 0.014, 1.10), V(0.064, 0.22, 1.62), bevel=0.012)
+    for z, h in ((0.404, 0.23), (1.694, 0.43)):
+        box(wood, V(0, 0.014, z), V(0.31, 0.22, h), bevel=0.010, seg=2)
+    box(glass, V(0, 0.127, 1.00), V(0.27, 0.004, 0.97))
     # pendolo e lenticchia
     cyl(brass, V(0, 0.0, 1.30), V(0, 0.0, 0.68), 0.004, 8)
     lathe(brass, [(0.0, 0.0), (0.075, 0.0), (0.082, 0.01), (0.075, 0.02), (0.0, 0.02)], c=V(0, 0.0, 0.64), segs=26, axis='Y')
@@ -544,48 +553,68 @@ def orologio():
     return A
 
 
-# ----------------------------------------------------------------------------- palma morta in vaso
+# ----------------------------------------------------------------------------- potted palm
 def palma():
-    A = Asset('arr_palma')
+    from arredi5_lib import Asset5
+
+    A = Asset5('arr_palma')
+    A.WITH_LODS = 'build' in ARGS
     pot, soil, leaf, wood = A.bm('A_vaso'), A.bm('A_terra'), A.bm('A_foglia'), A.bm('A_noce')
-    lathe(pot, [(0.0, 0.0), (0.17, 0.0), (0.20, 0.02), (0.27, 0.30), (0.30, 0.46), (0.33, 0.50), (0.33, 0.55), (0.29, 0.55), (0.28, 0.50),
-                (0.0, 0.44)], segs=36)
+    brass = A.bm('A_ottone')
+    profile = [(0.0, 0.0), (0.24, 0.0), (0.25, 0.032), (0.23, 0.08), (0.26, 0.12),
+               (0.31, 0.30), (0.32, 0.43), (0.30, 0.49), (0.33, 0.50), (0.33, 0.55),
+               (0.29, 0.55), (0.28, 0.50), (0.0, 0.44)]
+    lathe(pot, profile, segs=48)
+    for z, r, h in ((0.058, 0.244, 0.015), (0.526, 0.332, 0.019)):
+        lathe(brass, [(r - 0.012, z - h), (r, z - h), (r, z + h), (r - 0.012, z + h)],
+              segs=36, loop=True)
+    for i in range(20):
+        a = 2 * pi * i / 20
+        pts = [V(r * cos(a), r * sin(a), z) for r, z in ((0.256, 0.122), (0.304, 0.29), (0.319, 0.428))]
+        tube(pot, pts, [0.012, 0.014, 0.010], segs=6, n=5)
     lathe(soil, [(0.0, 0.50), (0.28, 0.50), (0.27, 0.46), (0.0, 0.45)], segs=28, closed_bottom=False)
     rnd = random.Random(4)
     # fusto contorto e nodoso
-    trunk = tube(wood, [V(0, 0, 0.48), V(0.03, 0.01, 0.95), V(-0.04, 0.02, 1.45), V(0.0, -0.02, 1.95), V(0.04, 0.0, 2.25)],
-                 [0.058, 0.050, 0.044, 0.040, 0.026], segs=12, n=44)
+    tube(wood, [V(0, 0, 0.48), V(0.03, 0.01, 0.95), V(-0.04, 0.02, 1.45), V(0.0, -0.02, 1.95), V(0.04, 0.0, 2.25)],
+         [0.058, 0.050, 0.044, 0.040, 0.026], segs=12, n=44)
+    trunk = list(wood.verts)
+    for start in range(24, len(trunk), 24):
+        ring = trunk[start:start + 12]
+        center = sum((v.co for v in ring), V(0, 0, 0)) / len(ring)
+        for v in ring:
+            v.co += (v.co - center).normalized() * 0.007
     top = V(0.04, 0.0, 2.25)
-    # fronde secche: una nervatura arcuata con foglioline appese
-    nfr = 9
+    # A broad, layered crown with separate pinnate leaves and thicker central ribs.
+    nfr = 13
     for i in range(nfr):
         a = 2 * pi * i / nfr + rnd.uniform(-0.2, 0.2)
         d = V(cos(a), sin(a), 0)
-        length = rnd.uniform(1.25, 1.65)
-        up = rnd.uniform(0.25, 0.95)
-        dead = rnd.random() < 0.5
+        length = rnd.uniform(0.79, 1.22)
+        up = rnd.uniform(0.25, 0.68)
+        drop = rnd.uniform(0.19, 0.60)
         pts = []
         for k in range(13):
             t = k / 12
-            p = top + d * (length * t * (0.85 if not dead else 0.75)) + V(0, 0, up * length * 0.55 * sin(pi * t * 0.85) - (length * 0.5 if dead else length * 0.22) * t * t)
+            p = top + d * (length * t) + V(0, 0, up * sin(pi * t * 0.86) - drop * t * t)
             pts.append(p)
         # nervatura
         for k in range(12):
-            cyl(leaf, pts[k], pts[k + 1], 0.011 * (1 - k / 14), 6)
+            cyl(leaf, pts[k], pts[k + 1], 0.014 * (1 - k / 14), 6)
         side = d.cross(V(0, 0, 1)).normalized()
         for k in range(1, 12):
             t = k / 12
             tg = (pts[k + 1] - pts[k - 1]).normalized()
             for sgn in (-1, 1):
-                ll = length * 0.34 * (1 - t * 0.7) * rnd.uniform(0.85, 1.1)
-                droop = V(0, 0, -1) * ll * (0.55 + 0.35 * t)
-                tipp = pts[k] + side * sgn * ll * 0.62 + tg * ll * 0.35 + droop
-                p0 = bm_v(leaf, pts[k] - side * sgn * 0.003)
-                p1 = bm_v(leaf, pts[k] + tg * 0.05 + side * sgn * 0.003)
-                p2 = bm_v(leaf, tipp)
-                leaf.faces.new((p0, p1, p2))
-                q0, q1, q2 = (bm_v(leaf, v.co) for v in (p0, p1, p2))
-                leaf.faces.new((q2, q1, q0))
+                ll = length * 0.44 * (0.50 + 0.5 * sin(pi * t)) * (1 - t * 0.55) * rnd.uniform(0.85, 1.1)
+                droop = V(0, 0, -1) * ll * (0.38 + 0.30 * t)
+                tipp = pts[k] + side * sgn * ll * 0.79 + tg * ll * 0.57 + droop
+                mid = pts[k].lerp(tipp, 0.39)
+                outline = (pts[k], mid - tg * 0.029, tipp, mid + tg * 0.046)
+                for points in (outline, outline[::-1]):
+                    root, edge_a, tip, edge_b = [bm_v(leaf, p) for p in points]
+                    keel = bm_v(leaf, mid + V(0, 0, 0.017))
+                    for a, b in ((root, edge_a), (edge_a, tip), (tip, edge_b), (edge_b, root)):
+                        leaf.faces.new((a, b, keel))
     return A
 
 
@@ -594,8 +623,8 @@ def bm_v(bm, p):
 
 
 ASSETS = {
-    'arr_divano': lambda: chesterfield('arr_divano', 2.40, D=0.98, arm_w=0.23, ncols=7, back_h=0.90, arm_h=0.70),
-    'arr_poltrona': lambda: chesterfield('arr_poltrona', 1.05, D=0.92, arm_w=0.21, ncols=4, back_h=0.88, arm_h=0.68),
+    'arr_divano': lambda: deco_seating('arr_divano', 2.38, 0.98, 0.90, 3),
+    'arr_poltrona': lambda: deco_seating('arr_poltrona', 1.05, 0.92, 0.88, 1),
     'arr_tavolino': tavolino,
     'arr_banco': banco,
     'arr_chiavi': chiavi,
@@ -709,6 +738,7 @@ def stage(names, mode):
 
 
 if __name__ == '__main__':
+    sys.modules['genera_arredi'] = sys.modules[__name__]
     names = [a for a in ARGS if a in ASSETS] or list(ASSETS)
     if 'build' in ARGS:
         stage(names, 'build')

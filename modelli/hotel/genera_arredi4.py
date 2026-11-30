@@ -741,10 +741,15 @@ def incudine():
             (-0.20, 0.30), (-0.30, 0.285), (-0.31, 0.25), (-0.22, 0.22), (-0.12, 0.17), (-0.115, 0.10), (-0.17, 0.06), (-0.25, 0.04)]
     poly_prism(iron, [(x0 + x, hs + z) for x, z in body], 'y', -0.10, 0.10)
     lathe(iron, [(0.075, 0.0), (0.068, 0.10), (0.05, 0.25), (0.03, 0.38), (0.012, 0.45), (0.0, 0.46)], axis='X', c=V(x0 + 0.26, 0.0, hs + 0.225), segs=12)
-    box(steel, V(x0 - 0.015, 0, hs + 0.305), V(0.57, 0.20, 0.012), bevel=0.003, seg=1)
-    box(dark, V(x0 - 0.16, 0, hs + 0.309), V(0.035, 0.035, 0.006))
-    cyl(dark, V(x0 - 0.06, 0, hs + 0.305), V(x0 - 0.06, 0, hs + 0.312), 0.014, 8)
-    box(hot, V(x0 + 0.04, 0.02, hs + 0.318), V(0.32, 0.03, 0.022), bevel=0.004, seg=1, rot=Matrix.Rotation(radians(16), 3, 'Z'))
+    # Four sides leave a recessed square hardy hole in the steel plate.
+    z = hs + 0.325
+    for x, y, w, d in ((x0 - 0.244, 0, 0.111, 0.20), (x0 + 0.066, 0, 0.404, 0.20),
+                        (x0 - 0.163, -0.062, 0.051, 0.076), (x0 - 0.163, 0.062, 0.051, 0.076)):
+        box(steel, V(x, y, z), V(w, d, 0.052), bevel=0.006, seg=2)
+    box(dark, V(x0 - 0.163, 0, hs + 0.301), V(0.051, 0.051, 0.005))
+    box(steel, V(x0 + 0.29, 0, hs + 0.269), V(0.084, 0.15, 0.028), bevel=0.006, seg=2)
+    box(hot, V(x0 + 0.065, 0.02, hs + 0.36), V(0.26, 0.03, 0.022), bevel=0.004, seg=1,
+        rot=Matrix.Rotation(radians(16), 3, 'Z'))
     cyl(wood, V(x0 - 0.18, 0.12, hs + 0.019), V(x0 + 0.08, 0.15, hs + 0.019), 0.018, 8)
     box(iron, V(x0 + 0.13, 0.155, hs + 0.04), V(0.075, 0.055, 0.055), bevel=0.008, seg=1, rot=Matrix.Rotation(radians(6), 3, 'Z'))
     return A
@@ -797,7 +802,7 @@ def gargoyle():
     """Il gargoyle di guardia: una creatura di pietra accucciata su un plinto con la schiena a punte, ali di pipistrello a festoni, corna, orecchie,
     zanne e occhi di brace; le mani artigliate sul bordo anteriore e la coda arrotolata di lato."""
     A = Asset4('gu_gargoyle')
-    st, eye = A.bm('A_basalto'), A.bm('A_brace')
+    st, eye, dark = A.bm('A_basalto'), A.bm('A_brace'), A.bm('A_scuro')
     ZP = 0.50
     box(st, V(0, 0, 0.06), V(0.94, 0.94, 0.12), bevel=0.01, seg=1)
     box(st, V(0, 0, 0.30), V(0.78, 0.78, 0.36), bevel=0.012, seg=1)
@@ -829,11 +834,15 @@ def gargoyle():
     # testa
     limb([V(0, 0.12, ZP + 0.64), V(0, 0.20, ZP + 0.72), V(0, 0.27, ZP + 0.76)], [0.115, 0.10, 0.09])
     ellipsoid(st, V(0, 0.31, ZP + 0.79), (0.150, 0.165, 0.145), 12)
-    ellipsoid(st, V(0, 0.45, ZP + 0.735), (0.085, 0.105, 0.065), 10)
-    ellipsoid(st, V(0, 0.43, ZP + 0.665), (0.075, 0.095, 0.035), 8, rot=Matrix.Rotation(radians(-12), 3, 'X'))
-    ellipsoid(st, V(0, 0.40, ZP + 0.850), (0.165, 0.060, 0.035), 8)
+    ellipsoid(st, V(0, 0.466, ZP + 0.732), (0.092, 0.108, 0.061), 14, rot=Matrix.Rotation(radians(-14), 3, 'X'))
+    ellipsoid(dark, V(0, 0.453, ZP + 0.686), (0.072, 0.090, 0.030), 12)
+    ellipsoid(st, V(0, 0.436, ZP + 0.649), (0.082, 0.098, 0.031), 12, rot=Matrix.Rotation(radians(-12), 3, 'X'))
     for sx in (-1, 1):
-        sphere(eye, V(sx * 0.068, 0.452, ZP + 0.808), 0.021, 6)
+        ellipsoid(dark, V(sx * 0.074, 0.446, ZP + 0.802), (0.038, 0.019, 0.021), 10)
+        ellipsoid(eye, V(sx * 0.074, 0.463, ZP + 0.801), (0.015, 0.007, 0.010), 8)
+        ellipsoid(dark, V(sx * 0.038, 0.558, ZP + 0.737), (0.018, 0.010, 0.009), 8)
+        limb([V(sx * 0.022, 0.47, ZP + 0.818), V(sx * 0.080, 0.446, ZP + 0.841),
+              V(sx * 0.135, 0.392, ZP + 0.848)], [0.022, 0.028, 0.018], segs=8, n=12)
         cone(st, V(sx * 0.040, 0.505, ZP + 0.715), V(sx * 0.040, 0.508, ZP + 0.650), 0.013, segs=5)
         cone(st, V(sx * 0.050, 0.470, ZP + 0.645), V(sx * 0.050, 0.478, ZP + 0.700), 0.011, segs=5)
         limb([V(sx * 0.085, 0.31, ZP + 0.90), V(sx * 0.14, 0.27, ZP + 1.03), V(sx * 0.15, 0.16, ZP + 1.14), V(sx * 0.12, 0.05, ZP + 1.19)],
@@ -842,13 +851,43 @@ def gargoyle():
     # ali di pipistrello: membrana a festoni con le dita
     for sx in (-1, 1):
         wb = bmesh.new()
-        S = 9.5
-        poly_prism(wb, [(x * S, z * S) for x, z in BAT], 'y', -0.009, 0.009)
-        wrist = V(0.056 * S, 0.0, 0.036 * S)
-        tube(wb, [V(0.002 * S, 0.0, 0.015 * S), V(0.020 * S, 0.0, 0.026 * S), V(0.038 * S, 0.0, 0.032 * S), wrist], [0.028, 0.022, 0.018, 0.016], segs=6, n=10)
-        for tx, tz in ((0.082, 0.026), (0.074, -0.006), (0.046, -0.018), (0.010, -0.030)):
-            tp = V(tx * S, 0.0, tz * S)
-            tube(wb, [wrist, wrist.lerp(tp, 0.5), tp], [0.014, 0.010, 0.004], segs=5, n=6)
+        wrist = V(0.46, -0.03, 0.34)
+        rim = [V(0.80, -0.11, 0.28), V(0.73, 0.01, -0.03),
+               V(0.48, 0.12, -0.20), V(0.19, 0.16, -0.31), V(0.03, 0.05, 0.15)]
+        tube(wb, [rim[-1], V(0.20, -0.05, 0.24), V(0.34, -0.06, 0.30), wrist],
+             [0.030, 0.026, 0.020, 0.018], segs=8, n=14)
+        for a, b in zip(rim, rim[1:]):
+            rows = []
+            for depth in range(1, 7):
+                u = depth / 6
+                row = []
+                for step in range(9):
+                    t = step / 8
+                    arc = sin(pi * t)
+                    edge = a.lerp(b, t).lerp(wrist, 0.27 * arc)
+                    p = wrist.lerp(edge, u)
+                    p.y -= 0.075 * arc * sin(u * pi * 0.7)
+                    row.append(p)
+                rows.append(row)
+            borders = []
+            for thickness in (-0.009, 0.009):
+                origin = wb.verts.new(wrist + V(0, thickness, 0))
+                mesh = [[wb.verts.new(p + V(0, thickness, 0)) for p in row] for row in rows]
+                borders.append([origin] + [row[0] for row in mesh[:-1]] + mesh[-1] +
+                               [row[-1] for row in mesh[-2::-1]])
+                for i in range(8):
+                    face = (origin, mesh[0][i], mesh[0][i + 1])
+                    wb.faces.new(face if thickness > 0 else face[::-1])
+                for inner, outer in zip(mesh, mesh[1:]):
+                    for i in range(8):
+                        face = (inner[i], outer[i], outer[i + 1], inner[i + 1])
+                        wb.faces.new(face if thickness > 0 else face[::-1])
+            back, front = borders
+            for i in range(len(back)):
+                j = (i + 1) % len(back)
+                wb.faces.new((back[i], back[j], front[j], front[i]))
+        for tip in rim[:-1]:
+            tube(wb, [wrist, wrist.lerp(tip, 0.55), tip], [0.019, 0.011, 0.004], segs=7, n=12)
         M = (Matrix.Translation(V(sx * 0.13, -0.10, ZP + 0.62)) @ Matrix.Diagonal((float(sx), 1.0, 1.0, 1.0)) @ Matrix.Rotation(radians(-35), 4, 'Z')
              @ Matrix.Rotation(radians(-40), 4, 'Y'))
         g3.merge(st, wb, M)

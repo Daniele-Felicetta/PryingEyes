@@ -24,8 +24,10 @@ namespace PryingEyes.Deserto
 
         public Vector3 Point => point;
         public float Radius => 3.4f;
-        void OnEnable() { Interact.Add(this); }
-        void OnDisable() { Interact.Remove(this); }
+        /// <summary>I cancelli che ci sono adesso (quelli degli edifici costruiti): la prima riga dell'obiettivo dice quanto manca a quello del dungeon in cui si e'.</summary>
+        public static readonly System.Collections.Generic.List<DungeonGate> All = new System.Collections.Generic.List<DungeonGate>();
+        void OnEnable() { Interact.Add(this); if (!All.Contains(this)) All.Add(this); }
+        void OnDisable() { Interact.Remove(this); All.Remove(this); }
 
         public string Prompt
         {

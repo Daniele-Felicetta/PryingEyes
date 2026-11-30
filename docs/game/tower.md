@@ -255,7 +255,7 @@ Boss: the guardian in the boss room is the heavy version of the theme (`FloorDir
 
 Base light is higher, and the fog softens distance, with cooler tones in the church wing. The **Luminosità** (brightness) slider is in the settings of the start menu and the pause menu. It adjusts exposure immediately and saves the value for later runs.
 
-Stained-glass windows with the Occhio are real-time coloured lights that cast the shadows of the pews. Only nearby lights are on, and only the four nearest cast shadows (`LightPool`; a lamp that already casts keeps its shadow until another is 1.5 m nearer, so that standing under a lamp the shadows of the two lamps at the same distance no longer blink: 48 changes in 10 s measured by `-desertonly luci`, none after; the look of the pews' shadows was not verified).
+Stained-glass windows with the Occhio are real-time coloured lights that cast the shadows of the pews. Only nearby lights are on, and only the four nearest cast shadows (`LightPool`; a lamp that already casts keeps its shadow until another is 1.5 m nearer, so that standing under a lamp the shadows of the two lamps at the same distance no longer blink: 48 changes in 10 s measured by `-desertonly luci`, none after; the look of the pews' shadows was not verified). A lamp enters or leaves that group over 0.4 s (`LightPool.ShadowFade`, the strength of its shadow rises and falls) instead of at once, every lamp of the pool asks the same medium slice of the shadow atlas (512 px) so that the shadows of all the lights do not change sharpness together when the number of lamps in view crosses 16 slices, and the iron crowns of the chandeliers cast no shadow (their light sits inside the cage of wires); the last three are the "black stripes that flicker" of the beamed ceilings of the towers (see [the desert](the-desert.md), 29 November 2026).
 
 The wings and rooms have their own ambience (`ProcAmbience.cs`): organ and a long reverb in the church, a hum and a short echo in the hotel, distant tolls, a gramophone waltz.
 
@@ -311,7 +311,7 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 
 **Building the floor**
 
-- `MeshBuilder.cs`, `FloorBuilder.cs` (with `FloorBuilder.Annex.cs`, `Atrium.cs`, `Cathedral.cs`, `Curves.cs`, `Galleries.cs`, `Garden.cs`): thin-faced walls (each room draws its own, 15 cm inside the line), vertical slices for doors, arches and windows with pointed heads, flat, beam, truss or vault ceilings with ribs, opening frames, glass. A floor of about 105 rooms builds in about 210 ms, with the navmesh in about 40 ms (average over 500 floors in `ProcCheck`; not verified).
+- `MeshBuilder.cs`, `FloorBuilder.cs` (with `FloorBuilder.Annex.cs`, `Atrium.cs`, `Cathedral.cs`, `Curves.cs`, `Galleries.cs`, `Garden.cs`): thin-faced walls (each room draws its own, 15 cm inside the line), vertical slices for doors, arches and windows with pointed heads, flat, beam (the beams have no top face: at the ceiling height it would lie on the floor of the level above and fight with it, black stripes on the parquet), truss or vault ceilings with ribs, opening frames, glass. A floor of about 105 rooms builds in about 210 ms, with the navmesh in about 40 ms (average over 500 floors in `ProcCheck`; not verified).
 - `RoomKits.cs`, `RoomKits.Annex.cs`, `RoomKits.Spaces.cs`, `RoomKitsAlbergo.cs`, `RoomKitsChiesa.cs`, `RoomKitsSanatorio.cs`, `RoomKitsTeatro.cs`, `RoomKitsArena.cs`, `RoomKitsCover.cs`, `PropDefs.cs`: the furniture and light recipes per room type (seed per room). Furniture is prefabs from the `ProcKit`. If a model is missing, a box of the same size appears. L-shaped paths reserved between doors and free lanes in the nave keep furniture from closing a room.
 - `RoomProbes.cs`: probes for the room kits.
 - `Connectivity.cs`: a safety net. After the navmesh is built, every room, candle and exit must be reachable on foot. If not, it first removes furniture blocking door passages, then furniture closing the point where the path stops (two long tables forming a wall in the middle of an arena), then the surroundings of a candle sealed in a pocket. Only if that is not enough is the room emptied. A room counts as reached if you reach a point just inside one of its doors. After each change the navmesh is rebuilt.
@@ -332,7 +332,7 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 - `ProcLift.cs`: lifts.
 - `Candelabro.cs`: candelabra. The decorative ones are lit; the objective ones are lit by the player.
 - `Interact.cs`: the `F` interaction.
-- `LightPool.cs`: pool of lights (only nearby ones on, only the four nearest cast shadows, with a 1.5 m advantage for the ones that already do; see above).
+- `LightPool.cs`: pool of lights (only nearby ones on, only the four nearest cast shadows, with a 1.5 m advantage for the ones that already do, and a 0.4 s fade of each shadow in and out; see above).
 - `ProcAmbience.cs`: ambience (organ and long reverb in the church, hum and short echo in the hotel, distant tolls, gramophone waltz).
 - `Power.cs`: power. Books, altars and some other things work only with power.
 - `Rules/Plan/RoomAccessState.cs`, `RoomAccessDoors.cs`: the paid doors of the wave cycle.

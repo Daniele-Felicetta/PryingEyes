@@ -34,6 +34,8 @@ namespace PryingEyes.Deserto
         static readonly float[] Roofed = { 0.58f, 0.41f, 0.29f }, OpenAir = { 0.76f, 0.60f, 0.44f }, StoneRoof = { 0.84f, 0.81f, 0.74f };
         static readonly float[] TowerFill = { 0.30f, 0.22f, 0.17f }, CryptFill = { 0.38f, 0.34f, 0.40f };
         static readonly float[] Gold = { 0.93f, 0.74f, 0.30f }, Cream = { 0.97f, 0.93f, 0.80f };
+        /// <summary>Il rosso scuro del segno dei dungeon: tra i bruni della carta e' l'unico rosso, e si vede subito.</summary>
+        public static readonly float[] Blood = { 0.62f, 0.07f, 0.06f };
         /// <summary>Il colore di un quadrato ancora da dipingere: la carta scura dei posti non esplorati.</summary>
         public static readonly byte[] BlankColor = { 58, 47, 36, 255 };
 
@@ -241,8 +243,12 @@ namespace PryingEyes.Deserto
         static readonly string[] TowerGlyph = { "....#....", "...###...", "..#####..", ".###.###.", "####.####", ".###.###.", "..#####..", "...###...", "....#...." };
         static readonly string[] CryptGlyph = { "..#####..", ".#######.", "##.....##", "##.....##", "##.....##", "##.....##", "#########" };
         static readonly string[] CrossGlyph = { "...#...", "...#...", "#######", "...#...", "...#...", "...#...", "...#..." };
-        // un dungeon: l'arco di una cripta con la saracinesca abbassata
-        static readonly string[] DungeonGlyph = { "..#####..", ".#######.", "##.#.#.##", "##.#.#.##", "##.#.#.##", "##.#.#.##", "##.#.#.##", "#########", "#########" };
+        // un dungeon: l'arco di una cripta con la saracinesca abbassata, 11 x 11 (piu' grande degli altri segni) e in rosso: da lontano non si confonde con una catacomba
+        static readonly string[] DungeonGlyph =
+        {
+            "...#####...", "..#######..", ".#########.", "##.#.#.#.##", "##.#.#.#.##", "##.#.#.#.##",
+            "##.#.#.#.##", "##.#.#.#.##", "##.#.#.#.##", "###########", "###########"
+        };
 
         static void Draw(byte[] px, string[] glyph, float cx, float cz, float ox, float oz, float[] ink, float[] halo)
         {
@@ -272,10 +278,10 @@ namespace PryingEyes.Deserto
         static void PaintGlyph(byte[] px, Site s, float ox, float oz)
         {
             float cx = s.CentreX, cz = s.CentreZ;
-            if (cx + 5f * Mpp < ox || cx - 5f * Mpp > ox + TileSize || cz + 5f * Mpp < oz || cz - 5f * Mpp > oz + TileSize) return;
+            if (cx + 6f * Mpp < ox || cx - 6f * Mpp > ox + TileSize || cz + 6f * Mpp < oz || cz - 6f * Mpp > oz + TileSize) return;
             if (s.IsTower) Draw(px, TowerGlyph, cx, cz, ox, oz, Ink, Cream);
             else if (s.IsCatacomb) Draw(px, CryptGlyph, cx, cz, ox, oz, Ink, Cream);
-            else if (s.IsDungeon) Draw(px, DungeonGlyph, cx, cz, ox, oz, Ink, Cream);
+            else if (s.IsDungeon) Draw(px, DungeonGlyph, cx, cz, ox, oz, Blood, Cream);
             else if (s.kind == SiteKind.Cappella || s.kind == SiteKind.Chiesa || s.church) Draw(px, CrossGlyph, cx, cz, ox, oz, Cream, Ink);
         }
 

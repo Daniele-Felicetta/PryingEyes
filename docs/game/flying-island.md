@@ -111,7 +111,7 @@ Checked on 29 and 30 November 2026, on the developer's PC (Unity 6000.6.7f1, see
 
 | What | How | Result |
 | --- | --- | --- |
-| The pure rules of the island and of the whole desert | `python tools/studio.py test desert` (the lab `tools/desertlab`) | 166 checks green, 18 of them the island's: the rock clears the tallest tower, butte and banner by at least 28 m along the whole way, the rope always reaches the ground, the rock is a closed solid. |
+| The pure rules of the island and of the whole desert | `python tools/studio.py test desert` (the lab `tools/desertlab`) | 192 checks green (166 on its own branch, 192 once merged with the other pull requests of 30 November), 18 of them the island's: the rock clears the tallest tower, butte and banner by at least 28 m along the whole way, the rope always reaches the ground, the rock is a closed solid. |
 | The island in the real game | `-desertonly isola`, as the manifest runs it (`-nographics`) | 72 of 72. With a graphics device (a window-less run without `-nographics`) 73 of 73: the one more is the check that the other things of the desert do not feel the island's shader properties, which a run with no graphics device cannot read. |
 | Every older phase of the desert, with the cathedral on the sand | `-desertotest -noisola` | 151 of 151 |
 | The dungeons with the island: go in, win, come out, die and come back to the churchyard of the island | `-desertonly dungeon` | 52 of 52, eight runs out of eight (four with the island, four with `-noisola`) |

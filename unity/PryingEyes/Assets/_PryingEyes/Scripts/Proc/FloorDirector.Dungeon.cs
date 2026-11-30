@@ -74,6 +74,7 @@ namespace PryingEyes.Proc
             runSeed = site.seed;             // lo stesso dungeon ogni volta che lo si affronta
             yield return GoTo(Rami.Piano(run.branch, 1), false);
             var def = Rami.Tutti[run.branch];
+            Sfx.UI(SoundBank.Clang, 0.9f, 0.8f);          // la saracinesca cala alle spalle: il colpo di ferro del cancello
             Seats.ForHuds(h => h.Banner(def.nome, "Il cancello si e' richiuso. Non si esce finche' " + def.bossTitolo + " non e' caduto."));
         }
 

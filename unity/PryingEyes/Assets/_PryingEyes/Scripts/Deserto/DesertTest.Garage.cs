@@ -427,7 +427,7 @@ namespace PryingEyes.Deserto
             Debug.Log($"[PryingEyes] desertotest menu: le impostazioni di chi gioca, da rimettere alla fine: campo visivo {fov0}, movimenti {motion0}, mouse {sens0}, controller {pad0}, asse Y mouse {invM0}, asse Y controller {invP0}, terza persona {tp0}");
             try
             {
-                int d = fov0 < 100f ? 1 : -1;
+                int d = fov0 < ViewField.MaxVertical ? 1 : -1;
                 camPage.Tick(hud, new HUD.HubInput { nx = d }, 0.016f);
                 Check("camera: sinistra e destra cambiano il campo visivo di un grado", Mathf.Abs(GameSettings.Fov - (fov0 + d)) < 0.01f, $"{fov0} -> {GameSettings.Fov}");
                 camPage.Tick(hud, new HUD.HubInput { ny = -1 }, 0.016f);      // giu': la prospettiva
@@ -453,7 +453,7 @@ namespace PryingEyes.Deserto
                 // i valori di partenza
                 for (int k = 0; k < 7; k++) camPage.Tick(hud, new HUD.HubInput { ny = -1 }, 0.016f);          // fino in fondo
                 camPage.Tick(hud, new HUD.HubInput { confirm = true }, 0.016f);
-                Check("camera: 'Valori di partenza' riporta tutto a 75 gradi, movimenti al 100%, sensibilita' a 1 e assi normali", Mathf.Abs(GameSettings.Fov - 75f) < 0.01f && Mathf.Abs(GameSettings.Motion - 1f) < 0.001f && Mathf.Abs(GameSettings.Sensitivity - 1f) < 0.001f
+                Check("camera: 'Valori di partenza' riporta tutto a " + ViewField.DefaultVertical + " gradi, movimenti al 100%, sensibilita' a 1 e assi normali", Mathf.Abs(GameSettings.Fov - ViewField.DefaultVertical) < 0.01f && Mathf.Abs(GameSettings.Motion - 1f) < 0.001f && Mathf.Abs(GameSettings.Sensitivity - 1f) < 0.001f
                     && Mathf.Abs(GameSettings.PadSensitivity - 1f) < 0.001f && !GameSettings.InvertMouseY && !GameSettings.InvertPadY && !GameSettings.ThirdPerson
                     && GameSettings.ThirdPersonFraming == GameSettings.DefaultThirdPersonFraming,
                     $"fov {GameSettings.Fov}, movimenti {GameSettings.Motion}, mouse {GameSettings.Sensitivity}, pad {GameSettings.PadSensitivity}");

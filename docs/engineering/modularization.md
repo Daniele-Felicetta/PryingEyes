@@ -62,6 +62,7 @@ which the audit, written before that lab, does not list. They are grouped like t
 | `Rules/Admission` | `Coop/AdmissionGate.cs`, `SessionAdmission.cs`, `SessionRoster.cs` | `admissionlab` |
 | `Rules/Score` | `PlayerPerks.cs`, `Punti.cs` (both in `Scripts/`) | `admissionlab` |
 | `Rules/Track` | `Catalogue.cs`, `Licences.cs`, `Championship.cs`, `Career.cs`, `Tuning.cs`, `BikeSheet.cs`, `EngineSynth.cs`, `Bikes.cs`, `BrakeCueWords.cs`, `Circuits.cs`, `RaceRoster.cs` (after T22; the 20 files that T15 moved were `Pista/PistaMath.cs`, `BikeSpec.cs`, `BikeModel.cs`, `Circuit.cs`, `CircuitGen.cs`, `RacingLine.cs`, `BikeDriver.cs`, `RaceRules.cs`, `PoseTape.cs`, `RaceReplay.cs`, `KeyShaper.cs`, `DrivingLine.cs`, `BrakeCue.cs` and the seven above) | `tracklab` |
+| `Rules/View` | `ViewField.cs` (written later, for the field of view: how wide the picture may be; no file moved) | `desertlab` |
 
 Namespaces did not change (`PryingEyes.Proc`, `PryingEyes.Deserto`...), so no other file changed: the move was a `git mv` of each file with its
 `.meta` (the same GUIDs), plus the paths in six lab projects and in the pages that name them. Nothing outside `Rules/` needed an `internal` member to

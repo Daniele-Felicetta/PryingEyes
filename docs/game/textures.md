@@ -3,7 +3,7 @@
 Redone on 17 November 2026. The textures of the walls, columns and floors that looked badly made were regenerated, and the stone
 columns of the arenas were rebuilt so that a texture finally fits them. The checkerboard marble floor now comes in two versions that
 alternate from room to room. The textures are all procedural (numpy and Pillow, no photographs, nothing downloaded) and they all repeat
-without a seam.
+without a seam. The [later asset audit](asset-audit.md#materials-and-first-person) covers the follow-up work on the other hotel materials.
 
 ![Old and new textures, side by side: the left image of every pair is the old texture, the right one the new texture](images/textures-before-after.jpg)
 

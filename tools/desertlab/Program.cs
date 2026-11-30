@@ -56,6 +56,8 @@ static class Program
         subject = "leap"; Leap();
         subject = "landing"; Landing();
         subject = "parkour"; Parkour();
+        subject = "swim"; Swim();
+        subject = "view"; View();
         subject = "island"; Island(quick ? 2 : 4, quick ? 30f : 15f);
         Console.WriteLine(ok ? "ALL PASS" : "FAILED");
         if (report >= 0)
@@ -181,6 +183,145 @@ static class Program
             ParkourPace.MantlePlant(0.4f, true, true) == 1f && ParkourPace.MantlePlant(0.4f, true, false) == 0f &&
             ParkourPace.MantlePlant(0.4f, false, false) == 1f && ParkourPace.MantlePlant(0.84f, false, true) == 0f,
             "one hand plants for a vault, both for a mantle, then the arms and legs release");
+    }
+
+    /// <summary>The swimmer's arms (SwimStroke): the keys of the crawl, of the breaststroke and of the sculling stay inside the reach of an arm (0.30 m of arm and 0.26 of forearm, so an elbow is never locked
+    /// straight), the hand meets the water where the splash is timed, the recovery lifts the elbow and not the fist, the palm pushes the water back.</summary>
+    static void Swim()
+    {
+        const float arm = 0.30f + 0.26f;
+        const int steps = 512;
+        float crawlMax = 0f, crawlMin = 9f, pullMax = 0f, pullMin = 9f, top = -9f, deepest = 9f, unit = 0f;
+        int under = 0;
+        float elbowTop = 0f;
+        for (int i = 0; i < steps; i++)
+        {
+            float p = i / (float)steps;
+            SwimArm crawl = SwimStroke.Crawl(p), pull = SwimStroke.Pull(p);
+            crawlMax = Math.Max(crawlMax, crawl.Wrist.Length); crawlMin = Math.Min(crawlMin, crawl.Wrist.Length);
+            pullMax = Math.Max(pullMax, pull.Wrist.Length); pullMin = Math.Min(pullMin, pull.Wrist.Length);
+            top = Math.Max(top, crawl.Wrist.Up); deepest = Math.Min(deepest, crawl.Wrist.Up);
+            if (crawl.Wrist.Up < 0f) under++;
+            unit = Math.Max(unit, Math.Max(Math.Abs(crawl.Palm.Length - 1f), Math.Abs(pull.Palm.Length - 1f)));
+            if (crawl.Wrist.Up > top - 1e-4f) elbowTop = crawl.Elbow.Up / crawl.Elbow.Length;
+        }
+        Check("SWIM_ARMS_STAY_WITHIN_REACH", crawlMax <= arm * 0.93f && pullMax <= arm * 0.95f && crawlMin >= 0.25f && pullMin >= 0.25f,
+            $"the wrist is {crawlMin:F2} to {crawlMax:F2} m from the shoulder in the crawl and {pullMin:F2} to {pullMax:F2} m in the breaststroke, out of {arm:F2} m of arm");
+        float meet = SwimStroke.Crawl(SwimStroke.Catch).Wrist.Up;
+        Check("SWIM_THE_HAND_MEETS_THE_WATER_AT_THE_SPLASH", Math.Abs(meet) < 0.04f && SwimStroke.Crawl(0f).Wrist.Up > 0.02f && SwimStroke.Crawl(0.07f).Wrist.Up < -0.05f,
+            $"the wrist is {meet * 100f:F1} cm from the water at the catch phase {SwimStroke.Catch:F3}, {SwimStroke.Crawl(0f).Wrist.Up * 100f:F0} cm above it a moment before");
+        float share = under / (float)steps;
+        Check("SWIM_THE_PULL_TAKES_MORE_THAN_HALF_THE_STROKE", share > 0.5f && share < 0.65f, $"the hand is under the water for {share * 100f:F0}% of the cycle");
+        Check("SWIM_THE_RECOVERY_LIFTS_THE_ELBOW_NOT_THE_FIST", top >= 0.10f && top <= 0.18f && elbowTop > 0.6f && deepest > -0.36f,
+            $"the wrist peaks {top * 100f:F0} cm over the water and dips {-deepest * 100f:F0} cm under it; the elbow points {elbowTop * 100f:F0}% up when it is highest");
+        Check("SWIM_PALM_NORMALS_ARE_UNIT_VECTORS", unit < 2e-3f, $"the palm normal is a unit vector to {unit:E1}");
+        SwimArm entry = SwimStroke.Crawl(0f), mid = SwimStroke.Crawl(0.30f), exit = SwimStroke.Crawl(0.625f);
+        Check("SWIM_THE_PALM_PUSHES_THE_WATER_BACK", entry.Palm.Up < -0.6f && mid.Palm.Forward < -0.8f && exit.Palm.Out < -0.4f,
+            $"palm normal: down at the entry ({entry.Palm.Up:F2}), to the back in the pull ({mid.Palm.Forward:F2}), toward the thigh at the exit ({exit.Palm.Out:F2})");
+        float lowest = 9f, widest = 0f, glide = 0f;
+        for (int i = 0; i < steps; i++)
+        {
+            SwimArm a = SwimStroke.Pull(i / (float)steps);
+            widest = Math.Max(widest, a.Wrist.Out);
+            lowest = Math.Min(lowest, a.Wrist.Out);
+        }
+        glide = SwimStroke.Pull(0f).Wrist.Length;
+        Check("SWIM_BREASTSTROKE_GLIDES_THEN_SWEEPS_OUT", glide > 0.46f && SwimStroke.Pull(0f).Wrist.Out < 0.02f && widest > 0.22f && widest < 0.34f && lowest > -0.08f,
+            $"the arms start out streamlined ({glide:F2} m long, {SwimStroke.Pull(0f).Wrist.Out * 100f:F0} cm from the shoulder line) and sweep {widest * 100f:F0} cm wide");
+        Check("SWIM_THE_STROKE_CLOSES_ON_ITSELF", (SwimStroke.Crawl(0.9999f).Wrist - SwimStroke.Crawl(0f).Wrist).Length < 0.003f &&
+            (SwimStroke.Pull(0.9999f).Wrist - SwimStroke.Pull(0f).Wrist).Length < 0.003f && (SwimStroke.Tread(0.9999f).Wrist - SwimStroke.Tread(0f).Wrist).Length < 0.003f,
+            "phase 1 is phase 0, for the crawl, the breaststroke and the sculling");
+        float mirror = SwimStroke.Tread(0f).Wrist.Out + SwimStroke.Tread(0.5f).Wrist.Out;
+        float outMin = 9f, outMax = 0f, upMax = -9f;
+        for (int i = 0; i < steps; i++)
+        {
+            SwimArm t = SwimStroke.Tread(i / (float)steps);
+            outMin = Math.Min(outMin, t.Wrist.Out); outMax = Math.Max(outMax, t.Wrist.Out); upMax = Math.Max(upMax, t.Wrist.Up);
+        }
+        Check("SWIM_SCULLING_STAYS_BESIDE_THE_BODY", outMin > 0.12f && outMax < 0.42f && upMax < -0.08f && Math.Abs(mirror - 0.52f) < 0.02f,
+            $"the hand sculls {outMin * 100f:F0} to {outMax * 100f:F0} cm out and at most {-upMax * 100f:F0} cm under the water, the two hands in and out together");
+        bool rises = true;
+        float before = -1f;
+        for (float e = 0f; e <= 1.0001f; e += 0.05f)
+        {
+            float s = SwimStroke.Stroking(e);
+            rises &= s >= before - 1e-6f;
+            before = s;
+        }
+        Check("SWIM_EFFORT_BLENDS_SCULLING_INTO_STROKING", SwimStroke.Stroking(0f) == 0f && SwimStroke.Stroking(0.05f) == 0f && SwimStroke.Stroking(1f) == 1f && rises && SwimStroke.Rate(0f) < SwimStroke.Rate(1f),
+            $"{SwimStroke.Stroking(0.3f):F2} at a light push, {SwimStroke.Rate(0f):F2} to {SwimStroke.Rate(1f):F2} strokes a second");
+        int[] counted = new int[2];
+        float phase = 0f;
+        for (int i = 0; i < 4000; i++)
+        {
+            float next = phase + 0.0123f;
+            for (int a = 0; a < 2; a++) if (SwimStroke.Crossed(phase % 1f, next % 1f, a, SwimStroke.Catch)) counted[a]++;
+            phase = next;
+        }
+        float cycles = 4000 * 0.0123f;
+        Check("SWIM_EACH_ARM_SPLASHES_ONCE_PER_CYCLE", Math.Abs(counted[0] - cycles) <= 1.01f && Math.Abs(counted[1] - cycles) <= 1.01f,
+            $"{counted[0]} and {counted[1]} entries in {cycles:F1} cycles");
+    }
+
+    // The field of view (Rules/View/ViewField.cs): the picture may not be wider than a ceiling across, whatever the shape of the screen.
+    static void View()
+    {
+        const float wide = 3440f / 1440f, hd = 16f / 9f;      // the monitor this was found on, and the usual one
+        float[] shapes = { 0.89f, 1f, 4f / 3f, 1.6f, hd, 2f, wide, 32f / 9f };
+        float oldWide = ViewField.Across(75f, wide), oldHd = ViewField.Across(75f, hd);
+        Check("VIEW_ACROSS_OF_KNOWN_PICTURES", Math.Abs(oldHd - 107.5f) < 0.1f && Math.Abs(oldWide - 122.8f) < 0.1f && Math.Abs(ViewField.Across(60f, 1f) - 60f) < 1e-3f,
+            $"the old default of 75 degrees top to bottom is {oldHd:F1} across on 16:9 and {oldWide:F1} on 3440x1440; on a square picture the two angles are the same");
+        bool roundTrip = true;
+        foreach (float v in new[] { 45f, 60f, 70f, 75f, 90f }) foreach (float a in shapes) roundTrip &= Math.Abs(ViewField.FromAcross(ViewField.Across(v, a), a) - v) < 1e-3f;
+        Check("VIEW_ACROSS_AND_BACK", roundTrip, "FromAcross undoes Across for five angles on eight shapes of picture");
+        Check("VIEW_THE_DEFAULT_FITS_A_USUAL_MONITOR", ViewField.Standing(ViewField.DefaultVertical, hd) == ViewField.DefaultVertical && ViewField.Standing(ViewField.DefaultVertical, 1.6f) == ViewField.DefaultVertical
+            && ViewField.Standing(ViewField.DefaultVertical, 0.89f) == ViewField.DefaultVertical && ViewField.Across(ViewField.DefaultVertical, hd) < ViewField.MaxAcross,
+            $"{ViewField.DefaultVertical} degrees top to bottom are {ViewField.Across(ViewField.DefaultVertical, hd):F1} across on 16:9 (ceiling {ViewField.MaxAcross}): nothing is cut on 16:9, 16:10 or a window narrower than tall");
+        float atWide = ViewField.Standing(ViewField.DefaultVertical, wide);
+        Check("VIEW_THE_ULTRAWIDE_IS_HELD_AT_THE_CEILING", Math.Abs(ViewField.Across(atWide, wide) - ViewField.MaxAcross) < 0.05f && atWide < ViewField.DefaultVertical && atWide >= ViewField.MinVertical,
+            $"on 3440x1440 the default is {atWide:F1} top to bottom and {ViewField.Across(atWide, wide):F1} across, not {ViewField.Across(ViewField.DefaultVertical, wide):F1}");
+        bool held = true, grows = true;
+        foreach (float a in shapes)
+        {
+            float before = 0f;
+            for (float v = ViewField.MinVertical; v <= ViewField.MaxVertical + 1e-3f; v += 0.5f)
+            {
+                float s = ViewField.Standing(v, a);
+                held &= s <= v + 1e-4f && (ViewField.Across(s, a) <= ViewField.MaxAcross + 0.01f || s <= ViewField.MinVertical + 1e-3f);
+                grows &= s >= before - 1e-4f;
+                before = s;
+            }
+        }
+        Check("VIEW_NO_CHOICE_GOES_OVER_THE_CEILING", held, $"every angle of the setting on eight shapes of picture is at most {ViewField.MaxAcross} across (or at the {ViewField.MinVertical} degrees that the ceiling never cuts below)");
+        Check("VIEW_A_LARGER_CHOICE_NEVER_SHOWS_LESS", grows && ViewField.Standing(45f, hd) < ViewField.Standing(60f, hd) && ViewField.Standing(60f, hd) < ViewField.Standing(70f, hd),
+            "the setting only ever opens the view, up to the ceiling");
+        float narrow = ViewField.Standing(ViewField.DefaultVertical, 4.8f);
+        Check("VIEW_A_VERY_WIDE_WINDOW_KEEPS_A_USABLE_HEIGHT", narrow == ViewField.MinVertical && ViewField.Across(narrow, 4.8f) > ViewField.MaxAcross,
+            $"a window 4.8 times wider than tall (the bottom third of a 3440x1440 screen shared by three) is {narrow:F0} degrees top to bottom and {ViewField.Across(narrow, 4.8f):F0} across, not a slit");
+        Check("VIEW_MOVING_OPENS_THE_VIEW_BUT_HAS_ITS_OWN_CEILING", Math.Abs(ViewField.Moving(70f, 7f, hd) - 77f) < 1e-3f && ViewField.Moving(70f, 0f, hd) == 70f && Math.Abs(ViewField.Moving(70f, -5f, hd) - 65f) < 1e-3f
+            && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) > ViewField.MaxAcross && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) <= ViewField.MaxAcrossMoving,
+            $"a sprint (7 degrees) is {ViewField.Across(ViewField.Moving(70f, 7f, hd), hd):F1} across on 16:9 and {ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide):F1} on 3440x1440; nothing opens by 0 and a kick that closes closes");
+        bool movingHeld = true;
+        foreach (float a in shapes) for (float open = 0f; open <= 40f; open += 1f) movingHeld &= ViewField.Across(ViewField.Moving(ViewField.Standing(ViewField.DefaultVertical, a), open, a), a) <= ViewField.MaxAcrossMoving + 0.01f
+            || ViewField.Moving(ViewField.Standing(ViewField.DefaultVertical, a), open, a) <= ViewField.MinVertical + 1e-3f;
+        Check("VIEW_NOTHING_OPENS_THE_VIEW_PAST_ITS_CEILING", movingHeld, $"from 0 to 40 degrees of opening on eight shapes of picture the view stays under {ViewField.MaxAcrossMoving} across");
+        float ride = ViewField.Across(ViewField.Moving(atWide, ViewField.RideOpening, wide), wide);
+        Check("VIEW_THE_BIKE_AT_TOP_SPEED_IS_NOT_A_FISHEYE", ride <= ViewField.MaxAcrossMoving + 0.01f && ViewField.RideOpening < 17f && ViewField.Across(75f + 17f, wide) > 130f,
+            $"on 3440x1440 the bike at top speed was {ViewField.Across(75f + 17f, wide):F0} across (75 + 17 degrees) and is {ride:F0} now");
+        bool aimNeverOpens = true, aimZooms = true;
+        foreach (float a in shapes) foreach (float w in new[] { 48f, 56f, 62f, 64f }) for (float chosen = ViewField.MinVertical; chosen <= ViewField.MaxVertical; chosen += 5f)
+        {
+            float s = ViewField.Standing(chosen, a), aimed = ViewField.Aimed(w, chosen, s);
+            aimNeverOpens &= aimed <= s + 1e-3f;
+            if (w < s - 0.1f) aimZooms &= aimed < s;
+        }
+        Check("VIEW_AIMING_NEVER_OPENS_THE_VIEW", aimNeverOpens && aimZooms, "for four weapon angles, nine choices and eight shapes of picture, the aimed view is never wider than the standing one, and narrower when the weapon is");
+        float s70 = ViewField.Standing(70f, wide), aimedWide = ViewField.Aimed(62f, 70f, s70);
+        double zoomWide = Math.Tan(s70 * 0.5 * Math.PI / 180) / Math.Tan(aimedWide * 0.5 * Math.PI / 180), zoomHd = Math.Tan(70f * 0.5 * Math.PI / 180) / Math.Tan(62f * 0.5 * Math.PI / 180);
+        Check("VIEW_AIMING_KEEPS_ITS_ZOOM_WHEN_THE_CEILING_CUT_THE_VIEW", ViewField.Aimed(62f, 70f, 70f) == 62f && Math.Abs(zoomWide - zoomHd) < 1e-3,
+            $"a weapon of 62 degrees zooms {zoomHd:F3} times from the standing view on 16:9 and {zoomWide:F3} on 3440x1440 ({aimedWide:F1} degrees top to bottom there)");
+        Check("VIEW_A_PICTURE_OF_NO_KNOWN_SHAPE_IS_LEFT_ALONE", ViewField.Held(70f, 0f, 105f) == 70f && ViewField.Held(70f, float.NaN, 105f) == 70f && ViewField.Held(70f, float.PositiveInfinity, 105f) == 70f
+            && ViewField.Held(70f, -2f, 105f) == 70f, "an aspect of zero, below zero, infinite or not a number gives back the angle it was given");
     }
 
     /// <summary>The flying island (Rules/Desert/DesertIsland.cs and DesertIslandGen.cs): the speed for the men, what a man costs, where the ropes are tied and the men stand, that it flies
@@ -566,6 +707,16 @@ static class Program
         Check("MAP_CHAPEL_SHOWS", Dark(a) >= 25, Dark(a) + " ink pixels where the welcome chapel stands");
         PaintAt(DesertMapGen.TileOf(tower.CentreX), DesertMapGen.TileOf(tower.CentreZ), a);
         Check("MAP_TOWER_SHOWS", Dark(a) >= 40, Dark(a) + " ink pixels where the landmark tower stands");
+        // a dungeon is the only red on the paper: an arch with its bars, 11 x 11 pixels (the first one is always near the stairs)
+        var dungeon = DesertWorld.FirstDungeon();
+        PaintAt(DesertMapGen.TileOf(dungeon.CentreX), DesertMapGen.TileOf(dungeon.CentreZ), a);
+        int red = 0;
+        for (int k = 0; k < a.Length; k += 4) if (a[k] > 130 && a[k + 1] < 50 && a[k + 2] < 50) red++;
+        Check("MAP_DUNGEON_IS_RED", red >= 30, red + " red pixels in the tile of the first dungeon (the whole glyph is 85, and a tile can hold only part of it)");
+        PaintAt(DesertMapGen.TileOf(tower.CentreX), DesertMapGen.TileOf(tower.CentreZ), a);
+        int towerRed = 0;
+        for (int k = 0; k < a.Length; k += 4) if (a[k] > 130 && a[k + 1] < 50 && a[k + 2] < 50) towerRed++;
+        Check("MAP_ONLY_DUNGEONS_ARE_RED", towerRed == 0, towerRed + " red pixels where the landmark tower stands (a tower is ink, never red)");
         // the sand away from everything: no ink at all, only paper and contour lines
         PaintAt(40, 40, a);
         Check("MAP_BARE_SAND_HAS_NO_INK", Dark(a) == 0 || list.Count > 0, "far sand: " + Dark(a) + " ink pixels, " + list.Count + " sites near");

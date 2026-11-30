@@ -469,29 +469,71 @@ namespace PryingEyes.Deserto
             DesertWorld.SitesNearKnown(p.x, p.z, 500f, tmp);
             Site best = null; float bd = float.MaxValue;
             foreach (var s in tmp) { float d = FootDist(s, p); if (d < bd) { bd = d; best = s; } }
-            string text = best == null ? "" : $"  ·  {KindName(best)} a {Rounded(bd)} m{DirText(p, look, best.CentreX, best.CentreZ)}";
+            string place = best == null ? "" : bd < 1f ? $"  ·  dentro {KindName(best)}" : $"  ·  {KindName(best)} a {Rounded(bd)} m{DirText(p, look, best.CentreX, best.CentreZ)}";      // nella sua impronta "a 0 m, davanti" non direbbe niente
+            // il dungeon non ancora vinto piu' vicino sta nella riga anche se un altro luogo e' piu' vicino; dentro il suo edificio la riga dice dov'e' il cancello
+            string dung = "", gate = "";
+            Site dng = NearestDungeon(p, out float dd);
+            if (dng != null)
+            {
+                if (dng != best) dung = $"  ·  dungeon a {Rounded(dd)} m{DirText(p, look, dng.CentreX, dng.CentreZ)}";
+                if (dd < 0.5f) gate = GateText(p, look, dng);
+            }
+            string home = "";
             var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
             if (isl != null)
             {
-                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be)
-                if (!isl.Carries(p))
+                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough
+                if (!isl.Carries(p) && gate.Length == 0)
                 {
                     Vector3 foot = isl.RopeFoot;
                     float df = Flat(p, foot);
-                    text += df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
+                    home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
                 }
             }
             else
             {
                 float dc = DesertWorld.DistToCathedral(p.x, p.z);
-                if (dc > 60f)
+                if (dc > 60f && gate.Length == 0)          // dentro l'edificio del dungeon la strada di casa non serve: c'e' la freccia in alto
                 {
                     DesertWorld.CathedralCentre(out float cx, out float cz);
-                    text += $"  ·  cattedrale a {Rounded(dc)} m{DirText(p, look, cx, cz)}";
+                    home = $"  ·  cattedrale a {Rounded(dc)} m{DirText(p, look, cx, cz)}";
                 }
             }
+            string text = place + dung + gate + home;
+            if (dung.Length > 0 && text.Length > MaxWhere) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
             nearTexts[si] = text;
             return text;
+        }
+
+        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e il bioma sta nei 110 che la scritta tiene.</summary>
+        const int MaxWhere = 84;
+
+        /// <summary>Il dungeon non ancora vinto piu' vicino tra i luoghi noti (in 'dist' la distanza dal suo perimetro), o null.</summary>
+        Site NearestDungeon(Vector3 p, out float dist)
+        {
+            Site dng = null; dist = float.MaxValue;
+            foreach (var s in tmp)
+            {
+                if (!s.IsDungeon || DesertMode.IsWon(s)) continue;
+                float d = FootDist(s, p);
+                if (d < dist) { dist = d; dng = s; }
+            }
+            return dng;
+        }
+
+        /// <summary>Dentro l'edificio di un dungeon: dov'e' il cancello (se la sua sala e' gia' fatta) o in che sala cercarlo.</summary>
+        static string GateText(Vector3 p, Vector3 look, Site dng)
+        {
+            DungeonGate gate = null; float gd = float.MaxValue;
+            foreach (var g in DungeonGate.All)
+            {
+                if (g == null || g.site != dng) continue;
+                float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.Point.x, g.Point.z));
+                if (d < gd) { gd = d; gate = g; }
+            }
+            if (gate == null) return "  ·  il cancello è nella sala più grande";
+            string away = gd < 6f ? "qui" : "a " + Rounded(gd) + " m";          // a due passi "a 0 m" non direbbe niente
+            return $"  ·  il cancello è {away}{DirText(p, look, gate.Point.x, gate.Point.z)}";
         }
 
         public static string KindName(Site s)
