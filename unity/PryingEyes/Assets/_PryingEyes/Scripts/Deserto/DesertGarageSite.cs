@@ -87,7 +87,7 @@ namespace PryingEyes.Deserto
         /// <summary>Un cilindro in piedi: altezza e diametro in metri, 'at' e' il centro.</summary>
         GameObject Drum(string name, Vector3 at, float height, float diameter, Material m, bool solid = false) => Prim(PrimitiveType.Cylinder, name, at, new Vector3(diameter, height * 0.5f, diameter), Quaternion.identity, m, solid);
 
-        static Text WorldText(Transform parent, string name, Vector3 at, Quaternion rot, Vector2 sizeM, string s, int px, Color col)
+        internal static Text WorldText(Transform parent, string name, Vector3 at, Quaternion rot, Vector2 sizeM, string s, int px, Color col)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Canvas));
             go.transform.SetParent(parent, false);

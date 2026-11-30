@@ -311,6 +311,10 @@ namespace PryingEyes.Deserto
             if (Wants("catacomba")) yield return Phase("catacomba", Catacomb());
             if (Explicit("dungeon")) yield return Phase("dungeon", DungeonPhase());
             if (Explicit("isola")) yield return Phase("isola volante", Island());
+            if (Explicit("corda")) yield return Phase("corda", RopeView());
+            if (Explicit("hangar")) yield return Phase("hangar e pista", HangarCheck());
+            if (Explicit("ascensore")) yield return Phase("ascensore", LiftCheck());
+            if (Explicit("scivolo")) yield return Phase("scivolo", SlideCheck());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());
@@ -385,7 +389,7 @@ namespace PryingEyes.Deserto
             Check("l'opera dei libri e della consacrazione e' attiva solo nel deserto", Opere.IncludeDesert);
             // con l'isola volante la cattedrale e' lassu': i suoi metri sono quelli dell'isola (le fasi scritte prima dell'isola girano con -noisola, la cattedrale sulla sabbia)
             var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
-            if (isl != null && !Explicit("isola") && !Explicit("dungeon")) Debug.LogWarning("[PryingEyes] desertotest: la partita ha l'isola volante, e le fasi scritte prima si aspettano la cattedrale sulla sabbia: serve -noisola (tools/player_tests.json lo da')");
+            if (isl != null && !WantsIsland()) Debug.LogWarning("[PryingEyes] desertotest: la partita ha l'isola volante, e le fasi scritte prima si aspettano la cattedrale sulla sabbia: serve -noisola (tools/player_tests.json lo da')");
             var p = gm.player.transform.position;
             Vector3 q = isl != null ? isl.LocalOf(p) : p;
             Check("si nasce sul sagrato, al piano della chiesa", Mathf.Abs(q.y) < 0.6f && DesertWorld.DistToCathedral(q.x, q.z) < 0.5f, p.ToString("F1"));

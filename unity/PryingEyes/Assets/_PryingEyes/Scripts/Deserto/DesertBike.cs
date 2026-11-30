@@ -23,7 +23,18 @@ namespace PryingEyes.Deserto
         [System.NonSerialized] public PlayerController rider;
         /// <summary>La moto di un compagno (cooperativa): la posa la da' la rete, nessuno la monta.</summary>
         [System.NonSerialized] public bool puppet;
-        [System.NonSerialized] public Vector3 home;
+        /// <summary>The bay of this bike (world): where it goes back to at the rebirth of its player. On the flying island the bay moves with the island, so it is kept in the island's frame
+        /// (<see cref="frame"/>) and the world position is made when it is asked for.</summary>
+        public Vector3 home
+        {
+            get => frame != null ? frame.TransformPoint(homeStored) : homeStored;
+            set => homeStored = frame != null ? frame.InverseTransformPoint(value) : value;
+        }
+        Vector3 homeStored;
+        /// <summary>What the bay of this bike is on: the flying island (null: the world, as ever). Set before <see cref="home"/>.</summary>
+        [System.NonSerialized] public Transform frame;
+        /// <summary>Whom a parked bike belongs to in the hierarchy when it is not on the island: the host that made it (the desert's root).</summary>
+        Transform worldParent;
         [System.NonSerialized] public float homeHeading;
         /// <summary>Di chi e' (il posto dello schermo condiviso, lo slot della cooperativa, 0 da soli): alla rinascita torna a casa quella del giocatore (DesertBikes.ReturnHome).</summary>
         [System.NonSerialized] public int slot;
@@ -98,18 +109,37 @@ namespace PryingEyes.Deserto
 
         // ------------------------------------------------------------------ creazione
         /// <summary>Una moto parcheggiata a terra in 'feet', rivolta verso 'heading' (radianti, come il giocatore: 0 = +z). 'def': quale moto (null: quella arrangiata di sempre).</summary>
-        public static DesertBike Create(Transform parent, Vector3 feet, float heading, string name = "Moto", DesertBikeDef def = null)
+        public static DesertBike Create(Transform parent, Vector3 feet, float heading, string name = "Moto", DesertBikeDef def = null, Transform frame = null)
         {
             var go = new GameObject(name);
             if (parent != null) go.transform.SetParent(parent, false);
             go.transform.position = feet;
             var b = go.AddComponent<DesertBike>();
             b.Def = def ?? DesertBikeDefs.Starter;
+            b.worldParent = parent;
+            b.frame = frame;
             b.home = feet; b.homeHeading = heading;
             b.Build();
             b.Park(feet, heading);
             return b;
         }
+
+        /// <summary>A bike that is parked on the flying island (or on the platform of its lift) is carried by it: it becomes a child of whatever carries that place, so that it goes where it goes. Anywhere
+        /// else, and while it is ridden, it belongs to the host that made it: the body of its rider moves it, and a parent that moves would fight him.</summary>
+        void AttachToCarrier()
+        {
+            Transform want = worldParent;
+            var island = DesertIslandBody.I;
+            if (rider == null && !puppet && !coasting && island != null && DesertIslandBody.Active)
+            {
+                var carrier = island.CarrierAt(transform.position);
+                if (carrier != null) want = carrier;
+            }
+            if (transform.parent != want) transform.SetParent(want, true);
+        }
+
+        /// <summary>The bike is moved by hand to a place in the world (a test, a respawn): which thing carries it now is asked again.</summary>
+        public void Reattach() => AttachToCarrier();
 
         void Build()
         {
@@ -183,6 +213,7 @@ namespace PryingEyes.Deserto
             if (box != null) box.enabled = true;
             settled = false; settleT = 0f;
             lastSpeed = lastThrottle = lastHs = 0f; lastBoost = lastBrake = false; lastVel = Vector3.zero;
+            AttachToCarrier();
         }
 
         /// <summary>The rider leapt off (BikeJump): the bike does not stop on the spot, it goes on at the speed it had, slowing down, and parks itself where it stops. Until then it has no collider (the body of
@@ -190,6 +221,8 @@ namespace PryingEyes.Deserto
         public void BeginCoast(Vector3 feet, float headingRad, Vector3 velocity)
         {
             rider = null;
+            coasting = true;
+            AttachToCarrier();          // rolling on its own it belongs to the world (the island is not carrying it: nothing carries a bike that rolls)
             heading = headingRad;
             transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, headingRad * Mathf.Rad2Deg, 0f));
             coasting = true; coastT = 0f;
@@ -238,6 +271,7 @@ namespace PryingEyes.Deserto
         {
             rider = p;
             coasting = false;
+            AttachToCarrier();          // ridden, it belongs to the world: the body of the rider moves it (the island carries the rider, not the bike)
             exteriorCamera = false;
             DesertBikes.NoteRide(this);
             penRear?.Lift(); penFront?.Lift();

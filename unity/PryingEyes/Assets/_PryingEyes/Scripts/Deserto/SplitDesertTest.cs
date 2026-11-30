@@ -76,6 +76,13 @@ namespace PryingEyes.Deserto
 
         static Vector3 Pos(Seat s) => s.player.transform.position;
 
+        /// <summary>The height of the ground at (x, z) to stand on: the deck of the flying island where the island is over that place (the garage is its hangar), the sand anywhere else.</summary>
+        static float FloorUnder(float x, float z)
+        {
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            return isl != null && isl.Carries(new Vector3(x, isl.Position.y, z)) ? isl.Position.y + DesertIsland.DeckY : DesertWorld.Height(x, z);
+        }
+
         static bool Grounded(Seat s) => s.player.GetComponent<CharacterController>().isGrounded;
 
         /// <summary>Porta un posto sulla sabbia in un punto (un po' in alto: la sabbia sotto nasce mentre cade) e aspetta che tocchi terra.</summary>
@@ -218,8 +225,8 @@ namespace PryingEyes.Deserto
                 foreach (var s in seats) onIsland &= DesertIslandBody.I.Carries(Pos(s));
                 Check("con l'isola volante ogni posto nasce sul suo sagrato (lassu', non sulla sabbia)", onIsland, $"altezza dei posti: {string.Join(", ", System.Linq.Enumerable.Select(seats, s => Pos(s).y.ToString("F0")))} m");
             }
-            // the second line of the objective: the state of the ropes on the flying island, the advice for the way out on the sand (the words are those of DesertObjective)
-            string hint = DesertIslandBody.Active ? "alle corde" : "foresta";
+            // the second line of the objective: on the flying island what to do with the bell (30 November: it says where the bell is and what a man costs), the advice for the way out on the sand (the words are those of DesertObjective)
+            string hint = DesertIslandBody.Active ? "campana" : "foresta";
             for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("\n") && seats[i].hud.DesertObjectiveShown.Contains(hint), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown.Replace("\n", " / ") : "senza HUD");
             yield return null;
         }
@@ -236,7 +243,7 @@ namespace PryingEyes.Deserto
         {
             var p = s.player;
             Vector3 target = it.Point;
-            float floor = DesertIslandBody.Active ? DesertIslandBody.I.Position.y : 0f;      // the church floor: on the flying island it is 208 m up
+            float floor = DesertIslandBody.Active ? DesertIslandBody.I.Position.y : 0f;      // the church floor: on the flying island it is 170 m up
             var spots = new List<Vector3>();
             if (it is Component comp)
             {
@@ -456,7 +463,9 @@ namespace PryingEyes.Deserto
             {
                 // con la grafica il posto 1 si mette sulla sabbia a sette metri dalla strada della moto, girato verso di lei: la foto di com'e' il posto 2 in sella visto da un altro posto
                 PlayerController.holdLook = true;
-                s0.player.Teleport(new Vector3(mine.home.x - 7f, DesertWorld.Height(mine.home.x - 7f, mine.home.z - 6f) + 0.2f, mine.home.z - 6f));
+                // (con l'isola il garage e' l'hangar sul suo altopiano e a ovest della piazzola c'e' la cattedrale: il posto 1 sta a est, sul piazzale, sempre sul ponte dell'isola)
+                float side = DesertIslandBody.Active ? 7f : -7f;
+                s0.player.Teleport(new Vector3(mine.home.x + side, FloorUnder(mine.home.x + side, mine.home.z - 6f) + 0.2f, mine.home.z - 6f));
                 yield return null;
                 yield return WaitFor(() => Grounded(s0), 5f);
                 home0 = Pos(s0);
@@ -481,7 +490,7 @@ namespace PryingEyes.Deserto
                 yield return WaitFor(() => Mathf.Abs(p1.RideSpeed) < 0.6f, 10f);
                 float hd = p1.RideHeading;
                 Vector3 spot = Pos(s1) + new Vector3(Mathf.Sin(hd), 0f, Mathf.Cos(hd)) * 2.0f + new Vector3(Mathf.Cos(hd), 0f, -Mathf.Sin(hd)) * 2.6f;
-                s0.player.Teleport(new Vector3(spot.x, DesertWorld.Height(spot.x, spot.z) + 0.2f, spot.z));
+                s0.player.Teleport(new Vector3(spot.x, FloorUnder(spot.x, spot.z) + 0.2f, spot.z));
                 yield return null;
                 yield return WaitFor(() => Grounded(s0), 5f);
                 p1.weapon.Equip(WeaponDefs.IndexOf("ar9_malleus"));

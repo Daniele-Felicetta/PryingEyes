@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace PryingEyes.Deserto
 {
-    /// <summary>The flying island of the desert: the cathedral stands on a giant rock that hangs 208 m over the sand, far over the towers. It moves only when hired men pull it with ropes from
+    /// <summary>The flying island of the desert: the cathedral stands on a giant rock that hangs 170 m over the sand, far over the towers. It moves only when hired men pull it with ropes from
     /// the ground (none at the start: it hangs where it is); the way down, and the only way up, is a rope that hangs from the end of a stone jetty and always reaches the ground.
     ///
     /// The rules (speed for so many men, what a man costs, where the ropes are tied, the climbing rope, the shape of the rock) are pure code, <c>Rules/Desert/DesertIsland.cs</c> and
@@ -70,11 +70,11 @@ namespace PryingEyes.Deserto
         public Vector3 WorldOf(Vector3 local) => position + local;
         public Vector3 LocalOf(Vector3 world) => world - position;
 
-        /// <summary>Is this world point over the plateau or the jetty (where the island carries what stands on it)?</summary>
+        /// <summary>Is this world point over the plateau or the jetty, or on the deck of the lift's platform wherever it is (where the island carries what stands on it)?</summary>
         public bool Carries(Vector3 world)
         {
             Vector3 l = world - position;
-            return DesertIsland.Carries(l.x, l.y, l.z);
+            return DesertIsland.Carries(l.x, l.y, l.z) || OnLiftDeck(world, 0.35f);
         }
 
         /// <summary>Is this world point in the island's sanctuary (the cathedral and the air round it: nothing hunts there)?</summary>
@@ -111,6 +111,8 @@ namespace PryingEyes.Deserto
             island.BuildJetty();
             island.BuildPosts();
             island.BuildRope();
+            island.BuildLift();
+            island.BuildSlidePost();
             island.BuildCrew();
             Physics.SyncTransforms();
             Debug.Log($"[PryingEyes] isola: a {island.position.y:F0} m, il fondo a {island.position.y - DesertIsland.Thickness:F0} m, ferma sopra il punto di partenza");
@@ -125,6 +127,9 @@ namespace PryingEyes.Deserto
             if (crew != null) Destroy(crew.gameObject);
             if (ropeMaterial != null) Destroy(ropeMaterial);
             if (haulerMaterial != null) Destroy(haulerMaterial);
+            ClearHangar();
+            ClearLift();
+            ClearSlide();
             if (propMaterial != null) Destroy(propMaterial);
             if (rockMaterial != null) Destroy(rockMaterial);
             if (rockMesh != null) Destroy(rockMesh);
@@ -136,12 +141,14 @@ namespace PryingEyes.Deserto
         {
             gameObject.SetActive(false);
             if (crew != null) crew.gameObject.SetActive(false);
+            if (slideRoot != null) slideRoot.gameObject.SetActive(false);          // the chute (a body of the world, not of the island) goes with it
         }
 
         public void Resume()
         {
             gameObject.SetActive(true);
             if (crew != null) crew.gameObject.SetActive(true);
+            if (slideRoot != null) slideRoot.gameObject.SetActive(true);
             docked = false;            // the cathedral was thrown away with the dungeon: GoToHub makes a new one
             hub = null;
         }
@@ -197,7 +204,7 @@ namespace PryingEyes.Deserto
             var fd = FloorDirector.I;
             bool still = fd != null && fd.transitioning;           // while the cathedral is rebuilt the island waits (the player's place stays where it was)
             Vector3 before = position;
-            if (!still) DesertIsland.Advance(ref path, ref speed, men, halted, dt);
+            if (!still) DesertIsland.Advance(ref path, ref speed, men, halted, dt, HoldIsland);          // the lift's platform or the slide is out: the brakes of the gantry are on
             position = PositionAt(path);
             delta = position - before;
             if (delta.sqrMagnitude > 0f)
@@ -209,6 +216,9 @@ namespace PryingEyes.Deserto
             TickRope(dt);
             TickMen(dt);
             TickPosts(dt);
+            TickHangar(dt);
+            TickLift(dt);
+            TickSlide(dt);
         }
 
         void CarryEveryone()
@@ -220,9 +230,45 @@ namespace PryingEyes.Deserto
 
         void Carry(PlayerController p)
         {
-            if (p == null || !p.alive || p.OnRope || p.Riding || !Carries(p.transform.position + delta)) return;      // it was on the island before the step (the island has moved by 'delta' since)
+            if (p == null || !p.alive || p.OnRope || !Carries(p.transform.position + delta)) return;      // it was on the island before the step (the island has moved by 'delta' since)
+            // a rider is carried with his wheels on the deck (and a plane that is rolling on it); a plane in the air has left the island, and nothing carries it
+            if (p.Riding && !p.RideGrounded) return;
             p.CarryBy(delta);
         }
+
+        /// <summary>What carries a thing that stands at this world point: the platform of the lift (on its deck, wherever it is), the island (its plateau and jetty), or nothing (null). The bikes that are
+        /// parked ask it: whatever carries them is their parent.</summary>
+        public Transform CarrierAt(Vector3 world)
+        {
+            if (OnLiftDeck(world, 0.35f)) return liftPlatformT;
+            return Carries(world) ? transform : null;
+        }
+
+        /// <summary>Is this world point where a moving bike is not leapt from (<see cref="PlayerController.Dismount"/>, the Use key at 14 km/h or more): over the plateau and the jetty, on the platform of the lift, on the chute
+        /// or within 4 m of it? There Use brakes the bike and steps off when it is slow: the leap would throw a rider off the rock or over the wall of the slide.</summary>
+        public bool NoLeapAt(Vector3 world) => Carries(world) || OnSlide(world, 4f, 12f);
+
+        /// <summary>A bike ridden on the plateau does not go off the edge: its velocity (world, horizontal) is kept to what it can still stop from before the margin of the rim (<see cref="DesertIslandYard"/>).
+        /// A bike that is not on the island, or is in the air, is not touched.</summary>
+        public Vector3 RideEdgeLimited(Vector3 world, Vector3 velocity, float dt)
+        {
+            Vector3 l = world - position;
+            // on the deck of the lift's platform: its own rule (a shut gate and the rails stop a bike softly; an open end does not)
+            if (OnLiftDeck(world, 0.15f, 2.4f))
+            {
+                float vu = velocity.x, vv = velocity.z;
+                DesertLift.LimitOnDeck(l.x - DesertLift.PlatformX0, l.z - railZ, ref vu, ref vv, DesertBike.BoostSpeed, dt, LiftWestOpen, LiftEastOpen);
+                return new Vector3(vu, velocity.y, vv);
+            }
+            // the slide (when it is out): the funnel before its mouth and the chute itself hold a bike to the limit; on the chute the island's own rules do not apply (it is not over the plateau)
+            if (slideState == SlideState.Out) velocity = SlideLimited(world, velocity, dt);
+            if (!DesertIsland.Carries(l.x, l.y, l.z)) return velocity;
+            float vx = velocity.x, vz = velocity.z;
+            DesertIslandYard.LimitAtEdge(l.x, l.z, ref vx, ref vz, DesertBike.BoostSpeed, dt, edgeOpen ??= (x, z) => (LiftWestOpen && DesertLift.DockOpen(x, z, railZ)) || SlideOpenAt(x, z));
+            return new Vector3(vx, velocity.y, vz);
+        }
+
+        System.Func<float, float, bool> edgeOpen;
 
         // ------------------------------------------------------------------ the men
         public const int Max = DesertIsland.MaxMen;
@@ -245,8 +291,8 @@ namespace PryingEyes.Deserto
             var cost = DesertIsland.Cost(men);
             var bundle = Materials(cost);
             if (gm == null) return HireResult.NoPoints;
-            if (gm.score < cost.points) { what = $"Servono {cost.points} punti."; return HireResult.NoPoints; }
-            if (!Fabbrica.Banca.Has(bundle)) { what = "Mancano " + Risorse.Testo(Fabbrica.Banca.Missing(bundle)) + "."; return HireResult.NoMaterials; }
+            if (gm.score < cost.points) { what = $"Servono {cost.points} punti (ne hai {gm.score}): si guadagnano uccidendo i nemici."; return HireResult.NoPoints; }
+            if (!Fabbrica.Banca.Has(bundle)) { what = "Mancano " + Risorse.Testo(Fabbrica.Banca.Missing(bundle)) + ": i nemici li lasciano cadere e il mercato del sagrato li vende."; return HireResult.NoMaterials; }
             Fabbrica.Banca.TryPay(bundle);
             gm.AddPoints(-cost.points);
             AddMan();

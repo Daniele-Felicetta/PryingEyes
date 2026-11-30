@@ -64,7 +64,9 @@ namespace PryingEyes.Deserto
             float window = 4f * t * (1f - t);                                                                   // 0 at the lip and at the tip, 1 half way
             // a tongue never reaches further than 60% of what is left between the bowl and the full thickness: the tip stays the one lowest point of the rock, and the rock beside it keeps
             // its distance from whatever stands under the island (the same margin that ISLAND_FLIES_OVER_EVERYTHING measures)
-            float extra = Math.Min(window * (rough * 17f + ridges * 5.5f + spur * spur * 600f), 0.6f * (DesertIsland.Thickness - Lip - body));
+            // (the relief was drawn for a rock 74 m thick: it scales with the thickness, so that a lower island is as lumpy as the first one)
+            float scale = DesertIsland.Thickness / 74f;
+            float extra = Math.Min(window * scale * (rough * 17f + ridges * 5.5f + spur * spur * 600f), 0.6f * (DesertIsland.Thickness - Lip - body));
             float d = Lip + body + extra;
             return Math.Max(Lip, Math.Min(DesertIsland.Thickness, d));
         }

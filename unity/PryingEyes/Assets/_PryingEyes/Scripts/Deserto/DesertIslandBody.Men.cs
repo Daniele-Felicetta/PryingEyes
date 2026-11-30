@@ -67,6 +67,7 @@ namespace PryingEyes.Deserto
             rope.useWorldSpace = true;
             rope.positionCount = HaulerRopePoints;
             rope.widthMultiplier = 0.06f;
+            rope.textureMode = LineTextureMode.Tile;
             rope.numCapVertices = 2;
             rope.generateLightingData = true;
             rope.shadowCastingMode = ShadowCastingMode.Off;

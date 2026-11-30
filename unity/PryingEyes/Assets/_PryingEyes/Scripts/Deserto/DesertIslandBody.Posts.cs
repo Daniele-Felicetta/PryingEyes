@@ -11,10 +11,51 @@ namespace PryingEyes.Deserto
     {
         /// <summary>Where the bell and the lever stand (island frame, on the deck).</summary>
         public static readonly Vector3 HirePosition = new Vector3(11.5f, 0f, -27f), HaltPosition = new Vector3(24.5f, 0f, -27f);
+        /// <summary>Where the board of the bell stands, west of the gallows (x in the frame of the gallows, m): its frame is a metre clear of the west post, so that one can walk between them.</summary>
+        public const float BoardX = -3.9f;
 
         IslandPost hirePost, haltPost, ropePost;
         Transform bellPivot, leverPivot;
         float bellSwing, leverAngle = 38f;
+        UnityEngine.UI.Text hireBoard;
+        string hireBoardShown;
+        /// <summary>For the tests: what the board on the gallows shows now (it is kept up to date four times a second).</summary>
+        public string HireBoardShown => hireBoardShown;
+        float boardT;
+
+        static string Num(float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+
+        /// <summary>The lines on the board at the bell: what the bell is for, and how things stand now (the same for everyone; what a player has is in the line that F shows).</summary>
+        public string HireBoardText()
+        {
+            string uomini = men == 1 ? "1 UOMO" : men + " UOMINI";
+            string now = men == 0 ? "ORA: NESSUN UOMO, L'ISOLA È FERMA"
+                : "ORA: " + uomini + " · " + (halted ? "FRENATA" : speed < 0.05f ? "SI METTE IN MOTO" : Num(speed) + " m/s") + " · " + Mathf.RoundToInt(path) + " m";
+            string next;
+            if (men >= Max) next = "TUTTI GLI UOMINI SONO ALLE CORDE";
+            else { var c = NextCost; next = "IL PROSSIMO: " + c.points + " punti, " + Risorse.Testo(Materials(c)); }
+            return "<b>ASSOLDA GLI UOMINI CHE TIRANO L'ISOLA</b>\nDa sola non si muove: più uomini tirano le corde, più va veloce.\n<b>SUONA LA CAMPANA (F)</b> per assoldarne uno\n" + now + "\n" + next;
+        }
+
+        /// <summary>The line of the objective on the island (the second line of the text on the screen): what to do, and how things stand.</summary>
+        public string ObjectiveText()
+        {
+            var me = GameManager.I != null ? GameManager.I.player : null;
+            Vector3 from = me != null ? me.transform.position : position;
+            string special = LiftOneLiner(from, true) ?? SlideOneLiner(from, true);
+            if (special != null) return special;
+            var c = NextCost;
+            if (men == 0) return "Isola ferma · campana al molo (a sud): assolda un uomo, " + c.points + " punti + " + Risorse.Testo(Materials(c));
+            string tail = men >= Max ? "tutti gli uomini alle corde" : "campana: un altro uomo";
+            return StatusText() + "  ·  " + tail + "  ·  leva: ferma";
+        }
+
+        /// <summary>The line of the objective for someone who is on the sand (the second line of the text on the screen): the way up, or what the lift or the slide are doing.</summary>
+        public string GroundObjective(Vector3 from)
+        {
+            string special = LiftOneLiner(from, false) ?? SlideOneLiner(from, false);
+            return special ?? "La corda dell'isola pende dal suo molo: afferrala e sali  ·  con la moto: maniglia dell'ascensore";
+        }
 
         void BuildPosts()
         {
@@ -35,7 +76,25 @@ namespace PryingEyes.Deserto
             m.Box(new Vector3(0f, 1.05f, 0.9f), new Vector3(1.16f, 0.1f, 0.74f), PierDark);
             m.surf = IslandMesh.Organic;
             m.Box(new Vector3(0f, 1.14f, 0.9f), new Vector3(0.52f, 0.08f, 0.4f), new Color(0.78f, 0.72f, 0.56f));
+            // the board: it is what tells a newcomer that the island does not move by itself and what the bell is for. It stands on its own, a few steps west of the gallows, facing north (the side one comes from):
+            // hung on the gallows it came out behind the bell, which is three quarters of a metre across and hangs in front of it (the first photograph, 1 December). A lantern hangs over it and is lit at night,
+            // and its lower lines are live (how many men pull, how fast, what the next one costs): HireBoardText
+            m.surf = IslandMesh.Organic;
+            for (int s = -1; s <= 1; s += 2) m.Box(new Vector3(BoardX + 1.32f * s, 1.65f, -0.1f), new Vector3(0.2f, 3.3f, 0.2f), Timber);
+            m.Beam(new Vector3(BoardX - 1.5f, 3.2f, -0.1f), new Vector3(BoardX + 1.5f, 3.2f, -0.1f), 0.22f, 0.22f, Timber);
+            m.Box(new Vector3(BoardX, 1.9f, 0f), new Vector3(2.8f, 1.5f, 0.07f), new Color(0.17f, 0.11f, 0.07f));
+            m.Box(new Vector3(BoardX, 1.9f, -0.03f), new Vector3(2.9f, 1.6f, 0.03f), Timber);
+            m.surf = IslandMesh.Smooth;
+            m.emit = 0.46f;
+            m.Box(new Vector3(BoardX, 2.95f, 0.05f), new Vector3(0.3f, 0.34f, 0.3f), Lamp);
+            m.emit = 0f;
+            m.Box(new Vector3(BoardX, 3.14f, 0.05f), new Vector3(0.05f, 0.14f, 0.05f), Iron);
             AttachMesh(hire.transform, m.ToMesh("Isola: campana"), ShadowCastingMode.On);
+            hireBoard = DesertGarageSite.WorldText(hire.transform, "Cartello degli uomini", new Vector3(BoardX, 1.9f, 0.045f), Quaternion.Euler(0f, 180f, 0f), new Vector2(2.7f, 1.4f), HireBoardText(), 30, new Color(0.95f, 0.86f, 0.62f));
+            hireBoard.alignment = TextAnchor.MiddleLeft;
+            hireBoard.fontStyle = FontStyle.Normal;
+            hireBoard.supportRichText = true;
+            hireBoardShown = hireBoard.text;
             var hireSolid = hire.AddComponent<BoxCollider>();
             hireSolid.center = new Vector3(0f, 0.55f, 0.9f); hireSolid.size = new Vector3(1.0f, 1.1f, 0.6f);
             for (int s = -1; s <= 1; s += 2)
@@ -44,6 +103,10 @@ namespace PryingEyes.Deserto
                 post.SetParent(hire.transform, false);
                 var bc = post.gameObject.AddComponent<BoxCollider>();
                 bc.center = new Vector3(1.25f * s, 1.55f, 0f); bc.size = new Vector3(0.24f, 3.1f, 0.24f);
+                var boardPost = new GameObject("Montante del cartello").transform;
+                boardPost.SetParent(hire.transform, false);
+                var bbc = boardPost.gameObject.AddComponent<BoxCollider>();
+                bbc.center = new Vector3(BoardX + 1.32f * s, 1.65f, -0.1f); bbc.size = new Vector3(0.2f, 3.3f, 0.2f);
             }
             bellPivot = new GameObject("Campana").transform;
             bellPivot.SetParent(hire.transform, false);
@@ -57,7 +120,7 @@ namespace PryingEyes.Deserto
             bell.Frustum(new Vector3(0f, -0.66f, 0f), new Vector3(0f, -0.84f, 0f), 0.04f, 0.07f, 8, Iron);
             AttachMesh(bellPivot, bell.ToMesh("Isola: campana (bronzo)"), ShadowCastingMode.On);
             hirePost = hire.AddComponent<IslandPost>();
-            hirePost.island = this; hirePost.kind = IslandPost.Kind.Hire; hirePost.local = HirePosition + new Vector3(0f, 1.4f, 0.9f); hirePost.radius = 2.8f;
+            hirePost.island = this; hirePost.kind = IslandPost.Kind.Hire; hirePost.local = HirePosition + new Vector3(0f, 1.4f, 0.9f); hirePost.radius = 3.6f;
 
             // ---- the lever: a stone stand with a long timber handle, forward when the men go, back when they are stopped
             var halt = new GameObject("Leva del freno");
@@ -117,6 +180,16 @@ namespace PryingEyes.Deserto
                 leverAngle = Mathf.MoveTowards(leverAngle, halted ? -38f : 38f, 160f * dt);
                 leverPivot.localRotation = Quaternion.Euler(leverAngle, 0f, 0f);
             }
+            if (hireBoard != null)
+            {
+                boardT -= dt;
+                if (boardT <= 0f)
+                {
+                    boardT = 0.3f;
+                    string s = HireBoardText();
+                    if (s != hireBoardShown) { hireBoardShown = s; hireBoard.text = s; }
+                }
+            }
         }
     }
 
@@ -124,12 +197,13 @@ namespace PryingEyes.Deserto
     /// the point of the rope that is nearest to the eye).</summary>
     public sealed class IslandPost : MonoBehaviour, IInteract
     {
-        public enum Kind { Hire, Halt, Rope }
+        public enum Kind { Hire, Halt, Rope, LiftConsole, LiftCall, LiftBell, SlideLever }
 
         public DesertIslandBody island;
         public Kind kind;
-        /// <summary>Where it is used, island frame (the rope has no fixed place).</summary>
+        /// <summary>Where it is used, island frame (the rope has no fixed place); when 'follow' is set, in the frame of that thing (the platform of the lift moves).</summary>
         public Vector3 local;
+        public Transform follow;
         public float radius = 2.6f;
 
         void OnEnable() { Interact.Add(this); }
@@ -142,6 +216,7 @@ namespace PryingEyes.Deserto
             get
             {
                 if (island == null) return transform.position;
+                if (follow != null) return follow.TransformPoint(local);
                 if (kind != Kind.Rope) return island.WorldOf(local);
                 var p = Me;
                 Vector3 from = p != null && p.cam != null ? p.cam.position : island.RopeTop;
@@ -166,13 +241,24 @@ namespace PryingEyes.Deserto
                         int n = island.Men;
                         if (n >= DesertIslandBody.Max) return $"L'ISOLA HA GIÀ TUTTI GLI UOMINI CHE PUÒ TENERE ({n})";
                         var cost = island.NextCost;
-                        string head = n == 0 ? "ASSOLDA UN UOMO ALLA CORDA: L'ISOLA SI METTERÀ IN MOTO" : $"ASSOLDA UN ALTRO UOMO ({n} → {n + 1})";
-                        string speed = $"L'isola andrà a {Num(DesertIsland.TargetSpeed(n + 1))} m/s";
-                        return $"{head}\n{cost.points} punti (ne hai {(gm != null ? gm.score : 0)})  ·  {HubCosa.Costo(DesertIslandBody.Materials(cost))}\n{speed}";
+                        var bundle = DesertIslandBody.Materials(cost);
+                        int score = gm != null ? gm.score : 0;
+                        string head = n == 0 ? "SUONA LA CAMPANA: ASSOLDA UN UOMO CHE TIRI L'ISOLA" : $"ASSOLDA UN ALTRO UOMO ({n} → {n + 1})";
+                        // what it costs against what one has ("Legno 0/6  ·  Acciaio 0/4"), then what is lacking and where it comes from, or what one gets
+                        string second = $"{cost.points} punti (ne hai {score})  ·  {HubCosa.Costo(bundle)}";
+                        string third;
+                        if (score < cost.points) third = $"Ti mancano {cost.points - score} punti: si guadagnano uccidendo i nemici";
+                        else if (!Fabbrica.Banca.Has(bundle)) third = "Ti mancano " + Risorse.Testo(Fabbrica.Banca.Missing(bundle)) + ": i nemici li lasciano cadere, il mercato del sagrato li vende";
+                        else third = $"Con {(n + 1 == 1 ? "un uomo" : (n + 1) + " uomini")} l'isola andrà a {Num(DesertIsland.TargetSpeed(n + 1))} m/s";
+                        return head + "\n" + second + "\n" + third;
                     }
                     case Kind.Halt:
                         if (island.Men <= 0) return null;
                         return island.Halted ? "LASCIA ANDARE GLI UOMINI: L'ISOLA RIPARTE" : "FERMA GLI UOMINI: L'ISOLA SI FERMA";
+                    case Kind.LiftConsole: return island.LiftConsolePrompt();
+                    case Kind.LiftCall: return island.LiftCallPrompt();
+                    case Kind.LiftBell: return island.LiftBellPrompt(Me != null ? Me.transform.position : transform.position);
+                    case Kind.SlideLever: return island.SlideLeverPrompt();
                     default:
                     {
                         var p = Me;
@@ -218,6 +304,10 @@ namespace PryingEyes.Deserto
                     Sfx.UI(SoundBank.Doors, 0.6f, island.Halted ? 0.8f : 1.1f);
                     gm?.hud?.Toast(island.Halted ? "Gli uomini si fermano: l'isola rallenta e resta dov'è." : "Gli uomini riprendono a tirare.");
                     break;
+                case Kind.LiftConsole: island.LiftConsoleUse(); break;
+                case Kind.LiftCall: island.LiftCallUse(); break;
+                case Kind.LiftBell: island.LiftBellUse(); break;
+                case Kind.SlideLever: island.SlideLeverUse(); break;
                 default:
                 {
                     var p = Me;

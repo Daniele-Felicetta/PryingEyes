@@ -14,6 +14,9 @@ namespace PryingEyes.Deserto
         float ropeLength = 210f;
         const int RopePoints = 30;
         readonly Vector3[] ropePts = new Vector3[RopePoints];
+        readonly float[] ropeW = new float[RopePoints];
+        readonly Keyframe[] ropeKeys = new Keyframe[RopePoints];
+        AnimationCurve ropeWidth;
 
         /// <summary>The distance of the hands over the feet of someone who hangs from the rope (m).</summary>
         public const float HandsAboveFeet = 1.85f;
@@ -31,6 +34,15 @@ namespace PryingEyes.Deserto
         }
 
         public Vector3 RopeFoot => RopePointAt(ropeLength);
+
+        /// <summary>How wide a rope is drawn at a point that is 'eyeDistance' metres from the nearest eye: as wide as the eye can still make out (0.32 % of the distance, about three pixels), but
+        /// never less than a real rope (5 cm) and never so wide that it is a wall. The old rope had one width for all its length, taken from the distance of its foot: 0.7 m at the top, which
+        /// is what the climber saw in front of his face, a ribbon that covered up to 89 degrees of the view (the photographs of 30 November).</summary>
+        public static float RopeWidthFor(float eyeDistance) => Mathf.Clamp(eyeDistance * 0.0032f, RopeMinWidth, 1.1f);
+        public const float RopeMinWidth = 0.05f;
+
+        /// <summary>How wide the rope is drawn at a point of it (m): for the tests, that say how much of the climber's view it takes.</summary>
+        public float RopeWidthAt(Vector3 onRope) => RopeWidthFor(NearestEyeDistance(onRope));
 
         /// <summary>How deep the hands can go: with the feet on the ground the hands are <see cref="HandsAboveFeet"/> over it, and the end of the rope is a little over the sand.</summary>
         public float RopeLowestHands => Mathf.Max(0.6f, ropeLength - (HandsAboveFeet - 0.12f));
@@ -66,6 +78,7 @@ namespace PryingEyes.Deserto
             ropeLine.useWorldSpace = true;
             ropeLine.positionCount = RopePoints;
             ropeLine.widthMultiplier = 0.08f;
+            ropeLine.textureMode = LineTextureMode.Tile;          // the strands of the rope (IslandRope.shader) are counted in metres along it
             ropeLine.numCapVertices = 2;
             ropeLine.numCornerVertices = 2;
             ropeLine.generateLightingData = true;
@@ -106,11 +119,37 @@ namespace PryingEyes.Deserto
         {
             for (int i = 0; i < RopePoints; i++) ropePts[i] = RopePointAt(ropeLength * i / (RopePoints - 1));
             ropeLine.SetPositions(ropePts);
-            // a rope as thin as a finger would be no more than a hair from far away: it is as wide as the eye can still make out
-            float near = NearestPlayerDistance(ropePts[RopePoints - 1]);
-            ropeLine.widthMultiplier = Mathf.Clamp(near * 0.0032f, 0.07f, 1.1f);
+            // a rope as thin as a finger would be no more than a hair from far away: every point of it is as wide as the eye can still make out, from the eye that is nearest to that point
+            // (so the part that the climber holds is a rope of 5 cm, and the part 150 m below him is half a metre across and still a thread of three pixels)
+            for (int i = 0; i < RopePoints; i++) ropeW[i] = RopeWidthFor(NearestEyeDistance(ropePts[i]));
+            for (int i = 0; i < RopePoints; i++)
+            {
+                float t = i / (float)(RopePoints - 1), dt = 1f / (RopePoints - 1);
+                float slopeBefore = i > 0 ? (ropeW[i] - ropeW[i - 1]) / dt : 0f, slopeAfter = i < RopePoints - 1 ? (ropeW[i + 1] - ropeW[i]) / dt : 0f;
+                ropeKeys[i] = new Keyframe(t, ropeW[i], slopeBefore, slopeAfter);          // straight between the points
+            }
+            ropeWidth ??= new AnimationCurve();
+            ropeWidth.keys = ropeKeys;
+            ropeLine.widthMultiplier = 1f;
+            ropeLine.widthCurve = ropeWidth;
             if (ropeFootT != null) ropeFootT.position = ropePts[RopePoints - 1];
         }
+
+        /// <summary>How far the nearest eye (the camera of a player, one for each seat of a split screen) is from a world point (m); a huge number if there is none.</summary>
+        public static float NearestEyeDistance(Vector3 p)
+        {
+            float best = float.MaxValue;
+            var seats = Seats.All;
+            for (int i = 0; i < seats.Count; i++)
+            {
+                var pl = seats[i].player;
+                if (pl != null) best = Mathf.Min(best, Vector3.Distance(EyeOf(pl), p));
+            }
+            if (seats.Count == 0 && GameManager.I != null && GameManager.I.player != null) best = Vector3.Distance(EyeOf(GameManager.I.player), p);
+            return best;
+        }
+
+        static Vector3 EyeOf(PlayerController pl) => pl.cam != null ? pl.cam.position : pl.transform.position + Vector3.up * 1.6f;
 
         /// <summary>How far the nearest player is from a world point (m); a huge number if there is none.</summary>
         public static float NearestPlayerDistance(Vector3 p)

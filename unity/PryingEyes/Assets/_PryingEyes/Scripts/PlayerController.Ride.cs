@@ -122,6 +122,14 @@ namespace PryingEyes
             var b = bike;
             if (b == null || (b.Def.IsPlane && !rideGrounded)) return;
             if (jump && !rideGrounded) { hud?.Toast("Tocca terra per saltare dalla moto."); return; }
+            // on the flying island, on its lift and on its slide a moving bike is not leapt from: a leap at the speed of the slide goes 1.5 m up and the chute drops away under it (24 degrees), so over it the arc is
+            // up to 5 m over the deck, higher than any wall, and the rock has an edge. Use brakes the bike and steps off when it is slow, as for a plane (the same flag, the same braking in RideTick).
+            if (jump && DesertIslandBody.Active && DesertIslandBody.I.NoLeapAt(transform.position))
+            {
+                rideDismount = !rideDismount;
+                hud?.Toast(rideDismount ? "Quassù non si salta dalla moto: si frena e si scende appena la moto è lenta." : "Resti a bordo.");
+                return;
+            }
             if (jump) { LeapFromBike(b); return; }
             Vector3 root = b.transform.position;
             float h = rideHeading;
@@ -335,6 +343,12 @@ namespace PryingEyes
             else { along = Vector3.Dot(hv, fwd); lat = Vector3.Dot(hv, right); }
             lat *= Mathf.Exp(-(grounded ? (handbrake ? 1.2f : 9f) : 0.15f) * dt);              // l'aderenza: la velocita' di traverso svanisce, col freno a mano quasi no (si derapa)
             hv = fwd * along + right * lat;
+            // ---- l'isola volante ha un bordo: una moto non lo supera (la discesa e' l'ascensore, lo scivolo e la corda; un aereo parte dalla pista e lascia la roccia dal bordo)
+            if (!plane && grounded && DesertIslandBody.Active)
+            {
+                Vector3 limited = DesertIslandBody.I.RideEdgeLimited(transform.position, hv, dt);
+                if ((limited - hv).sqrMagnitude > 1e-8f) { hv = limited; along = Vector3.Dot(hv, fwd); lat = Vector3.Dot(hv, right); }
+            }
             // ---- investire: oltre i 20 km/h chi cammina sulla strada non e' un muro (PlayerController.Ride.Plow.cs): il corpo lo attraversa, il nemico prende il colpo, la moto perde un po' di velocita'
             if (!plane && RidePlow(dt, ref hv, along)) { along = Vector3.Dot(hv, fwd); lat = Vector3.Dot(hv, right); }
 
@@ -438,8 +452,12 @@ namespace PryingEyes
             if (plane)
             {
                 string use = "[" + PadControls.UseKey + "]";
+                // on the flying island the plane is above the ceiling of the flight: it does not climb off the ground, it rolls along the runway and leaves the rock at its end
+                bool onIsland = DesertIslandBody.Active && DesertIslandBody.I.Carries(transform.position);
+                string takeoff = onIsland ? (PadControls.Preferred ? "Stick ↑ lungo la pista: dal bordo dell'isola si vola" : "W lungo la pista: dal bordo dell'isola si vola")
+                    : PadControls.Preferred ? "Stick ↑ + A decolla" : "W + Spazio decolla";
                 rideHint = rideDismount ? (rideGrounded ? "Frenata per scendere" : "Atterraggio in corso   " + use + " annulla")
-                    : rideGrounded ? (PadControls.Preferred ? "Stick ↑ + A decolla" : "W + Spazio decolla") + "   ·   " + use + " scendi"
+                    : rideGrounded ? takeoff + "   ·   " + use + " scendi"
                     : use + " atterra e scendi";
             }
             else if (rideHint == null || canJumpOff != rideHintJump)

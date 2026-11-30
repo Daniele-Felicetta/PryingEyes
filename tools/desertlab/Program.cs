@@ -31,6 +31,7 @@ static class Program
         int probe = Array.IndexOf(args, "--probe");
         if (probe >= 0) return Probe(args, probe);
         bool quick = Array.IndexOf(args, "--quick") >= 0;
+        if (Array.IndexOf(args, "--lift") >= 0) { subject = "island"; IslandLiftSlideChecks(4, 20f); Console.WriteLine(ok ? "ALL PASS" : "FAILED"); return ok ? 0 : 1; }
         int report = Array.IndexOf(args, "--report");
         if (report >= 0 && report + 1 >= args.Length) { Console.Error.WriteLine("--report needs a file name"); return 2; }
         subject = "noise"; Noise();
@@ -415,7 +416,7 @@ static class Program
         Check("ISLAND_MEN_KEEP_APART", minSep >= 7.9f, $"{samples / DesertIsland.MaxMen} places along {seeds} paths: the nearest two men are never closer than {minSep:F1} m");
         Check("ISLAND_MEN_WALK_ROUND_THE_PLACES", crossedShifted * 200L <= samples && crossedShifted < crossedPlain,
             $"of {samples} steps of men along {seeds} paths {crossedPlain} would stand inside a building on a straight line; moved aside, {crossedShifted} ({crossedShifted * 100.0 / samples:F2}%), at most {maxShift:F0} m to the side");
-        Check("ISLAND_FLIES_OVER_EVERYTHING", minClear >= 20f,
+        Check("ISLAND_FLIES_OVER_EVERYTHING", minClear >= DesertIsland.MinClearance,
             $"over {seeds} paths of {DesertIsland.MaxPath / 1000f:F0} km the rock never comes nearer than {minClear:F0} m to the sand, a butte or the top of a tower (worst at {minClearS:F0} m from the start of world {minClearSeed:F0}); the tip hangs {DesertIsland.FloorY - DesertIsland.Thickness:F0} m over the zero of the world, the tallest tower is 76 m [{sw.Elapsed.TotalSeconds:F1} s]");
 
         // ---- the climbing rope
@@ -428,7 +429,7 @@ static class Program
             reaches &= DesertIsland.RopeBottom(g) >= g && DesertIsland.RopeBottom(g) - g < 0.5f && len > DesertIsland.RopeTopHeight && DesertIsland.DeckAlong(g) > 0f && Math.Abs(DesertIsland.DeckAlong(g) - (len - DesertIsland.RopeTopHeight + DesertIsland.DeckY)) < 1e-3f;
             shortest = Math.Min(shortest, len); longest = Math.Max(longest, len);
         }
-        Check("ISLAND_ROPE_ALWAYS_REACHES_THE_GROUND", reaches && longest < 260f && shortest > 150f,
+        Check("ISLAND_ROPE_ALWAYS_REACHES_THE_GROUND", reaches && longest < 260f && shortest > 100f,
             $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; {longest / 5.8f:F0} s to climb it at a walk, {longest / 11f:F0} s running");
         float sp = 0f; float timeUp = 0f;
         while (sp < 5.79f && timeUp < 5f) { sp = DesertIsland.ClimbSpeed(sp, 1f, false, 0.01f); timeUp += 0.01f; }
@@ -455,6 +456,10 @@ static class Program
         Check("ISLAND_SPAWN_IS_ON_THE_CHURCHYARD", DesertIsland.OverPlate(DesertIsland.SpawnX, DesertIsland.SpawnZ, -10f) && DesertIsland.SpawnX >= HubPlan.StairX0 && DesertIsland.SpawnX <= HubPlan.StairX1 + 1f
             && DesertIsland.RopeX >= HubPlan.StairX0 && DesertIsland.RopeX <= HubPlan.StairX1 && DesertIsland.LandingZ > DesertIsland.JettyEndZ && DesertIsland.RopeZ < DesertIsland.JettyEndZ,
             $"born at ({DesertIsland.SpawnX:F0}, {DesertIsland.SpawnZ:F1}) on the churchyard, the jetty and the rope on the axis of the gate (x {DesertIsland.RopeX:F0}), the rope {DesertIsland.JettyEndZ - DesertIsland.RopeZ:F1} m past the end of the jetty");
+
+        // ---- the yard: the hangar, the runway, the edge
+        IslandYardChecks();
+        IslandLiftSlideChecks(seeds, Math.Max(step * 4f, 40f));
 
         // ---- the rock
         var body = DesertIslandGen.Build(1000);
@@ -486,6 +491,358 @@ static class Program
         rim /= around;
         Check("ISLAND_DECK_IS_PAVED_INSIDE_AND_THE_ROCK_IS_BARE", pavedInside && bareRock && rim < 0.5,
             $"the middle of the deck and its two inner rings are all paving, the outer ring is {rim * 100.0:F0}% paving (turf and bare earth at the edge), the lip, the underside and the tip none");
+    }
+
+    /// <summary>The vehicles of the island (<see cref="DesertIslandYard"/>): a bay for every bike inside the hangar and the hangar clear of the cathedral and the runway, the runway long enough for the
+    /// planes of every seat and wide enough for their wings, and a bike that is ridden at the edge in any direction stops before it, and is not slowed anywhere else.</summary>
+    static void IslandYardChecks()
+    {
+        // the hangar
+        bool inside = true, spaced = true, clear = true; string why = "";
+        for (int rows = 1; rows <= DesertIslandYard.MaxRows; rows++)
+        {
+            DesertIslandYard.HangarRect(rows, out float x0, out float z0, out float x1, out float z1);
+            foreach (var (cx, cz) in new[] { (x0, z0), (x0, z1), (x1, z0), (x1, z1) })
+                if (!DesertIsland.OverPlate(cx, cz, -3f)) { inside = false; why += $" corner ({cx:F1},{cz:F1}) of {rows} rows is not on the plateau;"; }
+            if (x0 < 47f + 2f) { clear = false; why += $" {rows} rows reach x {x0:F1}, too near the wall of the cathedral;"; }
+            if (x1 + 1f > DesertIslandYard.RunwayX - 3.2f) { clear = false; why += $" {rows} rows reach x {x1:F1}, into the wing of a plane;"; }
+            for (int r = 0; r < rows; r++)
+                for (int b = 0; b < DesertIslandYard.Bays; b++)
+                {
+                    DesertIslandYard.Bay(r, b, out float bx, out float bz);
+                    if (bx < x0 || bx > x1 || bz < z0 || bz > z1) { inside = false; why += $" bay {r}/{b} is outside the roof;"; }
+                    if (b > 0) { DesertIslandYard.Bay(r, b - 1, out _, out float pz); if (Math.Abs(bz - pz - DesertIslandYard.BayPitch) > 1e-4f) spaced = false; }
+                    if (r > 0) { DesertIslandYard.Bay(r - 1, b, out float px, out _); if (Math.Abs(bx - px - DesertIslandYard.RowPitch) > 1e-4f) spaced = false; }
+                }
+        }
+        Check("ISLAND_HANGAR_HAS_A_BAY_FOR_EVERY_BIKE_AND_IS_CLEAR", inside && spaced && clear && Math.Abs(Math.Abs(DesertIslandYard.BayHeading) - (float)Math.PI) < 1e-6f,
+            why.Length > 0 ? why : $"{DesertIslandYard.Bays} bays 2 m apart in each of up to {DesertIslandYard.MaxRows} rows 3.4 m apart, on the plateau, 2 m from the wall of the cathedral and 3 m from the wing of the nearest plane, facing south");
+
+        // the runway
+        double roll = DesertIslandYard.TakeoffRoll(DesertFlight.TakeoffSpeed);
+        bool runway = true; string runwayWhy = "";
+        float shortest = float.MaxValue;
+        for (int row = 0; row < DesertIslandYard.MaxRows; row++)
+        {
+            DesertIslandYard.PlaneSpot(row, out float px, out float pz);
+            float room = DesertIslandYard.RunwayLengthFrom(pz);
+            shortest = Math.Min(shortest, room);
+            if (room < roll + 15f) { runway = false; runwayWhy += $" plane {row} has {room:F0} m to roll;"; }
+            foreach (float wing in new[] { -3.2f, 3.2f })
+                if (!DesertIsland.OverPlate(px + wing, pz, -0.5f)) { runway = false; runwayWhy += $" a wing of plane {row} is over the edge;"; }
+        }
+        for (float z = DesertIslandYard.RunwayNorthZ; z >= DesertIslandYard.PlateauEdgeSouth(DesertIslandYard.RunwayX) + DesertIslandYard.RunwayPaintStop; z -= 2f)
+            if (!DesertIsland.OverPlate(DesertIslandYard.RunwayX - DesertIslandYard.RunwayHalfWidth, z, -0.3f) || !DesertIsland.OverPlate(DesertIslandYard.RunwayX + DesertIslandYard.RunwayHalfWidth, z, -0.3f))
+            { runway = false; runwayWhy += $" the runway leaves the plateau at z {z:F0};"; break; }
+        Check("ISLAND_RUNWAY_IS_LONG_ENOUGH_FOR_EVERY_PLANE", runway && roll > 10f && roll < 45f,
+            runwayWhy.Length > 0 ? runwayWhy : $"a plane rolls {roll:F0} m to reach {DesertFlight.TakeoffSpeed:F0} m/s; the nearest to the edge has {shortest:F0} m of runway in front of it, the strip is {2 * DesertIslandYard.RunwayHalfWidth:F0} m wide and on the plateau all along");
+
+        // the edge: a bike ridden from any point in any direction stops before the margin, at any speed up to the boost of the fastest bike; and it is not slowed when nothing is near
+        int beyond = 0; int rides = 0; double slowedFar = 0.0; int stopped = 0;
+        for (float sx = DesertIsland.PlateauX0 + 4f; sx <= DesertIsland.PlateauX1 - 4f; sx += 9f)
+            for (float sz = DesertIsland.PlateauZ0 + 4f; sz <= DesertIsland.PlateauZ1 - 4f; sz += 9f)
+            {
+                if (!DesertIsland.OverPlate(sx, sz, -DesertIslandYard.EdgeMargin - 0.5f)) continue;
+                for (int a = 0; a < 24; a++)
+                {
+                    float ang = a * (float)Math.PI / 12f, dx = (float)Math.Sin(ang), dz = (float)Math.Cos(ang);
+                    // it starts at the speed that it may legally have there (a bike is never at 31 m/s ten metres from the edge: the limit holds it back from 70 m away)
+                    float v = DesertIslandYard.EdgeSpeedLimit(sx, sz, dx, dz, 31f);
+                    float x = sx, z = sz, vx = dx * v, vz = dz * v;
+                    float far = DesertIslandYard.RoomAhead(sx, sz, dx, dz, 120f);
+                    for (int step = 0; step < 60 * 12; step++)
+                    {
+                        DesertIslandYard.LimitAtEdge(x, z, ref vx, ref vz, 31f, 1f / 60f, null);
+                        x += vx / 60f; z += vz / 60f;
+                        if (far > 120f - 1f && step < 30 && Math.Abs(Math.Sqrt(vx * vx + vz * vz) - v) > 1e-3) slowedFar = Math.Max(slowedFar, Math.Abs(Math.Sqrt(vx * vx + vz * vz) - v));
+                        if (Math.Sqrt(vx * vx + vz * vz) < 0.2) { stopped++; break; }
+                    }
+                    rides++;
+                    if (DesertIsland.RoundedBox(x, z, -(DesertIslandYard.EdgeMargin - 0.3f)) > 0f) beyond++;
+                }
+            }
+        Check("ISLAND_BIKE_STOPS_BEFORE_THE_EDGE", rides > 500 && beyond == 0 && slowedFar < 1e-3 && stopped > rides / 3,
+            $"{rides} rides at 31 m/s from every part of the plateau in 24 directions: {beyond} of them went nearer to the edge than {DesertIslandYard.EdgeMargin - 0.3f:F1} m (the margin is {DesertIslandYard.EdgeMargin:F1}), {stopped} ran into the edge and stopped, none was slowed where the edge is 120 m away");
+
+        // a dock that is open lets a bike through (the platform of the lift), and a bike going away from the edge is not touched
+        float ex = DesertIsland.PlateauX1 - 2f, ez = 30f;
+        float vxo = 12f, vzo = 0f;
+        DesertIslandYard.LimitAtEdge(ex, ez, ref vxo, ref vzo, 23f, 1f / 60f, null);
+        float vxd = 12f, vzd = 0f;
+        DesertIslandYard.LimitAtEdge(ex, ez, ref vxd, ref vzd, 23f, 1f / 60f, (px, pz) => pz > 20f && pz < 40f && px < DesertIsland.PlateauX1 + 12f);
+        float vxa = -12f, vza = 0f;
+        DesertIslandYard.LimitAtEdge(ex, ez, ref vxa, ref vza, 23f, 1f / 60f, null);
+        Check("ISLAND_EDGE_HAS_OPEN_DOCKS_AND_LETS_A_BIKE_BACK_AWAY", vxo < 12f && Math.Abs(vxd - 12f) < 1e-4f && Math.Abs(vxa + 12f) < 1e-4f,
+            $"at the edge a bike going out is slowed to {vxo:F1} m/s, in front of an open dock it keeps {vxd:F1}, and one going back in keeps {Math.Abs(vxa):F1}");
+        // a bike that is already inside the margin (put there by a respawn, or by a turn) is stopped if it goes on out and free if it goes in: it is never stuck
+        float sxo = 10f, szo = 0f, sxi = -10f, szi = 0f, px0 = DesertIsland.PlateauX1 - 0.5f;
+        for (int i = 0; i < 90; i++) { DesertIslandYard.LimitAtEdge(px0, 30f, ref sxo, ref szo, 23f, 1f / 60f, null); DesertIslandYard.LimitAtEdge(px0, 30f, ref sxi, ref szi, 23f, 1f / 60f, null); }
+        Check("ISLAND_BIKE_INSIDE_THE_MARGIN_IS_STOPPED_GOING_OUT_AND_FREE_GOING_IN", sxo < 0.2f && Math.Abs(sxi + 10f) < 1e-4f && DesertIslandYard.EdgeDepth(px0, 30f) < DesertIslandYard.EdgeMargin,
+            $"half a metre from the edge a bike going out is down to {sxo:F1} m/s after a second and a half, and one going in still has {Math.Abs(sxi):F1} m/s");
+    }
+
+    static readonly List<Site> sitesNearby = new List<Site>();
+    /// <summary>Is there a lake or a building within 'r' metres of the point? (what the lift refuses to be over.)</summary>
+    static bool WaterOrBuilding(float x, float z, float r)
+    {
+        if (DesertWorld.LakeAt(x, z, out _, out _)) return true;
+        DesertWorld.SitesNear(x, z, r, sitesNearby);
+        return sitesNearby.Count > 0;
+    }
+
+    /// <summary>The top of what is built within a few metres of a point (a very low number where nothing is): the pad of the site and the height of its tower, or 12 m for a ruin, with a margin of 5 m.</summary>
+    static float BuildingTop(float x, float z)
+    {
+        DesertWorld.SitesNear(x, z, 6f, sitesNearby);
+        float top = -1e9f;
+        for (int q = 0; q < sitesNearby.Count; q++) top = Math.Max(top, sitesNearby[q].padY + (sitesNearby[q].IsTower ? sitesNearby[q].Height : 12f) + 5f);
+        return top;
+    }
+
+    static bool Lake(float x, float z) => DesertWorld.LakeAt(x, z, out _, out _);
+
+    /// <summary>The lift and the slide of the island (<see cref="DesertLift"/>, <see cref="DesertSlide"/>): where they are, how the platform moves, and above all that they work on the real ground of the desert
+    /// along the whole path of the island (the shape of the chute and the landing of the platform are made from the sand under them), not only on the ground of a test.</summary>
+    static void IslandLiftSlideChecks(int seeds, float step)
+    {
+        // ---- the dock and the mount
+        float edgeS = DesertIsland.PlateauZ0 + DesertIsland.CornerRadius, edgeN = DesertIsland.PlateauZ1 - DesertIsland.CornerRadius;
+        var body = DesertIslandGen.Build(1000);
+        float rockEast = float.MinValue;
+        for (int i = 0; i < body.VertexCount; i++) rockEast = Math.Max(rockEast, body.x[i]);
+        bool dockOk = DesertLift.RailZ0 - DesertLift.Width * 0.5f - 1.5f >= edgeS && DesertLift.RailZ1 + DesertLift.Width * 0.5f + 1.5f <= edgeN
+            && DesertLift.PlatformX0 > DesertIsland.PlateauX1 + 0.2f && rockEast < DesertLift.PlatformX0 - 0.15f
+            && DesertIsland.OverPlate(DesertLift.ApronX0, DesertLift.DockZ, -1.0f) && DesertLift.ApronX0 < DesertIsland.PlateauX1 - 1f
+            && DesertLift.Parkable(DesertLift.DockZ) && !DesertLift.Parkable(DesertSlide.MountZ) && DesertLift.SlideClear >= (DesertLift.Width + DesertSlide.Width) * 0.5f + 1.5f
+            && DesertIslandYard.RunwayX + DesertIslandYard.RunwayHalfWidth + 2f < DesertLift.ApronX0;
+        Check("LIFT_DOCK_IS_ON_THE_STRAIGHT_EAST_EDGE_AND_CLEAR", dockOk,
+            $"the platform ({DesertLift.Length:F1} by {DesertLift.Width:F1} m) hangs on a rail just outside the straight edge (it runs from z {edgeS:F0} to {edgeN:F0}; the platform's centre goes from z {DesertLift.RailZ0:F0} to {DesertLift.RailZ1:F0}), {DesertLift.PlatformX0 - rockEast:F2} m clear of the rock; it never docks within {DesertLift.SlideClear:F0} m of the slide (z {DesertSlide.MountZ:F0}), the runway is {DesertLift.ApronX0 - DesertIslandYard.RunwayX - DesertIslandYard.RunwayHalfWidth:F1} m to the west");
+        bool slideOk = DesertSlide.MountZ - DesertSlide.Width * 0.5f - 3f >= edgeS && DesertSlide.MountZ + DesertSlide.Width * 0.5f + 3f <= edgeN && DesertSlide.MountX == DesertIsland.PlateauX1;
+        // the surface: continuous and smooth, never steeper than its angle, and exactly that angle after the crest
+        float prevDrop = 0f, prevSlope = 0f, worstJump = 0f, worstBend = 0f, steepest = 0f;
+        for (float s = 0f; s <= 80f; s += 0.05f)
+        {
+            float d = DesertSlide.Drop(s), sl = DesertSlide.Slope(s);
+            worstJump = Math.Max(worstJump, Math.Abs(d - prevDrop - sl * 0.05f)); worstBend = Math.Max(worstBend, Math.Abs(sl - prevSlope) / 0.05f);
+            steepest = Math.Min(steepest, sl); prevDrop = d; prevSlope = sl;
+        }
+        float afterCrest = DesertSlide.Apron + DesertSlide.Crest + 5f;
+        double crestDegPerM = Math.Atan(DesertSlide.Tan) * 180.0 / Math.PI / DesertSlide.Crest;
+        Check("SLIDE_SURFACE_IS_SMOOTH_AND_HAS_THE_SLOPE_OF_ITS_ANGLE", slideOk && worstJump < 0.003f && Math.Abs(steepest + DesertSlide.Tan) < 1e-4f && DesertSlide.Drop(0f) == 0f && DesertSlide.Drop(DesertSlide.Apron) == 0f
+            && Math.Abs(DesertSlide.Slope(afterCrest) + DesertSlide.Tan) < 1e-5f && Math.Abs(Math.Atan(-DesertSlide.Slope(afterCrest)) * 180.0 / Math.PI - DesertSlide.AngleDeg) < 1e-3 && crestDegPerM < 3f,
+            $"flat for {DesertSlide.Apron:F0} m over the rim, a crest of {DesertSlide.Crest:F0} m that turns the surface down at about {crestDegPerM:F1} degrees a metre (never a jump of more than {worstJump * 100f:F2} cm), then {DesertSlide.AngleDeg:F0} degrees straight; it leaves the east edge at z {DesertSlide.MountZ:F0}, on the straight part");
+
+        // ---- the chute in pieces and the speed on it: the cross-sections follow the surface closely (the walls, the picture and the colliders between two of them are straight), and a bike that comes at the chute
+        // fast, or is put on it, is brought down to the limit gently (never harder than the brakes, so never a crash), and one that is not in the funnel is not touched
+        {
+            var secs = new List<float>();
+            float worstChord = 0f, longestPiece = 0f, longestBend = 0f; bool ordered = true; int pieces = 0;
+            foreach (float total in new[] { 198f, 250.5f, 394f, 640f })
+            {
+                DesertSlide.Sections(total, secs);
+                ordered &= secs[0] == -DesertSlide.PadBack && secs[secs.Count - 1] == total;
+                for (int i = 0; i + 1 < secs.Count; i++)
+                {
+                    float a = secs[i], b = secs[i + 1], len = b - a;
+                    ordered &= b > a; pieces++;
+                    longestPiece = Math.Max(longestPiece, len);
+                    if (a >= 0f && b <= DesertSlide.Apron + DesertSlide.Crest + 1e-3f) longestBend = Math.Max(longestBend, len);
+                    for (int k = 1; k < 8; k++)
+                    {
+                        float sk = a + len * k / 8f, chord = DesertSlide.Drop(a) + (DesertSlide.Drop(b) - DesertSlide.Drop(a)) * k / 8f;
+                        worstChord = Math.Max(worstChord, Math.Abs(DesertSlide.Drop(sk) - chord));
+                    }
+                }
+            }
+            const float dtS = 0.01f, Len = 300f;
+            // from far, the throttle held at 22 m/s (79 km/h): the funnel brings it down before the rim, at 8 m/s2
+            float v = 22f, sPos = -40f, worstDecel = 0f, vAtRim = -1f, vMax = 0f;
+            for (int i = 0; i < 20000 && sPos < 100f; i++)
+            {
+                float vNew = DesertSlide.LimitAlong(sPos, 0f, Len, Math.Min(22f, v + 10f * dtS), dtS);
+                worstDecel = Math.Max(worstDecel, (v - vNew) / dtS);
+                if (sPos < 0f && sPos + vNew * dtS >= 0f) vAtRim = vNew;
+                if (sPos >= 0f) vMax = Math.Max(vMax, vNew);
+                v = vNew; sPos += v * dtS;
+            }
+            // put on the rim at full speed (no run-up), and put on the chute at full speed: the brakes, no more
+            float v2 = 22f, s2 = -2f, decel2 = 0f;
+            for (int i = 0; i < 3000 && s2 < 40f; i++) { float n = DesertSlide.LimitAlong(s2, 0f, Len, Math.Min(22f, v2 + 10f * dtS), dtS); decel2 = Math.Max(decel2, (v2 - n) / dtS); v2 = n; s2 += v2 * dtS; }
+            float v3 = 22f, s3 = 10f, decel3 = 0f;
+            for (int i = 0; i < 3000 && s3 < 60f; i++) { float n = DesertSlide.LimitAlong(s3, 0f, Len, Math.Min(22f, v3 + 10f * dtS), dtS); decel3 = Math.Max(decel3, (v3 - n) / dtS); v3 = n; s3 += v3 * dtS; }
+            float up = DesertSlide.LimitAlong(50f, 0f, Len, -20f, 1f), leaving = DesertSlide.LimitAlong(-10f, 0f, Len, -20f, 1f), outside = DesertSlide.LimitAlong(-10f, 5f, Len, 22f, 1f), pastFoot = DesertSlide.LimitAlong(Len + 5f, 0f, Len, 22f, 1f);
+            float lim = DesertSlide.HorizontalLimit;
+            Check("SLIDE_IN_PIECES_FOLLOWS_THE_SURFACE_AND_THE_SPEED_IS_HELD_GENTLY", ordered && worstChord < 0.03f && longestPiece <= DesertSlide.Piece + 1e-3f && longestBend <= 1.5f + 1e-3f
+                && Math.Abs(lim - DesertSlide.SpeedLimit * (float)Math.Cos(DesertSlide.AngleDeg * Math.PI / 180.0)) < 1e-4f
+                && vAtRim > 0f && vAtRim <= lim + 0.05f && vMax <= lim + 0.05f && worstDecel <= DesertSlide.ApproachBrake + 1.0f
+                && decel2 <= 22.05f && v2 <= lim + 0.05f && decel3 <= DesertSlide.RideBrake + 0.05f && v3 <= lim + 0.05f
+                && Math.Abs(up + lim) < 1e-3f && leaving == -20f && outside == 22f && pastFoot == 22f,
+                $"{pieces} pieces in four chutes of 198 to 640 m: never longer than {longestPiece:F0} m (1.5 m over the bend), the surface is never more than {worstChord * 100f:F1} cm from the straight line between two cross-sections; "
+                + $"a bike with the throttle held at 22 m/s is brought down to {vAtRim:F1} m/s ({vAtRim * 3.6f:F0} km/h) at the rim at {worstDecel:F1} m/s2 and goes no faster than {vMax:F1} m/s on the chute; put on the rim at full speed it is braked at {decel2:F1} m/s2 at most, "
+                + $"put on the chute {decel3:F1} m/s2 (the limit is 22 and {DesertSlide.RideBrake:F0}, the crash threshold is far above); uphill it is held to {-up:F1} m/s, leaving the funnel on the deck, outside it and below the foot it is not touched");
+        }
+
+        // ---- the ride of the platform
+        bool gentle = true, exact = true; float worstAcc = 0f, longest = 0f; string ride = "";
+        foreach (float dist in new[] { 1.5f, 6f, 40f, 120f, 168f })
+            foreach (float dt in new[] { 0.004f, 1f / 60f, 0.05f })
+            {
+                float drop = 0f, v = 0f, prevV = 0f, t = 0f, overshoot = 0f, vTop = 0f;
+                for (; t < 120f; t += dt)
+                {
+                    DesertLift.Advance(ref drop, ref v, dist, dt);
+                    if (!(drop == dist && v == 0f)) worstAcc = Math.Max(worstAcc, Math.Abs(v - prevV) / dt);
+                    prevV = v;
+                    overshoot = Math.Max(overshoot, drop - dist); vTop = Math.Max(vTop, v);
+                    if (drop == dist && v == 0f) break;
+                }
+                longest = Math.Max(longest, t);
+                exact &= drop == dist && v == 0f && overshoot < 0.05f && vTop <= DesertLift.MaxSpeed + 1e-3f;
+                float back = dist, vb = 0f, tb = 0f;
+                for (; tb < 120f; tb += dt) { DesertLift.Advance(ref back, ref vb, 0f, dt); if (back == 0f && vb == 0f) break; }
+                exact &= back == 0f && vb == 0f;
+                if (!exact && ride.Length == 0) ride = $"{dist:F1} m at {dt * 1000f:F0} ms: ends at {drop:F2} with {v:F2} m/s (overshoot {overshoot:F2}), back {back:F2}";
+            }
+        gentle = worstAcc <= DesertLift.Accel * 1.02f + 0.05f;
+        Check("LIFT_PLATFORM_GOES_GENTLY_AND_STOPS_EXACTLY_ON_THE_MARK", gentle && exact && longest < 40f && DesertLift.HoldsIsland(DesertLift.State.Lowering) && DesertLift.HoldsIsland(DesertLift.State.Grounded)
+            && DesertLift.HoldsIsland(DesertLift.State.Raising) && !DesertLift.HoldsIsland(DesertLift.State.Docked),
+            ride.Length > 0 ? ride : $"never more than {worstAcc:F2} m/s2 (the limit is {DesertLift.Accel:F1}), never faster than {DesertLift.MaxSpeed:F0} m/s, down and up from 1.5 to 168 m at 4, 17 and 50 ms steps it stops on the mark with no overshoot; 168 m takes {longest:F0} s; the island is held except when docked");
+
+        // ---- the island held by the lift or the slide: it stops much sooner than with the men's own brake, never goes back, and picks up gently when it is let go
+        float heldTime = 0f, heldPath = 0f, heldSpeed = DesertIsland.TargetSpeed(DesertIsland.MaxMen); bool heldNeg = false;
+        for (; heldTime < 30f && heldSpeed > 0f; heldTime += 1f / 60f) { float before = heldPath; DesertIsland.Advance(ref heldPath, ref heldSpeed, DesertIsland.MaxMen, false, 1f / 60f, true); heldNeg |= heldSpeed < 0f || heldPath < before; }
+        float freePath = 0f, freeSpeed = DesertIsland.TargetSpeed(DesertIsland.MaxMen), freeTime = 0f;
+        for (; freeTime < 60f && freeSpeed > 0f; freeTime += 1f / 60f) DesertIsland.Advance(ref freePath, ref freeSpeed, DesertIsland.MaxMen, true, 1f / 60f);
+        float restart = 0f, restartSpeed = 0f;
+        DesertIsland.Advance(ref restart, ref restartSpeed, DesertIsland.MaxMen, false, 1f, false);
+        Check("ISLAND_IS_HELD_WHILE_THE_LIFT_OR_THE_SLIDE_IS_OUT", heldSpeed == 0f && !heldNeg && heldTime <= 4.2f && heldPath <= 9.5f && freeTime > 2.5f * heldTime && restartSpeed > 0f && restartSpeed <= DesertIsland.Acceleration + 1e-4f,
+            $"from {DesertIsland.TargetSpeed(DesertIsland.MaxMen):F1} m/s it stops in {heldTime:F1} s and {heldPath:F1} m (with the men's own brake: {freeTime:F0} s and {freePath:F0} m) and, let go, picks up again at {restartSpeed:F2} m/s2 at most");
+
+        // ---- the deck of the platform: a bike is stopped softly before a shut end and before the rails, and goes through an open end; inside a margin it may only go back in
+        {
+            // the rider holds the throttle (the wish): his speed follows it at 10 m/s2, and the deck's rule takes away what it must
+            void Ride(float u, float v, float wu, float wv, bool west, bool east, int steps, out float fu, out float fv, out float fs, out float worstDecel)
+            {
+                float vu = 0f, vv = 0f; worstDecel = 0f; const float dt = 0.01f;
+                for (int i = 0; i < steps; i++)
+                {
+                    vu = Math.Abs(wu - vu) <= 10f * dt ? wu : vu + Math.Sign(wu - vu) * 10f * dt; vv = Math.Abs(wv - vv) <= 10f * dt ? wv : vv + Math.Sign(wv - vv) * 10f * dt;
+                    float s0 = (float)Math.Sqrt(vu * vu + vv * vv);
+                    DesertLift.LimitOnDeck(u, v, ref vu, ref vv, 12f, dt, west, east);
+                    float s1 = (float)Math.Sqrt(vu * vu + vv * vv);
+                    worstDecel = Math.Max(worstDecel, (s0 - s1) / dt - 10f);
+                    u += vu * dt; v += vv * dt;
+                }
+                fu = u; fv = v; fs = (float)Math.Sqrt(vu * vu + vv * vv);
+            }
+            float ln = DesertLift.Length, wd = DesertLift.Width;
+            Ride(-2f, 0f, 12f, 0f, true, false, 1500, out float eu, out _, out float es, out float ed);                    // from the apron onto the deck, the east end shut
+            Ride(-2f, 0f, 12f, 0f, true, true, 1500, out float ou, out _, out float os, out _);                            // both ends open: through
+            Ride(4f, 0f, -8f, 0f, false, true, 1500, out float wu2, out _, out float ws, out float wdc);                   // towards a shut west end
+            Ride(2.9f, 0f, 3f, 8f, true, true, 1500, out _, out float sv, out float ss, out float sdc);                    // towards the north rail
+            Ride(0.4f, 0f, 3f, 0f, false, false, 30, out float iu, out _, out float isp, out _);                         // inside the margin of the west gate, going in: not held
+            Ride(0.4f, 0f, -3f, 0f, false, false, 30, out float ju, out _, out float jsp, out _);                        // inside the margin, going further out: not at all
+            Ride(5.0f, 1.5f, -6f, 0f, false, true, 1500, out float pu, out float pv, out float ps, out _);                // come up the ramp a little to one side (inside the side margin), going west along it: on to the shut west end
+            Ride(3.0f, 1.5f, 0f, 4f, true, true, 60, out _, out float qv, out float qs, out _);                            // inside the side margin, going towards the rail: not at all
+            bool deckOk = eu <= ln - DesertLift.DeckEndMargin + 0.03f && eu >= ln - DesertLift.DeckEndMargin - 0.6f && es < 0.2f && ed <= 14f
+                && ou > ln + 4f && os > 11.5f
+                && wu2 >= DesertLift.DeckEndMargin - 0.03f && ws < 0.2f && wdc <= 14f
+                && Math.Abs(sv) <= wd * 0.5f - DesertLift.DeckSideMargin + 0.03f && ss < 0.2f && sdc <= 14f
+                && isp > 2.9f && iu > 0.4f && jsp < 0.05f && Math.Abs(ju - 0.4f) < 0.01f
+                && pu >= DesertLift.DeckEndMargin - 0.03f && pu < DesertLift.DeckEndMargin + 0.6f && Math.Abs(pv - 1.5f) < 0.01f && ps < 0.2f && qs < 0.05f && Math.Abs(qv - 1.5f) < 0.02f
+                && DesertLift.DeckDepth(ln * 0.5f, 0f, false, false) > 0.5f && DesertLift.DeckDepth(ln * 0.5f, 0f, false, false) < Math.Min(ln, wd) * 0.5f;
+            Check("LIFT_DECK_STOPS_A_BIKE_SOFTLY_BEFORE_A_SHUT_END_AND_THE_RAILS_AND_LETS_IT_THROUGH_AN_OPEN_ONE", deckOk,
+                $"a bike held at 12 m/s from the apron stops at {eu:F2} m of a {ln:F1} m deck with the east end shut (margin {DesertLift.DeckEndMargin:F1} m; it brakes at {ed + 10f:F0} m/s2 at most, the limit is 22) and goes through when it is open (still {os:F1} m/s at {ou:F1} m); "
+                + $"towards a shut west end it stops at {wu2:F2} m; towards the north rail at {sv:F2} m of {wd * 0.5f:F1}; inside a margin it may go back in ({isp:F1} m/s) and not out ({jsp:F1} m/s); "
+                + $"a bike that comes up the ramp 1.5 m off the middle goes on along the rail to {pu:F2} m (it is not stopped for being there) and cannot go further out ({qv:F2} m)");
+        }
+
+        // ---- on the synthetic ground: what each rule refuses and what it accepts
+        Func<float, float, float> flat = (x, z) => 0f, hill = (x, z) => x > 150f ? (x - 150f) * 0.27f : 0f, cliff = (x, z) => x > 300f ? 400f : 0f;
+        Func<float, float, bool> clear = (x, z) => false;
+        Func<float, float, float> nothing = (x, z) => -1e9f, tower = (x, z) => x > 200f && x < 230f ? 150f : -1e9f;
+        float baseY = DesertIsland.FloorY + DesertIsland.DeckY;
+        var onFlat = DesertSlide.Try(81f, 58f, baseY, 0f, flat, nothing, clear);
+        var onHill = DesertSlide.Try(81f, 58f, baseY, 0f, hill, nothing, clear);
+        var onCliff = DesertSlide.Try(81f, 58f, baseY, 0f, cliff, nothing, clear);
+        var inLake = DesertSlide.Try(81f, 58f, baseY, 0f, flat, nothing, (x, z) => x > 440f && x < 520f);
+        var onTower = DesertSlide.Try(81f, 58f, baseY, 0f, flat, tower, clear);
+        var overTower = DesertSlide.Try(81f, 58f, baseY, 0f, flat, (x, z) => x > 200f && x < 230f ? 20f : -1e9f, clear);
+        var offered = DesertSlide.Choose(81f, 58f, baseY, flat, nothing, clear);
+        var wall = DesertSlide.Choose(81f, 58f, baseY, cliff, nothing, clear);
+        float expectFlat = DesertSlide.Apron + DesertSlide.Crest * 0.5f + baseY / DesertSlide.Tan;
+        var landLift = DesertLift.Ground(84f, DesertLift.DockZ, flat, clear);
+        var gentleLift = DesertLift.Ground(84f, DesertLift.DockZ, (x, z) => (x - 81.1f) * 0.25f, clear);
+        var steepLift = DesertLift.Ground(84f, DesertLift.DockZ, (x, z) => (x - 84f) * 0.6f, clear);
+        var fallLift = DesertLift.Ground(84f, DesertLift.DockZ, (x, z) => x > 87.3f ? -(x - 87.3f) * 1.6f : 0f, clear);
+        var waterLift = DesertLift.Ground(84f, DesertLift.DockZ, flat, (x, z) => x > 84f);
+        Check("SLIDE_AND_LIFT_REFUSE_BAD_GROUND_AND_ACCEPT_GOOD",
+            onFlat.ok && Math.Abs(onFlat.length - expectFlat) < DesertSlide.Step + 0.1f && Math.Abs(onFlat.contactY) < 1f + DesertSlide.Clearance
+            && onHill.ok && onHill.length < onFlat.length - 100f && Math.Abs(onHill.endRise - 15f) < 1f
+            && !onCliff.ok && onCliff.why.Length > 0 && !inLake.ok && !onTower.ok && overTower.ok && offered.ok && offered.yaw == 0f && !wall.ok
+            && landLift.ok && landLift.plateY == DesertLift.Clear && landLift.rampLength > 0f && landLift.rampLength < 1.5f
+            && gentleLift.ok && gentleLift.relief > 1.3f && gentleLift.relief < DesertLift.MaxRelief && gentleLift.plateY > 1.5f && !steepLift.ok && !fallLift.ok && !waterLift.ok,
+            $"the chute on flat ground meets the sand after {onFlat.length:F0} m (expected {expectFlat:F0}), on a 15 degree rise that starts 150 m out after {onHill.length:F0} m with the sand {onHill.endRise:F0} degrees up; it refuses a wall ({onCliff.why}), a lake where it lands ({inLake.why}) and a tower in its way ({onTower.why}) but passes over a low building; "
+            + $"the platform lands on flat sand at {landLift.plateY:F2} m with a ramp of {landLift.rampLength:F1} m, on a gentle slope over its highest point, and refuses a slope of 31 degrees ({steepLift.why}), a sand that falls away under the ramp ({fallLift.why}) and water ({waterLift.why})");
+
+        // ---- the real ground along the whole path
+        long positions = 0, slideOk2 = 0, liftOk = 0, bothOk = 0, straight = 0; float worstRise = 0f, shortestChute = float.MaxValue, longestChute = 0f, longestGapLift = 0f, longestGapSlide = 0f, longestGapBoth = 0f;
+        float worstUnder = 0f, longestRamp = 0f, worstRelief = 0f, travelSum = 0f, travelWorst = 0f; long onlyOne = 0; string firstWhy = "";
+        var sw = Stopwatch.StartNew();
+        var whySlide = new Dictionary<string, int>(); var whyLift = new Dictionary<string, int>();
+        int[] worldSeeds = { 1000, 12345, 20261118, 777 };
+        for (int w = 0; w < seeds; w++)
+        {
+            DesertWorld.Reset(worldSeeds[w]);
+            float gapLift = 0f, gapSlide = 0f, gapBoth = 0f;
+            for (float s = 0f; s <= DesertIsland.MaxPath; s += step)
+            {
+                DesertIsland.ToWorld(DesertSlide.MountX, DesertSlide.MountZ, s, out float mx, out float mz);
+                float by = DesertIsland.FloorY + DesertIsland.DeckY;
+                var plan = DesertSlide.Choose(mx, mz, by, DesertWorld.Height, BuildingTop, Lake);
+                // the platform runs along its rail to the place where the sand is good: the first one found, nearest to where it hangs in the middle of the rail
+                DesertLift.Site site = default; float placeZ = 0f; int places = 0;
+                float middle = (DesertLift.RailZ0 + DesertLift.RailZ1) * 0.5f;
+                for (float cz = DesertLift.RailZ0; cz <= DesertLift.RailZ1 + 1e-3f; cz += DesertLift.RailStep)
+                {
+                    if (!DesertLift.Parkable(cz)) continue;
+                    DesertIsland.ToWorld(0.5f * (DesertLift.PlatformX0 + DesertLift.PlatformX1), cz, s, out float lx, out float lz);
+                    var t = DesertLift.Ground(lx, lz, DesertWorld.Height, (x, z) => WaterOrBuilding(x, z, 3f));
+                    if (!t.ok) continue;
+                    places++;
+                    if (!site.ok || Math.Abs(cz - middle) < Math.Abs(placeZ - middle)) { site = t; placeZ = cz; }
+                }
+                if (site.ok) { travelSum += Math.Abs(placeZ - middle); travelWorst = Math.Max(travelWorst, Math.Abs(placeZ - middle)); }
+                if (places == 1) onlyOne++;
+                positions++;
+                if (plan.ok)
+                {
+                    slideOk2++; if (plan.yaw == 0f) straight++;
+                    worstRise = Math.Max(worstRise, plan.endRise); shortestChute = Math.Min(shortestChute, plan.length); longestChute = Math.Max(longestChute, plan.length);
+                    // the surface is never under the sand before the contact (the walk found the first contact): sampled on the line
+                    double a = plan.yaw * Math.PI / 180.0; float dx = (float)Math.Cos(a), dz = (float)Math.Sin(a);
+                    for (float q = DesertSlide.Apron; q < plan.length - DesertSlide.Step; q += 5f)
+                        worstUnder = Math.Max(worstUnder, DesertWorld.Height(mx + dx * q, mz + dz * q) - (by + DesertSlide.Drop(q)));
+                    gapSlide = 0f;
+                }
+                else { gapSlide += step; longestGapSlide = Math.Max(longestGapSlide, gapSlide); if (firstWhy.Length == 0) firstWhy = plan.why; whySlide[plan.why] = whySlide.TryGetValue(plan.why, out int ws) ? ws + 1 : 1; }
+                if (site.ok)
+                {
+                    liftOk++;
+                    longestRamp = Math.Max(longestRamp, site.rampLength); worstRelief = Math.Max(worstRelief, site.relief);
+                    gapLift = 0f;
+                }
+                else { gapLift += step; longestGapLift = Math.Max(longestGapLift, gapLift); string lw = site.why ?? "nowhere on the rail"; whyLift[lw] = whyLift.TryGetValue(lw, out int wl) ? wl + 1 : 1; }
+                if (plan.ok && site.ok) { bothOk++; gapBoth = 0f; } else { gapBoth += step; longestGapBoth = Math.Max(longestGapBoth, gapBoth); }
+            }
+        }
+        Console.WriteLine("  slide refusals: " + string.Join("; ", whySlide) + " | lift refusals: " + string.Join("; ", whyLift));
+        Check("SLIDE_CAN_BE_LET_DOWN_NEARLY_EVERYWHERE_ALONG_THE_PATH", positions > 100 && slideOk2 * 100L >= positions * 80 && worstRise <= DesertSlide.MaxEndRise && worstUnder <= 0.05f,
+            $"{seeds} worlds, {positions} places along the path every {step:F0} m: a safe chute exists in {slideOk2 * 100.0 / positions:F1}% ({straight * 100.0 / positions:F1}% straight east), from {shortestChute:F0} to {longestChute:F0} m long, the sand at its foot never rises more than {worstRise:F0} degrees, "
+            + $"the surface is never under the sand ({worstUnder:F2} m worst); the longest stretch of the path with none is {longestGapSlide:F0} m (the first reason: {firstWhy}) [{sw.Elapsed.TotalSeconds:F1} s]");
+        Check("LIFT_CAN_LAND_NEARLY_EVERYWHERE_ALONG_THE_PATH", positions > 100 && liftOk * 100L >= positions * 97 && worstRelief <= DesertLift.MaxRelief + 1e-3f && longestGapLift <= 200f,
+            $"the platform finds a flat landing with a ramp somewhere along its rail in {liftOk * 100.0 / positions:F1}% of the places (only one place on the rail in {onlyOne * 100.0 / positions:F1}%); it runs {travelSum / Math.Max(1, liftOk):F0} m from the middle of the rail on average and {travelWorst:F0} m at most; the ramp is never longer than {longestRamp:F1} m, the sand under it never varies more than {worstRelief:F1} m; the longest stretch of the path without a landing is {longestGapLift:F0} m"
+            + $", and where both the slide and the lift can go down: {bothOk * 100.0 / positions:F1}% (longest gap {longestGapBoth:F0} m)");
     }
 
     /// <summary>Is the body a closed, outward-facing solid? Welded by position (the lip and the deck share their edge with separate vertices to keep it sharp): every directed edge must have its reverse

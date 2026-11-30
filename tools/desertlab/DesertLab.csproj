@@ -36,5 +36,8 @@
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\View\ViewField.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertIsland.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertIslandGen.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertIslandYard.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertLift.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertSlide.cs" />
   </ItemGroup>
 </Project>

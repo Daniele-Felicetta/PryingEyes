@@ -35,6 +35,11 @@ namespace PryingEyes.Deserto
         float planTimer;
         readonly Stopwatch watch = new Stopwatch();
 
+        /// <summary>Places where the sand must be built, with its collider, although nobody is near: the landing of the lift's platform and the foot of the slide (what holds them is the key). They are kept
+        /// like the sand round a companion in co-op.</summary>
+        public static readonly Dictionary<object, Vector3> Pins = new Dictionary<object, Vector3>();
+        readonly List<Vector3> planOthers = new List<Vector3>();
+
         public int ChunkCount => chunks.Count;
         public int PendingJobs => jobs.Count;
         public int Applied { get; private set; }
@@ -132,7 +137,15 @@ namespace PryingEyes.Deserto
             {
                 planTimer = 0.4f;
                 lastPlanPos = p;
-                Plan(p, DesertAnchors.OtherPositions, DesertAnchors.ViewerPositions);
+                var others = DesertAnchors.OtherPositions;
+                if (Pins.Count > 0)
+                {
+                    planOthers.Clear();
+                    planOthers.AddRange(others);
+                    foreach (var pin in Pins.Values) planOthers.Add(pin);
+                    others = planOthers;
+                }
+                Plan(p, others, DesertAnchors.ViewerPositions);
             }
             Collect();
             Pump();
