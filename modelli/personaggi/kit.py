@@ -488,6 +488,20 @@ def unity_mask(prefix, name, rough_img, metallic, tex_dir):
     out = np.zeros_like(px)
     out[:, 0] = metallic
     out[:, 3] = 1.0 - px[:, 0]
+    if name == 'skin':
+        path = os.path.join(os.path.dirname(__file__), 'skin_microdetail.png')
+        detail = bpy.data.images.load(path, check_existing=False)
+        try:
+            detail.colorspace_settings.name = 'Non-Color'
+            if tuple(detail.size) != (w, h):
+                detail.scale(w, h)
+            detail.pixels.foreach_get(px.ravel())
+            smoothness = out[:, 3]
+            painted = smoothness < 1.0
+            grain = px[:, 0] - 128.0 / 255.0
+            smoothness[painted] = np.clip(smoothness[painted] * 0.72 + grain[painted], 0.0, 1.0)
+        finally:
+            bpy.data.images.remove(detail)
     img = bpy.data.images.new(f'{prefix}_{name}_mask', w, h, alpha=True)
     img.colorspace_settings.name = 'Non-Color'
     img.pixels.foreach_set(out.ravel())

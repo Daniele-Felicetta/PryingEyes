@@ -144,6 +144,7 @@ namespace PryingEyes.Proc
             var shader = Shader.Find("PryingEyes/DesertSand");
             if (shader == null) return null;
             sandMat = new Material(shader) { name = "SabbiaAlMuro" };
+            sandMat.SetTexture("_SandGrain", Resources.Load<Texture2D>("Deserto/SandGrain"));
             owned.Add(sandMat);
             return sandMat;
         }

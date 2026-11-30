@@ -44,6 +44,26 @@ The checked Carrara and both checkerboards already showed useful vein contrast. 
 painted green wall, stone courses and column, old brick, paving slabs and concrete also read as their intended surfaces under the torch.
 The candidate cotton twill made little visible difference on the first-person sleeve mesh, so the existing sleeve atlas and detail maps stay in use.
 
+## Character and outdoor textures
+
+Unity renders of the four survivor prefabs showed a concentrated sheen on the forehead and cheeks. The selected skin masks soften it
+while retaining the relative reflectivity of the lips. The skin bake adds the signed microdetail from
+`modelli/personaggi/skin_microdetail.png`, prepared from a GPT Image pore scan. The existing albedo, normal and atlas UVs carry the face
+paint, lines and expression.
+
+![The four survivor faces under the same Unity light with the original and updated skin masks](images/survivor-skin-before-after.jpg)
+
+The desert ground used noise for the fine grain. At eye height the white quartz glints drew attention away from the surface. The new
+`Resources/Deserto/SandGrain.png` is a neutral, repeating detail tile from a GPT Image sand scan. Terrain and drifts against walls share
+the tile. The shader fades the new grain out by 14 metres and tones down the quartz flashes while keeping the dune forms and regional colours.
+
+![The same desert terrain under the original shader and with the new sand grain](images/desert-sand-before-after.jpg)
+
+The other reviews used the production materials in Unity. The church windows kept their five designs. The forest, meadow and ice
+ground atlas, the tree leaf cards and the Sentinel patina stayed in use. The enemy review covered eight prefabs from front and back,
+including the themed monks, Occhio and Medusa. The weapons were checked in the hand and from the side for the 30 entries in `ArmiShots`.
+Track asphalt and the nine garage bikes were also sampled with their existing materials.
+
 ## What changed
 
 What was wrong, in the old generators: stains and clouds were blurred blobs; cracks were the borders of a Voronoi diagram (a

@@ -13,6 +13,7 @@ Shader "PryingEyes/DesertSand"
         _Rock ("Roccia", Color) = (0.45, 0.33, 0.24, 1)
         _Wind ("Vento (xz)", Vector) = (0.82, 0.57, 0, 0)
         _BiomeGround ("Outdoor ground atlas", 2D) = "gray" {}
+        _SandGrain ("Sand grain", 2D) = "gray" {}
     }
     SubShader
     {
@@ -57,6 +58,8 @@ Shader "PryingEyes/DesertSand"
             CBUFFER_END
             TEXTURE2D(_BiomeGround);
             SAMPLER(sampler_BiomeGround);
+            TEXTURE2D(_SandGrain);
+            SAMPLER(sampler_SandGrain);
 
             float4 _DSCloudShadow;      // z: quanto l'ombra di una nuvola scurisce il terreno al sole (0 di notte e nella tempesta), w: la copertura del cielo (come _DSCloud.a); lo scrive DesertSky
             float _DSPebbleBoost;       // 0 in gioco; la prova GroundShots lo porta a 1 per fotografare il pavimento di ciottoli anche dove il rumore non ne mette
@@ -355,10 +358,14 @@ Shader "PryingEyes/DesertSand"
                 // le onde larghe (una decina di metri tra due creste) si vedono fino a mezzo chilometro: lontano il terreno non e' liscio ma segnato come visto da un aereo
                 float midFade = saturate(1.0 - dist / 450.0) * slopeFlat;
                 Np.xz += gdir * (cos(dot(p, wd) * 0.62 + warp * 0.115 + wide * 7.0) * 0.060 * midFade);
-                // il grano: rumore fine (continuo, non a celle) che si perde con la distanza
-                float grain = VNoise(p * 95.0) * 0.6 + VNoise(p * 41.0 + 7.3) * 0.4 - 0.5;
+                // The neutral scan adds fine grain without changing the regional sand colours.
                 float grainFade = saturate(1.0 - dist / 14.0);
-                sand *= 1.0 + grain * 0.30 * grainFade;
+                float2 grainUV = p * 0.64;
+                float2 grainDx = ddx(grainUV), grainDy = ddy(grainUV);
+                float grain = 0.0;
+                if (grainFade > 0.0)
+                    grain = SAMPLE_TEXTURE2D_GRAD(_SandGrain, sampler_SandGrain, grainUV, grainDx, grainDy).r - 0.5;
+                sand *= 1.0 + grain * 0.78 * grainFade;
                 sand *= 1.0 - 0.13 * (1.0 - rip) * fade * (0.5 + 0.5 * ampA);            // le valli delle increspature sono un po' piu' scure e le creste un po' piu' calde
                 sand *= 1.0 + 0.05 * rip * fade * ampA;
                 // la forma delle dune anche a mezzogiorno, col sole alto che non da' ombre: la faccia sottovento (la parete di scivolamento, che guarda dove va il vento) e' piu' scura e un poco piu'
@@ -606,7 +613,7 @@ Shader "PryingEyes/DesertSand"
                     float3 fn = normalize(float3(H21(sc) - 0.5, 0.45 + 0.55 * H21(sc + 17.3), H21(sc + 41.9) - 0.5) * float3(1.3, 1.0, 1.3));
                     float3 hv = normalize(sun.direction + inputData.viewDirectionWS);
                     float glint = pow(saturate(dot(fn, hv)), 500.0);
-                    color.rgb += sun.color * (sun.shadowAttenuation * sun.distanceAttenuation * glint * 1.8 * sparkFade);
+                    color.rgb += sun.color * (sun.shadowAttenuation * sun.distanceAttenuation * glint * 0.55 * sparkFade);
                 }
                 color.rgb *= CloudShade(p, dist);
                 if (wet > 0.001)
