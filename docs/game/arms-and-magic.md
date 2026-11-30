@@ -422,7 +422,7 @@ stop the game and takes at most 88% of the window.
   its colour on the mannequin's right hand while it lasts and that weapon is in hand (see
   [../multiplayer/README.md](../multiplayer/README.md)).
 - The gestures were authored by numbers and checked on photographs, not motion-captured.
-- The view model shares the world camera's field of view (70 degrees from top to bottom by default, 57 on a 3440x1440 screen where the ceiling of 105 degrees across shortens it, and a weapon looks 28 % bigger there), so a forearm reaching forward 30 cm from the eye
+- The view model shares the world camera's field of view (70 degrees from top to bottom by default, 67 on a 3440x1440 screen where the ceiling of 115 degrees across shortens it, and a weapon looks 7 % bigger there), so a forearm reaching forward 30 cm from the eye
   looks large.
 - Aiming on the four straight-stock weapons (`lv_predicatore`, `bolt_rosario`, `sg_cappellano`, `sg_breacher12`): the right hand's
   modelled hold on the stock asks the forearm for 130-170 degrees of rotation (a real one gives about 90), and no elbow keeps both the

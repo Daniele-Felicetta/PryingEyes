@@ -41,8 +41,8 @@ split screen.
 The parts cover the window exactly, with no gaps and no overlaps (`SplitScreen.ViewOf`, used as `Camera.rect`): on 1920x1080 two players
 get 960x1080 each, three get 960x540, 960x540 and 1920x540, four get 960x540 each. Two black lines of 3 pixels mark the borders. Each HUD is
 the normal one, laid out for 1280x720 and scaled to fit its part (`min(width / 1280, height / 720)`), so the reading size follows the part and
-not the window. The vertical field of view is the player's setting; in a part wider than about 1.9 to 1 (at the default setting) it is shortened so that the horizontal
-angle never passes 105 degrees (`ViewField.Standing`, the ceiling of the whole game: [../game/display-and-menu.md](../game/display-and-menu.md)) and the height never falls below 45 degrees. The window can be resized; the parts follow.
+not the window. The vertical field of view is the player's setting; in a part wider than about 2.2 to 1 (at the default setting) it is shortened so that the horizontal
+angle never passes 115 degrees (`ViewField.Standing`, the ceiling of the whole game: [../game/display-and-menu.md](../game/display-and-menu.md)) and the height never falls below 45 degrees. The window can be resized; the parts follow.
 
 ## Several monitors
 

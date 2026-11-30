@@ -8,7 +8,7 @@ namespace PryingEyes
     /// times longer, along the radius, than the same thing in the middle: 2.9 times at 107 degrees, 4.4 times at 123), and the run, the slide and the bike open the view even more.
     /// <list type="bullet">
     /// <item>The player's choice stays an angle from top to bottom (<see cref="MinVertical"/> to <see cref="MaxVertical"/>, <see cref="DefaultVertical"/>), and is shortened only where it
-    /// would be wider than <see cref="MaxAcross"/> degrees across (<see cref="Standing"/>): on 16:9 the default is untouched, on 3440x1440 it is 105 across instead of 123.</item>
+    /// would be wider than <see cref="MaxAcross"/> degrees across (<see cref="Standing"/>): on 16:9 the default is untouched, on 3440x1440 it is 115 across instead of 123.</item>
     /// <item>What opens the view for a moment (a sprint, a slide, a landing, the bike) is added on top and held under <see cref="MaxAcrossMoving"/> (<see cref="Moving"/>).</item>
     /// <item>The ceiling never cuts the picture below <see cref="MinVertical"/> degrees from top to bottom, so a window much wider than tall (a third of a screen shared by three) keeps
     /// a usable height and goes over the ceiling instead.</item>
@@ -18,8 +18,9 @@ namespace PryingEyes
     {
         /// <summary>The setting, in degrees from the top of the picture to the bottom (what Camera.fieldOfView takes). It used to run from 60 to 105 with 75 as the default.</summary>
         public const float MinVertical = 45f, MaxVertical = 75f, DefaultVertical = 70f;
-        /// <summary>The widest the view may be across the picture (degrees) standing still or walking, and the widest while it opens (a sprint, a slide, a landing, the bike).</summary>
-        public const float MaxAcross = 105f, MaxAcrossMoving = 115f;
+        /// <summary>The widest the view may be across the picture (degrees) standing still or walking, and the widest while it opens (a sprint, a slide, a landing, the bike). The first ceiling was 105,
+        /// which left 57 degrees from top to bottom on 3440x1440 (it was 75): the maintainer found the view too narrow, and 115 leaves 66.6 (the edges are stretched 3.5 times, against 4.4 at 123).</summary>
+        public const float MaxAcross = 115f, MaxAcrossMoving = 120f;
         /// <summary>How many degrees the view opens on a bike at its top speed (it was 17: 136 degrees across on a 3440x1440 monitor).</summary>
         public const float RideOpening = 10f;
 
