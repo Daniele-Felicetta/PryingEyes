@@ -257,6 +257,8 @@ namespace PryingEyes
         public void DebugFire() { if (mag > 0 && cam != null && viewRoot != null) Shoot(Def); }
         /// <summary>Solo per le prove: nasconde arma e mani (le foto di cio' che c'e' davanti, -impactshots).</summary>
         public void DebugHideView(bool hide) { if (viewRoot != null) foreach (var r in viewRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = !hide; }
+        /// <summary>Where the weapon's model sits against the camera: the walking sway shows in it (FeelTest).</summary>
+        public Vector3 DebugViewOffset => viewRoot != null ? viewRoot.localPosition : Vector3.zero;
         public void RenderScopeNow() { LateUpdate(); }
         public float LastShotTime => lastShot;
         public bool CanFireNow => State.Ready && swapT <= 0f &&
@@ -1311,19 +1313,21 @@ namespace PryingEyes
                 pos.y += Mathf.Sin(breath * 1.7f + 1f) * 0.0016f * hold * ads;
             }
 
-            // passo
+            // passo: the sway rides the phase of the player's steps (the camera bobs on it and the footsteps fall on it, one step for every pi of phase) and the weapon trails the head:
+            // its own motion is the head's with the sign of the speed reversed, so it drags a little behind instead of beating against the camera at a frequency of its own
             float bob = Mathf.Clamp01(speed / 5.5f) * (1f - ads * 0.82f) * GameSettings.Motion;
-            pos.y += Mathf.Sin(Time.time * 8.6f) * 0.0075f * bob;
-            pos.x += Mathf.Cos(Time.time * 4.3f) * 0.0065f * bob;
+            float step = player != null ? player.bobPhase : Time.time * 4.3f;
+            pos.y -= Mathf.Cos(2f * step) * 0.0075f * bob;
+            pos.x += Mathf.Sin(step) * 0.0065f * bob;
 
             // il corpo che porta le spalle (braccia vere): il petto che respira alza le spalle, camminando le spalle si alternano
             // avanti e indietro col passo (il cingolo scapolare gira contro il bacino), il contraccolpo spinge indietro la spalla destra
             // e la sinistra lo segue appena. Si muovono le spalle e l'arma: gomiti e polsi vivono di quello che c'e' in mezzo
             {
                 float tt = Time.time;
-                Vector3 common = new Vector3(0f, Mathf.Sin(tt * 2.3f) * 0.0022f * calm - Mathf.Abs(Mathf.Sin(tt * 4.3f)) * 0.0045f * bob,
+                Vector3 common = new Vector3(0f, Mathf.Sin(tt * 2.3f) * 0.0022f * calm - Mathf.Abs(Mathf.Cos(step)) * 0.0045f * bob,
                                              -Mathf.Sin(tt * 2.3f) * 0.0010f * calm);
-                float swing = Mathf.Sin(tt * 4.3f) * 0.007f * bob;
+                float swing = Mathf.Sin(step) * 0.007f * bob;
                 float kick = kickBack * d.kick;
                 bodyR = common + new Vector3(0f, 0.004f * kick, swing - 0.022f * kick * (1f - ads * 0.5f));
                 bodyL = common + new Vector3(0f, 0.003f * kick, -swing - 0.008f * kick);

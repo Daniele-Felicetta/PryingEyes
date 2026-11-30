@@ -223,7 +223,11 @@ of its hot reds, which glow).
   sleeve reaches the glove's cuff wherever the hand holds the weapon.
 - **The body moves the shoulders** (`ArmRig.BodyMotion`): breathing lifts both shoulders, walking swings them alternately forward and
   back with the step, the recoil pushes the right shoulder back and the left follows a little. The shoulders move with the torso and
-  the weapon with the hands: elbows and wrists live on what lies between. The left hand regrips the handguard every 4-8 seconds and
+  the weapon with the hands: elbows and wrists live on what lies between. The step is the player's own (`PlayerController.bobPhase`,
+  the phase that also bobs the camera and times the footsteps): the swing of the shoulders, the dip of both and the weapon's sway
+  all read it, so the weapon falls and rises once per step, a quarter of a step behind the head, and never drifts against the footsteps
+  (before 0.10.3 it swayed on a clock of its own, at about half of the head's rate at a walk and a third at a run, so it never agreed
+  with the head or with the feet, like a hand that does not belong to the body; `-feeltest` fits the weapon's height against the step phase). The left hand regrips the handguard every 4-8 seconds and
   tightens at every shot (`OffHand.Idle`); the right fingers tighten with the recoil.
 - **Realistic hold** (every weapon but the knives, `Weapon.RealHold`; `-presavecchia` brings back the old one): the weapon at human
   distance (the rifle's right hand 31 cm from the eye instead of 63), the torso turned like a shooter's (35 degrees with long guns, 25
