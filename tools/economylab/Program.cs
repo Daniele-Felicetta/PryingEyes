@@ -99,6 +99,17 @@ static partial class Program
         Check("WORK_ORDER", string.Join(",", tree.BuiltIds()) == "roof,altar", string.Join(",", tree.BuiltIds()), "declaration order");
         int skipped = tree.Restore(new[] { "altar", "ghost", "roof" });
         Check("WORK_RESTORE_SKIPS_UNKNOWN", skipped == 1 && tree.IsBuilt("altar") && tree.IsBuilt("roof") && tree.BuiltCount == 2, skipped.ToString(), "one unknown id skipped");
+        // a building shared with another player: that player's works stand here and hold up the prerequisites, but they are never this tree's own
+        var mine = new WorkTree(tree.All);
+        var theirs = new WorkTree(tree.All);
+        theirs.Restore(new[] { "roof" });
+        var purse = new Ledger(Bundle.Of(("bone", 5), ("heart", 1)));
+        Check("WORK_ALONE_STAYS_LOCKED", mine.CanBuild("altar", purse) == WorkTree.Check.Locked && !mine.Stands("roof"), mine.CanBuild("altar", purse).ToString(), "without Shared nothing changes");
+        mine.Shared = theirs.IsBuilt;
+        Check("WORK_SHARED_HOLDS_UP", mine.Stands("roof") && !mine.IsBuilt("roof") && mine.Unlocked("altar") && !mine.Unlocked("window"), $"stands {mine.Stands("roof")}, built {mine.IsBuilt("roof")}", "stands for the prerequisites, not built here");
+        Check("WORK_SHARED_BUILDS_ON_IT", mine.TryBuild("altar", purse) == WorkTree.Check.Ok && string.Join(",", mine.BuiltIds()) == "altar" && mine.BuiltCount == 1,
+            string.Join(",", mine.BuiltIds()), "the altar is built and saved, the roof of the other is not");
+        Check("WORK_SHARED_UNKNOWN_IGNORED", !mine.Stands("ghost") && !mine.Stands(null), "ghost", "an id the tree does not know never stands");
         Reject<ArgumentException>("WORK_REJECTS_CYCLE", () => new WorkTree(new[] { new WorkTree.Work("a", Bundle.Empty, "b"), new WorkTree.Work("b", Bundle.Empty, "a") }));
         Reject<ArgumentException>("WORK_REJECTS_SELF", () => new WorkTree(new[] { new WorkTree.Work("a", Bundle.Empty, "a") }));
         Reject<ArgumentException>("WORK_REJECTS_DUPLICATE", () => new WorkTree(new[] { new WorkTree.Work("a", Bundle.Empty), new WorkTree.Work("a", Bundle.Empty) }));

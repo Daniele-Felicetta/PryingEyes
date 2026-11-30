@@ -50,13 +50,13 @@ namespace PryingEyes.Cattedrale
             get
             {
                 var d = Def;
-                if (d == null || Fabbrica.Costruita(opera)) return null;
+                if (d == null || Fabbrica.InPiedi(opera)) return null;
                 string nome = d.nome.ToUpperInvariant();
                 switch (Fabbrica.Albero.CanBuild(opera, Fabbrica.Banca))
                 {
                     case WorkTree.Check.Locked:
                         var serve = new List<string>();
-                        foreach (var r in d.richiede) if (!Fabbrica.Costruita(r)) serve.Add(Opere.Of(r).nome);
+                        foreach (var r in d.richiede) if (!Fabbrica.InPiedi(r)) serve.Add(Opere.Of(r).nome);
                         return $"{nome} — prima: {string.Join(", ", serve)}";
                     case WorkTree.Check.Ok:
                         return $"COSTRUISCI {nome} — {Costo(d.costo)}\n{d.effetto}";
@@ -191,7 +191,7 @@ namespace PryingEyes.Cattedrale
                 if (!Fabbrica.Albero.Unlocked(d.id))
                 {
                     var serve = new List<string>();
-                    foreach (var q in d.richiede) if (!Fabbrica.Costruita(q)) serve.Add(Opere.Of(q).nome);
+                    foreach (var q in d.richiede) if (!Fabbrica.InPiedi(q)) serve.Add(Opere.Of(q).nome);
                     return $"{r.nome.ToUpperInvariant()} — il cancello è murato. Prima: {string.Join(", ", serve)}";
                 }
                 return $"{(can ? "COSTRUISCI " : "")}{d.nome.ToUpperInvariant()} — {Costo(d.costo)}\n{d.effetto}";
@@ -251,7 +251,7 @@ namespace PryingEyes.Cattedrale
             GUILayout.Space(6 * s);
             foreach (var d in Opere.Elenco)
             {
-                bool fatta = Fabbrica.Costruita(d.id);
+                bool fatta = Fabbrica.InPiedi(d.id);
                 bool sbloccata = Fabbrica.Albero.Unlocked(d.id);
                 bool puoi = !fatta && Fabbrica.Albero.CanBuild(d.id, Fabbrica.Banca) == WorkTree.Check.Ok;
                 string stato = fatta ? "<color=#8fd18f>fatta</color>" : puoi ? "<color=#ffd36b>si può costruire</color>" : sbloccata ? "<color=#bbbbbb>da fare</color>" : "<color=#777777>bloccata</color>";

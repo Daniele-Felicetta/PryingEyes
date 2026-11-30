@@ -978,6 +978,16 @@
       "hazards": [],
       "runner": {"script": "tools/coop/run_all.ps1", "parameters": {"Only": "q"}},
       "page": "docs/multiplayer/README.md"
+    },
+    {
+      "name": "coop-r-cattedrale",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Coop/CoopTest.cs",
+      "mode": "desert",
+      "timeout": 420,
+      "needs": ["runtime"],
+      "hazards": [],
+      "runner": {"script": "tools/coop/run_all.ps1", "parameters": {"Only": "r"}},
+      "page": "docs/multiplayer/README.md"
     }
   ],
   "unlisted": []

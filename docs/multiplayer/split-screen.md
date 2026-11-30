@@ -124,6 +124,12 @@ and its cathedral state is part of the seat (`Seat.cathedral`, put in place by `
 for the single player: with several players *Torna al menu* closes the game for everyone, as before
 ([../game/saves-and-characters.md](../game/saves-and-characters.md#a-suspended-expedition)).
 
+**The cathedral of the desert is one, the works are each seat's own** (30 November 2026). The stone is built once for the whole game, from the works of every seat: what one seat buys and builds stands for all
+(`Fabbrica.InPiedi`: the plan of the hall, the furnishing, the site that disappears, the lecterns and altars, and the works that need it), while only the seat that paid owns it
+(`Fabbrica.Costruita`: its bonuses and its save). A seat that lacks a prerequisite can build on the one another seat raised (`WorkTree.Shared`). When a work is built the cathedral is made again for everyone and
+nobody is moved: each player stays where they were, the ones inside the stone are put back on its new floor and the ones far away on the sand are left alone. (Until that date the stone was made again from
+seat 1's works alone, so what another seat bought never appeared, and all the seats were taken to the buyer.)
+
 Enemies use the multi-target behaviour of the online co-op (`Targets`): they appear on the nearest player and, in the wave cycle (where they
 know where everyone is), switch to a player who is clearly closer; in the old candle cycle they follow whoever they see, hear or provoke.
 
@@ -291,7 +297,13 @@ the other counts above are those of 0.9.1, before the step. On 20 November 2026 
 
 On 30 November 2026 the cathedral of the desert became a flying island ([../game/flying-island.md](../game/flying-island.md)), and split screen on one PC has it: the seats are born on its churchyard, 208 m over the sand, and the way home of a seat that is far is the rope that hangs from it. `-splitdesertotest` runs with the island, as the game does
 (`run_split.ps1 -Desert -Extra '-noisola'` keeps the cathedral on the sand), and the island changed three of its checks and added three: seat 2's objective says *la corda dell'isola a 2400 m* where it said *cattedrale a 2550 m*, the check of the second line of the arrival looks for the words of the island (*alle corde*) or of the sand (*foresta*) since the old ones had left the line on 28 November,
-every seat is born at 208 m on the island, a man is hired, and the island takes **both** seats with it (the island and each seat go 1.5 m, together). Two seats with the island **54 of 54**, with `-noisola` **51 of 51**, without a window, 33 s each. Not tried: three and four seats on the island.
+every seat is born at 208 m on the island, a man is hired, and the island takes **both** seats with it (the island and each seat go 1.5 m, together). Two seats with the island **54 of 54**, with `-noisola` **51 of 51**, without a window, 33 s each (the counts of that day, before the step of the works below). Not tried that day: three and four seats on the island.
+
+Later on 30 November 2026 a step of 19 checks was added, *le opere della cattedrale* (`SplitDesertTest.Works`, after the arrival and before the island moves, so that the island is at rest when the seats stand in front of the sites). The characters of all the seats start from an empty cathedral (`Fabbrica.AzzeraQuesta`: the test characters keep what an earlier run built, and what one seat built
+stands for all) and the stone is rebuilt without works; seat 1 goes down to the sand, 72 m from the churchyard (with the island, 36 m past the edge of the rock), and stays there while seat 2 uses the site of the *Fonte* with **F** (the real way: it looks at the site from a spot in front of it, at the floor of the cathedral, which is 208 m up on the island, `Interact.Tick`, `Interact.TryUse`, inside its
+own seat). The font must be paid from seat 2's store and written in its works, the stone must be rebuilt with the font standing and no site (`chi_fonte` in the scene), the font must **not** be seat 1's (it did not pay: its bonuses and its save stay
+its own) but must stand for it, and seat 1 must not have been moved by the rebuild (the log says who the rebuild covers: *dentro* for a seat inside the cathedral, *lontano* for the one on the sand; the bounds of the cathedral are in the island's frame, `FloorInstance.frame`). Then seat 2 builds the vaults, and seat 1 builds the high altar, which needs the vaults that it did not build: the altar is seat 1's, not seat 2's. Last, two works are bought almost at the
+same moment (seat 2 the sacristy and, when the new stone is already built but the fade back in is still running, seat 1 the organ): both must be paid and both built, with no site left. Results of 30 November 2026 on the tree of this change (no window): with the island two seats **73 of 73** (87 s) and four seats **77 of 77** (88 s), with `-noisola` two seats **70 of 70** (45 s). With the stone rebuilt from seat 1's works alone, as it was (`Fabbrica.Condivisa` made to answer *no*, for a trial), the two-seat run on the island ends **64 of 73**: the font of seat 2 stays a site, the vaults are not built, the altar stays locked and the works after it too. With the second purchase not remembered (`HubBuilt` returning while the stone is being rebuilt, as it did) it ends **72 of 73**: the organ is paid for and its site stays.
 
 ## Not verified, limits
 

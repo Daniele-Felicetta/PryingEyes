@@ -18,6 +18,12 @@ namespace PryingEyes.Proc
         public bool InHub { get; private set; }
         Fabbrica.Esito deathOutcome;            // calcolato alla morte (DeathPenalty), mostrato al ritorno nella cattedrale
         bool revealMaps;                        // la Mappa del cartografo: ogni livello della spedizione si vede tutto
+        /// <summary>Una cattedrale che si rifa' (un'opera costruita): dove sta ogni giocatore (nell'ordine di Seats.Players) e se la cattedrale lo copre. Lo scrive RebuildHub, lo legge e lo azzera GoToHub:
+        /// nello schermo condiviso la cattedrale si rifa' per tutti i posti e nessuno viene portato via da dove sta.</summary>
+        List<(Vector3 at, float yaw, bool cover)> hubStay;
+        bool hubRebuilding;                     // RebuildHub e' in corso (dalla dissolvenza alla fine di GoToHub)
+        OperaDef hubAgain;                      // un'opera costruita mentre si rifaceva (HubBuilt): la cattedrale si rifa' ancora dopo
+        PlayerController hubAgainBy;            // e chi l'ha costruita
 
         static readonly string[] CatacombLines =
         {
@@ -91,7 +97,7 @@ namespace PryingEyes.Proc
             bool desert = DesertMode.Active;
             // the flying island carries the cathedral (Scripts/Deserto/DesertIslandBody.cs): the cathedral is made where its plan is the world's, as all the code that makes it expects, and carried up once done
             var isl = desert && DesertIslandBody.Active ? DesertIslandBody.I : null;
-            var plan = HubPlan.Build(Fabbrica.Costruita, desert);
+            var plan = HubPlan.Build(Fabbrica.InPiedi, desert);
             var faults = HubPlan.Validate(plan);
             if (faults.Count > 0) Debug.LogWarning("[PryingEyes] cattedrale: " + string.Join("; ", faults));
             float t0 = Time.realtimeSinceStartup;
@@ -121,9 +127,17 @@ namespace PryingEyes.Proc
             Seats.Players(everyone);
             // in cooperativa nel deserto ognuno nasce al suo posto sulla scalinata, a fianco degli altri (non sulla stessa mattonella)
             float slotShift = desert && Coop.Active ? (Coop.Slot - 1.5f) * 0.9f : 0f;
+            // una ricostruzione nel deserto (RebuildHub) sa dove sta ognuno: nello schermo condiviso resta dov'era, invece di portare tutti i posti accanto a chi ha costruito
+            var stay = desert && keepAt.HasValue && hubStay != null && hubStay.Count == everyone.Count ? hubStay : null;
+            if (GameManager.autoTest && desert && keepAt.HasValue)
+                Debug.Log($"[PryingEyes] cattedrale: si rifa' per {everyone.Count} giocatori, " + (stay == null ? "tutti accanto a chi ha costruito" : "ognuno resta dov'era (" + string.Join(", ", stay.ConvertAll(e => e.cover ? "dentro" : "lontano")) + ")"));
+            hubStay = null;
             for (int i = 0; i < everyone.Count; i++)
             {
                 var one = everyone[i];
+                // chi sta fuori dalla cattedrale che si rifa' (un altro posto, lontano sulla sabbia) non si tocca, nemmeno con SetSpawn che oltre a segnare dove si rinasce porta il giocatore li';
+                // il suo punto di rinascita e' gia' quello di sempre (sulla scalinata, o sul sagrato dell'isola, che si ricorda dove sta: PlayerController.SetSpawn)
+                if (stay != null && !stay[i].cover) continue;
                 // nel deserto si nasce in cima alla scalinata, a guardare la sabbia (yaw e' in radianti: pi greco = verso -z); sull'isola, sul sagrato, nel punto di casa dell'isola
                 Vector3 home = isl != null ? isl.SpawnWorld(slotShift) : new Vector3(18f + slotShift, 0.06f, 2.2f);
                 Vector3 spot = keepAt ?? (desert ? home : new Vector3(HubPlan.SpawnX, 0.06f, HubPlan.SpawnZ));
@@ -131,10 +145,10 @@ namespace PryingEyes.Proc
                 {
                     // una ricostruzione lascia dove si era, ma la rinascita resta in cima alla scalinata: dopo una morte non ci si ritrova in fondo alla navata
                     one.SetSpawn(SideBySide(home, Vector3.forward, i, everyone.Count));
-                    one.Teleport(SideBySide(spot, Vector3.forward, i, everyone.Count));
+                    one.Teleport(stay != null ? stay[i].at : SideBySide(spot, Vector3.forward, i, everyone.Count));          // con 'stay' chi stava dentro torna sul pavimento nuovo, esattamente dov'era
                 }
                 else one.SetSpawn(SideBySide(spot, Vector3.forward, i, everyone.Count));
-                one.yaw = keepAt.HasValue ? keepYaw : desert ? Mathf.PI : 0f;
+                one.yaw = stay != null ? stay[i].yaw : keepAt.HasValue ? keepYaw : desert ? Mathf.PI : 0f;
                 one.pitch = 0f;
             }
             playerRoom = cur.RoomAt(gm.player.transform.position);
@@ -169,18 +183,39 @@ namespace PryingEyes.Proc
         /// <summary>Un'opera e' stata costruita: la cattedrale si rifa' con l'opera al suo posto (una dissolvenza breve, si resta dove si e').</summary>
         public void HubBuilt(OperaDef opera)
         {
-            if (!InHub || transitioning) return;
+            if (!InHub) return;
+            // un'altra opera costruita mentre la cattedrale si sta gia' rifacendo (un altro giocatore, o un secondo F): e' gia' pagata e scritta nelle opere, e la pietra che si sta facendo potrebbe
+            // non averla (il piano e' gia' fatto). Si ricorda e la cattedrale si rifa' ancora appena ha finito, invece di lasciarla pagata e mai costruita.
+            if (hubRebuilding) { hubAgain = opera; hubAgainBy = gm.player; return; }
+            if (transitioning) return;
             StartCoroutine(RebuildHub(opera));
         }
 
-        IEnumerator RebuildHub(OperaDef opera)
+        /// <summary>'by' e' chi ha comprato l'opera (chi gira nel suo posto, nello schermo condiviso): resta davanti al suo cantiere. Senza, e' il giocatore che gira adesso.</summary>
+        IEnumerator RebuildHub(OperaDef opera, PlayerController by = null)
         {
+            hubRebuilding = true;
             transitioning = true;
-            var pl = gm.player;
+            var pl = by != null ? by : gm.player;
             Vector3 at = pl.transform.position + Vector3.up * 0.06f;
             float yaw = pl.yaw;
+            // la cattedrale si rifa' per tutti i giocatori (nello schermo condiviso e' una sola): ognuno resta dov'era, e chi e' dentro (o sulla scalinata) viene rimesso sul suo pavimento nuovo;
+            // chi e' lontano sulla sabbia (un altro posto) non si tocca. A chi ha comprato l'opera succede quello di sempre: resta davanti al suo cantiere, ora fatto.
+            Seats.Players(everyone);
+            // the bounds are in the plan's coordinates, which are the world's only when the cathedral stands on the sand: the flying island carries it (FloorInstance.frame)
+            Vector3 frame = cur != null && cur.frame != null ? cur.frame.position : Vector3.zero;
+            var covered = cur != null ? cur.bounds : new Bounds(at - frame, Vector3.one);
+            covered.Expand(8f);
+            var stay = new List<(Vector3 at, float yaw, bool cover)>();
+            foreach (var one in everyone) stay.Add((one.transform.position + Vector3.up * 0.06f, one.yaw, one == pl || covered.Contains(one.transform.position - frame)));
+            hubStay = stay;
             for (float k = 0f; k < 1f; k += Time.deltaTime / 0.5f) { FadeAll(k); yield return null; }
             yield return GoToHub(null, false, at, yaw, opera.nome, opera.effetto);
+            hubRebuilding = false;
+            var again = hubAgain;
+            var againBy = hubAgainBy;
+            hubAgain = null; hubAgainBy = null;
+            if (again != null && InHub) yield return RebuildHub(again, againBy);
         }
 
         /// <summary>Solo per le prove: salta a un livello delle catacombe della spedizione in corso (con la dissolvenza di un cambio livello).</summary>

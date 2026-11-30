@@ -306,8 +306,8 @@ namespace PryingEyes.Deserto
         {
             var plan = fi.plan;
             var rng = new Rng(plan.seed + 411);
-            if (Fabbrica.Costruita("biblioteca_voti") && Biblioteca.Current == null) Biblioteca.Place(fi, plan, plan.rooms[HubPlan.Navata], rng);
-            if (Fabbrica.Costruita("consacrazione")) Altare.Place(fi, plan, plan.rooms[HubPlan.Presbiterio], rng);
+            if (Fabbrica.InPiedi("biblioteca_voti") && Biblioteca.Current == null) Biblioteca.Place(fi, plan, plan.rooms[HubPlan.Navata], rng);
+            if (Fabbrica.InPiedi("consacrazione")) Altare.Place(fi, plan, plan.rooms[HubPlan.Presbiterio], rng);
         }
 
         /// <summary>La Biblioteca ha offerto tre libri e uno e' stato comprato: dopo un po' i leggii si rinnovano con tre perk nuovi (uno per
@@ -320,7 +320,7 @@ namespace PryingEyes.Deserto
                 if (lib.root != null) { fi.propRoots.Remove(lib.root.transform); lib.root.SetActive(false); Object.Destroy(lib.root); }
                 Biblioteca.Clear();
             }
-            if (!Fabbrica.Costruita("biblioteca_voti")) return;
+            if (!Fabbrica.InPiedi("biblioteca_voti")) return;
             var plan = fi.plan;
             var rng = new Rng(plan.seed + 977 + Time.frameCount);
             // on the flying island the cathedral is carried away from the origin, and the stands are placed in plan coordinates: it is brought back for the moment they are made

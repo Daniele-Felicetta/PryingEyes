@@ -58,6 +58,8 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - **The cathedral is built at the origin, as always, and then carried up** (`DesertIslandBody.Dock`). All the cathedral's code works in plan coordinates (the plan's x and z are the world's), and rewriting it for a moving frame would have
   touched hundreds of lines. So the island's frame is the plan's, the world is the island's position plus the plan, and anything that has to place something in plan coordinates later (the Library that renews itself) brings the cathedral back to the origin for the length of one call and puts it up again.
 - **A work built in the cathedral rebuilds it** (as always), and **while it is rebuilt the island waits** and the player keeps their place on it. The rock does not go: the deck is never missing under the player's feet.
+  In split screen the rebuild is for every seat: each one is put back where it was (the bounds of the cathedral are in the island's frame, `FloorInstance.frame`, so a seat on the sand below is not inside them and is not touched), and a work built by any seat stands for all
+  (`Fabbrica.InPiedi`, in [cathedral-and-catacombs.md](cathedral-and-catacombs.md)).
 - **The garage and the bikes stay on the sand**, at the foot of the island's starting place: they cannot go up a rope. After the island has moved, the bikes are where they were; a player reborn on the island finds them there, as the bikes of a dead player went back to their bays already. A bike that follows the island is the obvious next step.
 - **A dungeon puts the island away** with its men (`Suspend`) as it puts the sand away, and it is back, where it was, when you come out. A death anywhere brings you back to the churchyard of the island, wherever the island is now.
 - **Co-op over the network keeps the old cathedral on the sand** (and so does `-noisola`): the island moves, and its position, its men and the players on it would have to be sent over the wire and kept in step; that is a task of its own. Split screen on one PC has the island.
@@ -120,6 +122,9 @@ Checked on 29 and 30 November 2026, on the developer's PC (Unity 6000.6.7f1, see
 | The look | the photographs of `-desertonly isola -desertshots` | looked at one by one (as screenshots): the island from far by day and at sunset and from under it, the rope seen from its foot by day and at night, the jetty, the cathedral, the bell and the lever, the men on the sand |
 | The gate of the repository | `python tools/check_suite.py`, `python -m unittest discover -s tools -p "test_*.py"` | green |
 
+The two split-screen rows are the counts of that day. Later on 30 November the step of the works of the cathedral (19 checks, in [../multiplayer/split-screen.md](../multiplayer/split-screen.md#the-desert-in-split-screen-091): what a seat builds in the cathedral stands for every seat,
+and a rebuild leaves each seat where it was, also on the island) was added to the same test, which is now 73 of 73 for two seats on the island, 70 of 70 for two seats with `-noisola` and 77 of 77 for four seats on the island.
+
 Three things were found by those runs and are fixed in this change:
 
 - The dungeon phase on its own (`-desertonly dungeon`) failed five runs in twelve (four of eight with the island, one of four without it): the bot of `-autotest` turns the player towards the nearest monster unless the look is held, and a monk that hunted the player at the gate took the look
@@ -134,7 +139,7 @@ Three things were found by those runs and are fixed in this change:
 - **The numbers are guesses** (the height, the price, the speeds, the 17 km); they are checked to be coherent (the rock clears the towers, a walker catches up with the rope), not to be fun.
 - **Sound.** The bell, the refusal and the lever use sounds that already exist; the climbing rope, the men's steps and the island moving make no sound of their own.
 - **A real game controller** on the rope (up, down, let go): the keys and the pad share the same code, but no pad was held.
-- **Three or four seats** on the island, and the island moving with a seat riding a bike or on a rope; the test has two seats on foot.
+- **Three seats** on the island (four were run on 30 November, by the step of the works: all four on foot, born on the churchyard, and the island taking them with it), and the island moving with a seat riding a bike or on a rope; the test has the seats on foot.
 - **Co-op over the network** has no island (it keeps the cathedral on the sand), and so does `-noisola`: see the decisions above.
 - **The paper map and the wiki** may still draw the cathedral where it used to stand on the sand; the minimap, the Select map and the golden arrow follow the island and the foot of the rope.
 - The photographs were looked at as stills: the sway of the rope and the dust motes over the deck were not watched in motion.

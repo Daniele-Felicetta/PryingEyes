@@ -159,6 +159,16 @@ character that picked them (each machine's own online, each seat's own in split 
 Doors keep everybody's price in co-op (the host checks purchases). The boss of a branch shows its health bar only on the host and on
 clients for the Cardinale; resources are drawn per machine, so no new network messages were needed.
 
+**The works in co-op and split screen** (the cathedral of the desert, 30 November 2026). Online every machine builds the cathedral of its own character, so a work is bought and
+built on the machine of the player who pays for it, and a companion's works are not drawn on yours. In split screen the stone cathedral is **one for all the seats**, while each seat keeps its
+own character, store and works: what a seat builds **stands for everyone**, and the seat that paid is the one that owns it. The two questions have two functions in `Fabbrica`:
+`Costruita(id)` says that *this* character paid for the work (its bonuses, its perks, its save: the reward stays with the buyer) and `InPiedi(id)` says that the work stands in the stone (the plan
+of the hall, the furnishing, the site that disappears, the lecterns and altars, and the prerequisites of the works that need it, through `WorkTree.Shared`). So a seat can build the altar on the vault another seat
+raised, and nobody sees a site that has already been built. Until 30 November the stone was rebuilt from the works of the first seat alone: what any other seat bought was paid for, kept in its store and never shown
+(and the work that needed it stayed locked), and every rebuild carried all the seats to where the buyer stood. Now the cathedral is rebuilt for everyone, each player stays where they were (a seat inside the stone is put back on its new
+floor, a seat far away on the sand is not touched) and the buyer stays in front of the finished work. A work bought while the stone is already being rebuilt (another seat, or a second **F**) is
+remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when the first rebuild ends; before, it stayed paid for and never built.
+
 ## Code map
 
 | Piece | Where |

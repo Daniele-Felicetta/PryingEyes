@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using Production.Economy;
 using PryingEyes.Cattedrale;
 using PryingEyes.Deserto;
 using PryingEyes.Proc;
@@ -369,6 +370,86 @@ namespace PryingEyes
             float h1 = DesertMode.Clock.day * 24f + DesertMode.Clock.hour;
             Check("il gioco continua a girare e l'orologio del deserto va avanti", Time.frameCount > f0 + 10 && h1 > h0, $"ora {h0:F2} -> {h1:F2}");
         }
+
+        // 11 e 12 ------------------------------------------------------------- (-coopcathedral, run_all.ps1 -Only r) le opere della cattedrale in cooperativa
+        static readonly bool CathedralRun = HasArg("-coopcathedral");
+
+        /// <summary>-coopcathedral: ogni processo parte da un personaggio di prova azzerato (cattedrale in rovina, magazzino vuoto), come le altre prove della cattedrale (DesertTest, SplitDesertTest):
+        /// si fa prima che il deserto sia costruito, perche' il suo primo disegno della cattedrale parta dallo stato vuoto (lo chiama Install, nel punto d'ingresso della prova).</summary>
+        static void ResetCathedralProfile()
+        {
+            if (CathedralRun && Characters.Roster.IsTest) Fabbrica.Azzera();
+        }
+
+        /// <summary>Si mette davanti a una cosa della cattedrale, la guarda e la usa con F come fa chi gioca (Interact.Tick sceglie, TryUse usa). Dice se F l'ha scelta davvero.</summary>
+        IEnumerator UseHubThing(IInteract it, string what)
+        {
+            var pl = GameManager.I.player;
+            Vector3 target = it.Point;
+            var spots = new List<Vector3>();
+            if (it is Component comp)
+            {
+                var f = comp.transform.forward; f.y = 0f;
+                if (f.sqrMagnitude < 0.1f) f = Vector3.back;
+                f.Normalize();
+                foreach (float dist in new[] { 1.3f, 1.0f, 1.7f })
+                    foreach (var d in new[] { f, -f, Vector3.Cross(f, Vector3.up), -Vector3.Cross(f, Vector3.up) })
+                    {
+                        var q = target + d * dist; q.y = 0.06f;
+                        if (Physics.CheckCapsule(q + Vector3.up * 0.4f, q + Vector3.up * 1.5f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                        spots.Add(q);
+                    }
+            }
+            if (spots.Count == 0) spots.Add(new Vector3(target.x, 0.06f, target.z - 1.3f));
+            bool selected = false;
+            foreach (var from in spots)
+            {
+                pl.Teleport(from);
+                yield return null;
+                Vector3 look = target - pl.cam.position;
+                pl.yaw = Mathf.Atan2(look.x, look.z);
+                pl.pitch = Mathf.Atan2(-look.y, new Vector2(look.x, look.z).magnitude);
+                yield return new WaitForSeconds(0.15f);
+                selected = Interact.Tick(pl.cam) && Interact.Current == it;
+                if (selected) break;
+            }
+            Check(what + ": si guarda e si usa con F", selected, selected ? "" : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"} da tutti i {spots.Count} posti provati");
+            if (selected) Interact.TryUse(); else it.Use();
+            yield return new WaitForSeconds(0.2f);
+        }
+
+        static CantiereOpera SiteOf(string opera)
+        {
+            foreach (var s in FindObjectsByType<CantiereOpera>(FindObjectsSortMode.None)) if (s != null && s.opera == opera) return s;
+            return null;
+        }
+
+        /// <summary>Chi costruisce compra la Fonte battesimale al suo cantiere, con F, con le risorse del suo magazzino: la cattedrale di QUESTA macchina si deve rifare con la fonte vera al posto del
+        /// cantiere (ognuno ha la sua cattedrale, come il suo personaggio); l'altro processo aspetta dov'e'. Una cooperativa che non si e' rotta continua a vedere i compagni.</summary>
+        IEnumerator CathedralBuild(bool iBuild)
+        {
+            Safe();
+            var fd = FloorDirector.I;
+            var g = G;
+            if (!iBuild) { yield return new WaitForSeconds(10f); yield break; }
+            var cost = Bundle.Of((Risorse.Ossa, 15), (Risorse.Acciaio, 15), (Risorse.Sangue, 2));
+            Fabbrica.Banca.Deposit(cost);
+            var site = SiteOf("fonte");
+            Check("il cantiere della fonte c'e' e dice che si puo' costruire", site != null && site.Prompt != null && site.Prompt.StartsWith("COSTRUISCI"), site == null ? "nessun cantiere" : site.Prompt ?? "senza scritta");
+            if (site == null) { aborted = true; yield break; }
+            var before = fd.cur;
+            yield return UseHubThing(site, "cantiere della fonte");
+            Check("l'opera e' pagata e costruita nel magazzino", Fabbrica.Costruita("fonte") && Fabbrica.Banca.Get(Risorse.Ossa) == 0 && Fabbrica.Banca.Get(Risorse.Sangue) == 0, Fabbrica.Banca.Snapshot().ToString());
+            yield return Until(() => fd.cur != null && fd.cur != before && !fd.transitioning, 60f);
+            Check("la cattedrale di questa macchina si e' rifatta", fd.cur != null && fd.cur != before && !fd.transitioning, fd.transitioning ? "ancora in dissolvenza dopo 60 s" : fd.cur == before ? "e' ancora quella di prima" : "");
+            yield return new WaitForSeconds(0.3f);
+            Check("al posto del cantiere c'e' la fonte vera", SiteOf("fonte") == null && GameObject.Find("chi_fonte") != null, $"cantiere {(SiteOf("fonte") != null)}, fonte {(GameObject.Find("chi_fonte") != null)}");
+            Check("la cooperativa e' in piedi: il piano e' costruito e il compagno e' in vista", g.FloorBuilt && ShownCount() >= Expected - 1, $"costruito {g.FloorBuilt}, vedo {ShownCount()} compagni su {Expected - 1}");
+        }
+
+        IEnumerator D11() => CathedralBuild(Coop.IsHost);
+
+        IEnumerator D12() => CathedralBuild(!Coop.IsHost);
 
         // 9 e 10 -------------------------------------------------------------- (-coopmoto, 0.9.1+: la moto) chi guida si vede in sella, con la sua moto, dall'altro processo: prima l'ospitato, poi l'ospite
         static readonly bool MotoRun = HasArg("-coopmoto");
