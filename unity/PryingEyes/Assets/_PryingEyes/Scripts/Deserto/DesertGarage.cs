@@ -23,13 +23,27 @@ namespace PryingEyes.Deserto
         /// <summary>Dove sta la moto della piazzola 'bay' (0..Bays-1) della fila 'row' (il posto: 0 da soli e in cooperativa).</summary>
         public static Vector3 BayPos(int row, int bay)
         {
+            // on the flying island the garage is the hangar on its plateau (DesertIslandBody.Hangar.cs): the bay is where the island is now
+            if (DesertIslandBody.Active)
+            {
+                DesertIslandYard.Bay(row, bay, out float ix, out float iz);
+                return DesertIslandBody.I.WorldOf(new Vector3(ix, 0f, iz));
+            }
             float x = X0 + Pitch * Mathf.Clamp(bay, 0, Bays - 1), z = RowZ0 - RowPitch * Mathf.Clamp(row, 0, Seats.MaxSeats - 1);
             return new Vector3(x, DesertWorld.Height(x, z), z);
         }
 
+        /// <summary>The middle of a row of bays (the map marks the garage there): the bays run along x on the sand and along z on the flying island.</summary>
+        public static Vector3 RowCentre(int row) => (BayPos(row, 0) + BayPos(row, Bays - 1)) * 0.5f;
+
         public static Vector3 ParkingPos(int row, int bay, DesertBikeDef vehicle)
         {
             if (!vehicle.IsPlane) return BayPos(row, bay);
+            if (DesertIslandBody.Active)
+            {
+                DesertIslandYard.PlaneSpot(row, out float ix, out float iz);
+                return DesertIslandBody.I.WorldOf(new Vector3(ix, 0f, iz));
+            }
             float x = 56f + 9f * Mathf.Clamp(row, 0, Seats.MaxSeats - 1), z = -10f;
             return new Vector3(x, DesertWorld.Height(x, z), z);
         }

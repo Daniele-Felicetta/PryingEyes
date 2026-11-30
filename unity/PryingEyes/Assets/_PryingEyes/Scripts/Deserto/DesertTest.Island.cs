@@ -8,13 +8,16 @@ using UnityEngine;
 namespace PryingEyes.Deserto
 {
     /// <summary>-desertonly isola: the flying island (Scripts/Deserto/DesertIslandBody*.cs, PlayerController.Rope.cs, Rules/Desert/DesertIsland*.cs), played as a player would play it.
-    /// The cathedral hangs 208 m over the sand, far over the towers; nobody pulls it at the start, so it stays where it is; the player is born on it. The way down is the rope that hangs
+    /// The cathedral hangs 170 m over the sand, far over the towers; nobody pulls it at the start, so it stays where it is; the player is born on it. The way down is the rope that hangs
     /// from the end of the jetty and always reaches the ground, and the only way up (from the ground, over a rock that has not moved: the island is still while nobody pulls it). The bell
     /// hires a man for points and materials; with men the island goes, at the speed that their number gives it, and carries whoever stands on it; the lever stops the men. A work built
     /// in the cathedral makes it again while the island waits. The phases written before the island (everything else of this test) run with <c>-noisola</c>, the cathedral on the sand.</summary>
     public sealed partial class DesertTest
     {
         static DesertIslandBody Isl => DesertIslandBody.I;
+
+        /// <summary>The phases that are written for the flying island (the older ones run with <c>-noisola</c>, the cathedral on the sand): the island, the rope, the lift, the slide, the hangar, and the dungeons, which know the island.</summary>
+        static bool WantsIsland() => Explicit("isola") || Explicit("dungeon") || Explicit("corda") || Explicit("hangar") || Explicit("ascensore") || Explicit("scivolo");
 
         /// <summary>A place of the island frame, 6 cm over the deck or the church floor, in the world as the island is now.</summary>
         static Vector3 OnIsland(float x, float z) => Isl.WorldOf(new Vector3(x, 0.06f, z));
@@ -113,7 +116,7 @@ namespace PryingEyes.Deserto
             var tower = DesertWorld.Landmark();
             float towerTop = tower != null ? tower.padY + tower.Height : 80f;
             float bottom = isl.Position.y - DesertIsland.Thickness;
-            Check("isola: sta a 208 m e il suo fondo e' ben sopra la torre piu' alta", Mathf.Abs(isl.Position.y - DesertIsland.FloorY) < 0.01f && bottom > towerTop + 20f, $"la cattedrale a {isl.Position.y:F1} m, il fondo a {bottom:F0} m, la torre di riferimento a {towerTop:F0} m");
+            Check($"isola: sta a {DesertIsland.FloorY:F0} m e il suo fondo e' ben sopra la torre piu' alta", Mathf.Abs(isl.Position.y - DesertIsland.FloorY) < 0.01f && bottom > towerTop + DesertIsland.MinClearance, $"la cattedrale a {isl.Position.y:F1} m, il fondo a {bottom:F0} m, la torre di riferimento a {towerTop:F0} m");
             Check("isola: all'inizio non c'e' nessun uomo e l'isola e' ferma", isl.Men == 0 && isl.Haulers == 0 && isl.Path == 0f && isl.Speed == 0f && !isl.Halted, $"{isl.Men} uomini, strada {isl.Path:F1} m, velocita' {isl.Speed:F2}");
             Vector3 still = isl.Position;
             var bell = FindOne<IslandPost>(x => x.kind == IslandPost.Kind.Hire);
@@ -270,9 +273,18 @@ namespace PryingEyes.Deserto
             gm.score = 100;
             int bank0 = Bank();
             Check("isola: la campana dice cosa costa il primo uomo", bell.Prompt != null && bell.Prompt.Contains("ASSOLDA UN UOMO") && bell.Prompt.Contains(DesertIsland.Cost(0).points + " punti"), bell.Prompt ?? "senza scritta");
+            // "non e' chiaro come acquistare gli uomini che portano l'isola" (30 November): the board on the gallows says what the bell is for, what to do and how things stand; the line F shows says what is missing and where it
+            // comes from; the line at the top says the same in a sentence
+            yield return new WaitForSeconds(0.4f);
+            string board0 = isl.HireBoardShown, objective0 = isl.ObjectiveText();
+            Check("isola: il cartello sulla forca dice a cosa serve la campana (gli uomini tirano l'isola, da sola non si muove), cosa fare (suonarla) e com'e' ora (nessun uomo, il prossimo costa)",
+                board0 != null && board0.Contains("ASSOLDA GLI UOMINI") && board0.Contains("non si muove") && board0.Contains("SUONA LA CAMPANA") && board0.Contains("NESSUN UOMO") && board0.Contains("IL PROSSIMO: " + DesertIsland.Cost(0).points + " punti"), board0 ?? "senza cartello");
+            Check("isola: senza punti la campana dice quanti ne mancano e dove si guadagnano", bell.Prompt != null && bell.Prompt.Contains("Ti mancano " + (DesertIsland.Cost(0).points - 100) + " punti") && bell.Prompt.Contains("uccidendo"), bell.Prompt ?? "senza scritta");
+            Check("isola: la riga in alto dice cosa fare (la campana, quanto costa il primo uomo) in una riga sola", objective0 != null && objective0.Contains("campana") && objective0.Contains(DesertIsland.Cost(0).points + " punti") && objective0.Length <= 115, $"'{objective0}' ({objective0?.Length} caratteri)");
             yield return UseWithF(bell, "isola: la campana (senza punti)", deckY);
             Check("isola: senza punti non si assolda nessuno e non si paga niente", isl.Men == 0 && gm.score == 100 && Bank() == bank0, $"{isl.Men} uomini, punti {gm.score}, materiali {Bank() - bank0:+0;-0;0}");
             gm.score = 5000;
+            Check("isola: senza materiali la campana dice quali mancano e dove si trovano", bell.Prompt != null && bell.Prompt.Contains("Ti mancano") && bell.Prompt.Contains("mercato") && !bell.Prompt.Contains("punti: si guadagnano"), bell.Prompt ?? "senza scritta");
             yield return UseWithF(bell, "isola: la campana (senza materiali)", deckY);
             Check("isola: senza materiali non si assolda nessuno e non si paga niente", isl.Men == 0 && gm.score == 5000 && Bank() == bank0, $"{isl.Men} uomini, punti {gm.score}, materiali {Bank() - bank0:+0;-0;0}");
             var first = DesertIsland.Cost(0);
@@ -286,6 +298,9 @@ namespace PryingEyes.Deserto
             yield return PutAtBell(isl);
             yield return WaitFor(() => isl.Speed > 0.45f, 12f);
             Check("isola: con un uomo parte e va a mezzo metro al secondo", Mathf.Abs(isl.Speed - DesertIsland.TargetSpeed(1)) < 0.06f && isl.Path > 0f, $"velocita' {isl.Speed:F2}, strada {isl.Path:F2} m");
+            yield return new WaitForSeconds(0.4f);
+            string board1 = isl.HireBoardShown;
+            Check("isola: il cartello dice che c'e' un uomo che tira, a che velocita' va l'isola e quanto costa il prossimo", board1 != null && board1.Contains("1 UOMO") && board1.Contains("m/s") && board1.Contains("IL PROSSIMO: " + DesertIsland.Cost(1).points + " punti"), board1 ?? "senza cartello");
             Vector3 mine = isl.LocalOf(pl.transform.position); float pathA = isl.Path, timeA = Time.time; int air = 0;
             while (Time.time - timeA < 4f) { if (!cc.isGrounded) air++; yield return null; }
             float rate = (isl.Path - pathA) / (Time.time - timeA);

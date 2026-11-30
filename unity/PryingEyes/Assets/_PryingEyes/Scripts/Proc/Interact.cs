@@ -41,7 +41,9 @@ namespace PryingEyes.Proc
             float distance = to.magnitude;
             if (distance < 0.001f) return true;
             if (!Physics.Raycast(eye, to / distance, out var hit, distance, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) return true;
-            return owner != null && (hit.transform == owner || hit.transform.IsChildOf(owner));
+            // the collider's own transform: 'hit.transform' is the one of the rigid body that holds it, and a thing parked on the flying island (a bike) sits under the island's body
+            Transform struck = hit.collider.transform;
+            return owner != null && (struck == owner || struck.IsChildOf(owner) || hit.transform == owner || hit.transform.IsChildOf(owner));
         }
 
         static bool Selectable(IInteract it, Transform cam)

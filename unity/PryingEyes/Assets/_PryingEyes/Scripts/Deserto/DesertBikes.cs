@@ -19,6 +19,9 @@ namespace PryingEyes.Deserto
         /// <summary>Dove nasce la moto di casa di uno slot: la prima piazzola della sua fila.</summary>
         public static Vector3 HomeFor(int slot) => DesertGarage.BayPos(RowOf(slot), 0);
 
+        /// <summary>Il mezzo della fila di piazzole di uno slot (la mappa segna li' il garage).</summary>
+        public static Vector3 RowCentreFor(int slot) => DesertGarage.RowCentre(RowOf(slot));
+
         /// <summary>Dove sta la piazzola di una moto nel garage di quel posto (null se non e' sua).</summary>
         public static Vector3? BayFor(int seat, DesertBikeDef d)
         {
@@ -34,7 +37,9 @@ namespace PryingEyes.Deserto
             DesertGarage.Reload();
             int n = Seats.Split ? Seats.All.Count : 1;
             if (DesertGarageSite.I != null) Object.Destroy(DesertGarageSite.I.gameObject);          // rifatto (le prove lo rifanno): il vecchio tetto non resta accanto al nuovo
-            DesertGarageSite.Build(parent, n);
+            // con l'isola volante il garage e' l'hangar sul suo altopiano (DesertIslandBody.Hangar.cs); sulla sabbia (-noisola, cooperativa in rete) e' la tettoia di sempre
+            if (DesertIslandBody.Active) DesertIslandBody.I.BuildHangar(n);
+            else DesertGarageSite.Build(parent, n);
             for (int i = 0; i < n; i++)
             {
                 int slot = Seats.Split ? i : Mathf.Clamp(Coop.Slot, 0, Seats.MaxSeats - 1);
@@ -55,7 +60,9 @@ namespace PryingEyes.Deserto
             int bay = DesertGarage.BayOf(seat, d);
             if (bay < 0) return null;
             Vector3 at = DesertGarage.ParkingPos(RowOf(slot), bay, d);
-            var b = DesertBike.Create(parent, at, DesertGarage.BayHeading, d.Starter ? "Moto " + (slot + 1) : d.name + " " + (slot + 1), d);
+            // on the flying island the bay belongs to the island's frame: it goes where the island goes (DesertBike.home)
+            var frame = DesertIslandBody.Active ? DesertIslandBody.I.transform : null;
+            var b = DesertBike.Create(parent, at, DesertGarage.BayHeading, d.Starter ? "Moto " + (slot + 1) : d.name + " " + (slot + 1), d, frame);
             b.slot = slot;
             if (effect) DesertGarageSite.Delivered(at);
             return b;

@@ -588,6 +588,8 @@ Request of 22 November 2026: *put the bikes in the desert, with an open-air gara
 
 **How it plays.**
 
+- **On the flying island the garage is a hangar on its plateau** (30 November: the same ten bays, name boards and night lamps, east of the cathedral, and a runway for the plane); the bikes are parked in it and go where the island goes, a bike cannot ride off its edge, and the ways to the sand are the lift
+  (which also brings them back), the slide and, for the plane, the end of the runway: see [flying-island.md](flying-island.md). What follows is the garage on the sand, the one of `-noisola` and of co-op over the network.
 - **The garage** (`DesertGarageSite.cs`) is a roof of corrugated iron on iron posts, open on every side, on the flat sand of the churchyard to the right of the stair (the ground is level within thirty metres of the
   cathedral). It has **ten bays two metres apart in a row** (x 30 to 48, z -9): in each a bike stands with its nose to the desert and, behind it on the side of the stair, a name board on a thin post, at 1.8 m so that
   it is read above the outline of the bike (the name lit when the bay holds a bike, a dim *libera* when it is empty). **The roof posts stand on the lines that divide the bays, one line in two** (six posts in a row, 4 m
@@ -757,8 +759,8 @@ uses behaves as in the standard game, and `DesertMode.Alive` (active or put away
 
 Said here so they can be changed.
 
-- **The cathedral flies** (29 November): alone and in split screen it hangs 208 m over the sand on a rock that moves only when hired men pull it, and the way down is a rope; the cathedral on the sand with its stairs stays for `-noisola` and for the co-op
-  over the network (the island is not synchronised there). Every number and every choice is in [flying-island.md](flying-island.md).
+- **The cathedral flies** (29 November): alone and in split screen it hangs 170 m over the sand (208 m until 30 November) on a rock that moves only when hired men pull it; the way down is a rope, a lift or a slide, and the garage is a hangar on the island with a
+  runway for the plane; the cathedral on the sand with its stairs stays for `-noisola` and for the co-op over the network (the island is not synchronised there). Every number and every choice is in [flying-island.md](flying-island.md).
 - **The boss's reward** is the existing trophy of its branch (`Fabbrica.Trofeo`), banked at once: a branch is drawn by the place.
 - **A dungeon is the standard floors of a branch, not a new kind of level** (28 November): waves, areas to buy, doors, the Library and the boss would have had to be built a second time inside a loaded place; instead
   the desert is put away at the gate and the floors the standard game already has are played (`FloorDirector.Dungeon.cs`). The price is a cut: a fade to black at the gate and another on the way out, and the world is rebuilt
@@ -812,13 +814,14 @@ Said here so they can be changed.
 
 ## How to check
 
-Since 29 November 2026 a game of the desert has the flying island unless `-noisola` is on the command line, and every phase below except `isola` and `dungeon` was written for the cathedral on the sand: give them `-noisola`
+Since 29 November 2026 a game of the desert has the flying island unless `-noisola` is on the command line, and every phase below except `isola`, `corda`, `hangar`, `ascensore`, `scivolo` and `dungeon` was written for the cathedral on the sand: give them `-noisola`
 (`tools/player_tests.json` does, for the suites it lists). The phases that do not use the cathedral (`parkour`, `varieta`, `soak`, the photographs) mostly do not care, but the test warns at the arrival when a run has the island and asks for the sand.
 
 ```powershell
 dotnet run --project tools/desertlab -c Release            # the pure code, no Unity (a few seconds once built); add -- --quick for fewer samples
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -noisola   # the real game, from the cathedral on the sand (the phases below were written for it; `-noisola` keeps it there)
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola   # the flying island (flying-island.md): the start, the rope both ways, the men and their prices, the lever, the works
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly scivolo   # and its other phases: corda (the climb), hangar (bikes and plane), ascensore (the lift), scivolo (the slide)
 & $exe -batchmode -autotest -desertotest -desertshots -seed 1000       # the same with a window and the photos of hotel_build/deserto
 & $exe -batchmode -autotest -desertotest -desertonly varieta -desertshots -seed 1000   # one of the long phases (below): soak, varieta or prestazioni
 & $exe -batchmode -autotest -desertotest -desertonly parkour -desertshots -seed 1000  # wall leaps, the hurried climb, window entry, roof stairs, wingsuit and its landing

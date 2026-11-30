@@ -202,8 +202,7 @@ namespace PryingEyes
 
                 // il garage: un quadrato turchese a meta' della fila delle piazzole (sul bordo se e' fuori)
                 int slot = DesertBikes.SlotOf(pl);
-                Vector3 g0 = DesertBikes.HomeFor(slot < 0 ? 0 : slot);
-                Vector3 gc = g0 + new Vector3(DesertGarage.Pitch * (DesertGarage.Bays - 1) * 0.5f, 0f, 0f);
+                Vector3 gc = DesertBikes.RowCentreFor(slot < 0 ? 0 : slot);
                 var gAt = At(gc, p);
                 bool gIn = Inside(gAt);
                 if (!gIn) gAt = OnEdge(gAt, 11f);

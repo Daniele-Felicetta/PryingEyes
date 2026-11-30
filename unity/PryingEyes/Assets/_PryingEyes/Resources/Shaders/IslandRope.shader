@@ -38,6 +38,7 @@ Shader "PryingEyes/IslandRope"
             {
                 float4 positionOS : POSITION;
                 half4 color       : COLOR;
+                float2 uv         : TEXCOORD0;      // a line in LineTextureMode.Tile: x is the metres along the rope, y runs from one edge to the other (0..1)
             };
 
             struct Varyings
@@ -46,6 +47,7 @@ Shader "PryingEyes/IslandRope"
                 half4 color       : COLOR;
                 half fogFactor    : TEXCOORD0;
                 float height      : TEXCOORD1;
+                float2 uv         : TEXCOORD2;
             };
 
             // the fog stays low (the same function as DesertProp.shader and DesertSand.shader): the density falls with the height, and the fog exponent of URP is multiplied by the
@@ -68,12 +70,20 @@ Shader "PryingEyes/IslandRope"
                 output.color = input.color;
                 output.fogFactor = ComputeFogFactor(vertexInput.positionCS.z);
                 output.height = vertexInput.positionWS.y;
+                output.uv = input.uv;
                 return output;
             }
 
             half4 RopeFragment(Varyings input) : SV_Target
             {
                 half3 c = _Color.rgb * input.color.rgb * (1.0 - 0.62 * saturate(_DSNight));
+                // up close (a climber's face is a hand's breadth from it) a flat band is a plank, not a rope: twisted strands, 7 cm to a turn, and a round look (the edges are darker). From a distance
+                // the strands are finer than a pixel and fade out (fwidth), and the rope is the plain colour it always was.
+                float phase = input.uv.x * 14.0 + (input.uv.y - 0.5) * 2.2;
+                float aa = saturate(1.0 - fwidth(phase) * 1.6);
+                float strand = smoothstep(0.0, 1.0, abs(frac(phase) - 0.5) * 2.0);
+                float round = 1.0 - 0.38 * pow(abs(input.uv.y * 2.0 - 1.0), 2.5);
+                c *= lerp(1.0, lerp(0.66, 1.08, strand) * round, aa);
                 c = MixFog(c, input.fogFactor * HeightFog(input.height));
                 return half4(c, 1.0);
             }

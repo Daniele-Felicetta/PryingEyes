@@ -17,11 +17,14 @@ namespace PryingEyes.Deserto
     public static class DesertIsland
     {
         // ------------------------------------------------------------------ where it flies
-        /// <summary>The world height of the church floor (m). The sand at the cathedral is <see cref="DesertWorld.GroundY"/>, 210 m lower: the tallest tower is 76 m, the tallest butte 95 m.</summary>
-        public const float FloorY = 208f;
-        /// <summary>How much rock hangs under the plateau (m). The tip of the island is 134 m over the flat sand at the start and, with the dunes (up to 33 m), the tallest tower on the
-        /// tallest pad and the roof banners, always more than 20 m over everything (checked along the whole path by the lab, for several seeds).</summary>
-        public const float Thickness = 74f;
+        /// <summary>The world height of the church floor (m). The sand at the cathedral is <see cref="DesertWorld.GroundY"/>, 172 m lower: the tallest tower is 76 m, the tallest butte 95 m.
+        /// (It was 208 m: "a little lower" was asked on 30 November, and the rope is that much shorter to climb.)</summary>
+        public const float FloorY = 170f;
+        /// <summary>How much rock hangs under the plateau (m). The tip of the island is 124 m over the flat sand at the start and, with the dunes (up to 33 m), the tallest tower on the
+        /// tallest pad and the roof banners, always more than <see cref="MinClearance"/> over everything (checked along the whole path by the lab, for several seeds).</summary>
+        public const float Thickness = 46f;
+        /// <summary>The least distance (m) between the rock and anything under it, along the whole path (the lab checks it).</summary>
+        public const float MinClearance = 15f;
         /// <summary>The top of the plateau, a little under the church floor (island frame, m).</summary>
         public const float DeckY = -0.04f;
         /// <summary>The plateau (island frame, m): a rounded rectangle with the cathedral (x 0..47, z 0..66) near its middle. The forecourt lies south of the churchyard.</summary>
@@ -70,12 +73,16 @@ namespace PryingEyes.Deserto
             return Math.Max(target, speed - step * 1.5f);
         }
 
-        /// <summary>One step of the path: the new length and speed after dt seconds. The island never goes beyond <see cref="MaxPath"/>.</summary>
-        public static void Advance(ref float s, ref float speed, int men, bool halted, float dt)
+        /// <summary>While the platform of the lift is out, or the slide is let down, the island is held: its men let go of the ropes and the brakes of the gantry stop it, much sooner than the men's own brake
+        /// (m/s^2): at 4.4 m/s it is still in four seconds and nine metres. Nothing is let down onto the sand before that.</summary>
+        public const float HoldBrake = 1.2f;
+
+        /// <summary>One step of the path: the new length and speed after dt seconds. The island never goes beyond <see cref="MaxPath"/>. 'hold': the brakes of the lift or the slide are on.</summary>
+        public static void Advance(ref float s, ref float speed, int men, bool halted, float dt, bool hold = false)
         {
             float target = halted ? 0f : TargetSpeed(men);
             if (s >= MaxPath) target = 0f;
-            speed = Accelerate(speed, target, dt);
+            speed = hold ? Math.Max(0f, speed - HoldBrake * Math.Max(0f, dt)) : Accelerate(speed, target, dt);
             s = Math.Min(MaxPath, s + speed * Math.Max(0f, dt));
             if (s >= MaxPath) speed = 0f;
         }

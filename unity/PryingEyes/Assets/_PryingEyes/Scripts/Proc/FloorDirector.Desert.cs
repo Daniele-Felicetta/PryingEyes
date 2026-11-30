@@ -40,7 +40,7 @@ namespace PryingEyes.Proc
             Desert = DesertDirector.Create(gm.player.transform, terrain);
             yield return null;
             yield return GoToHub(null, true, null, 0f, "IL DESERTO", DesertIslandBody.Active
-                ? "La cattedrale vola: assolda uomini che la tirino, e scendi dal molo con la corda."
+                ? "La cattedrale vola ma da sola non va: la campana sul molo assolda gli uomini che la tirano."
                 : "Scendi la scalinata: là fuori il giorno è appena cominciato.");
         }
 
@@ -98,8 +98,8 @@ namespace PryingEyes.Proc
             string route;
             if (isl != null)
                 route = isl.Carries(p)
-                    ? isl.StatusText() + "  ·  la campana assolda un uomo, la leva li ferma, la corda dal molo scende a terra"
-                    : "La corda dell'isola pende dal suo molo: afferrala e sali";
+                    ? isl.ObjectiveText()
+                    : isl.GroundObjective(p);
             else
                 route = DesertWorld.DistToCathedral(p.x, p.z) < 125f ?
                 "A est la foresta, a nord i ghiacci, a ovest le praterie" + FirstDungeonHint(p) :
