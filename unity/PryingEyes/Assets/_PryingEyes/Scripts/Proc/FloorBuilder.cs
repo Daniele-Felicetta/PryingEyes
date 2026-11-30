@@ -521,8 +521,10 @@ namespace PryingEyes.Proc
             for (int k = 0; k < n; k++)
             {
                 float p = (k + 0.5f) / n * len;
-                if (alongZ) mb.Beam(st.beam, new Vector3(ix0 + p, H - 0.15f, iz0), new Vector3(ix0 + p, H - 0.15f, iz1), 0.24f, 0.30f, Vector3.up);
-                else mb.Beam(st.beam, new Vector3(ix0, H - 0.15f, iz0 + p), new Vector3(ix1, H - 0.15f, iz0 + p), 0.24f, 0.30f, Vector3.up);
+                // senza la faccia di sopra: sta alla quota H, a filo del pavimento del piano di sopra (LevelHeight = wallH), e dall'alto le due facce si contenderebbero i pixel
+                // (strisce nere larghe quanto le travi, ogni 2,5 m, che lampeggiano quando ci si muove); da sotto non si vede mai
+                if (alongZ) mb.Beam(st.beam, new Vector3(ix0 + p, H - 0.15f, iz0), new Vector3(ix0 + p, H - 0.15f, iz1), 0.24f, 0.30f, Vector3.up, top: false);
+                else mb.Beam(st.beam, new Vector3(ix0, H - 0.15f, iz0 + p), new Vector3(ix1, H - 0.15f, iz0 + p), 0.24f, 0.30f, Vector3.up, top: false);
             }
         }
 
