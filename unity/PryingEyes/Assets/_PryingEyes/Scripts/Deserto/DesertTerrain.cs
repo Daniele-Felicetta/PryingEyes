@@ -63,6 +63,7 @@ namespace PryingEyes.Deserto
             {
                 sand = new Material(shader) { name = "DesertSand" };
                 sand.SetTexture("_BiomeGround", Resources.Load<Texture2D>("Deserto/BiomeGround"));
+                sand.SetTexture("_SandGrain", Resources.Load<Texture2D>("Deserto/SandGrain"));
             }
             else
             {

@@ -189,6 +189,37 @@ def match_luminance(img, target):
     return np.clip(img * (target / lum), 0.0, 1.0).astype(F)
 
 
+def scan_set(name, n, target, relief, sheen, variation, *, prepare=None, metal=0, oxidized_paint=False):
+    """Build a repeating material from a GPT Image diffuse scan."""
+    source = Path(__file__).resolve().parent / "materials" / f"{name}_scan.png"
+    with Image.open(source) as image:
+        base = np.array(image.convert("RGB").resize((n, n), Image.Resampling.LANCZOS), F) / 255
+    if prepare is not None:
+        prepare(base)
+
+    # Blend a narrow band across each pair of edges without smoothing the rest of the tile.
+    edge = min(max(2, n * 14 // 1024), n // 2)
+    weight = (0.5 * np.cos(np.linspace(0, np.pi / 2, edge)) ** 2)[:, None, None]
+    for axis in (0, 1):
+        view = np.swapaxes(base, 0, axis)
+        opposite = view[: -edge - 1 : -1]
+        delta = (opposite - view[:edge]) * weight
+        view[:edge] += delta
+        opposite -= delta
+
+    base = np.clip(base * (np.array(target, F) / base.mean(axis=(0, 1))), 0, 1)
+    luma = base @ np.array((0.2126, 0.7152, 0.0722), F)
+    grain = blur(luma, 1) - blur(luma, 5)
+    face = blur(luma, 8)
+    shine = sheen + variation * np.clip((face - face.mean()) / (2 * max(face.std(), 0.001)), -1, 1)
+    if oxidized_paint:
+        oxide = smooth(0.09, 0.20, blur(base[..., 0] - base[..., 1], 2))
+        grain -= oxide * 0.035
+        shine = 0.44 - oxide * 0.28
+    ao = 1 - np.clip(-grain * 2.5, 0, 0.13)
+    save(name, base, normals(grain, relief), metal, ao, shine)
+
+
 # ---------------------------------------------------------------- marmo
 def marble_veins(n, rng, base, amount, width, soft):
     """Venature tipo marmo: creste (livello 0.5) di un fbm deformato, ramificate e organiche.
@@ -397,186 +428,38 @@ def marmo_bianco(n=1024):
 
 
 def damasco(n=1024):
-    """Carta da parati damascata bordeaux (ripetizione di 64 cm): motivo opaco su fondo satinato, carta
-    leggermente sbiadita e consumata. Le macchie grandi le fanno le decalcomanie (non si ripetono)."""
-    rng = np.random.default_rng(41)
-    y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
-    x += (perlin(n, 32, rng, cells_y=47) + 0.45 * perlin(n, 121, rng)) * 0.009
-    y += (perlin(n, 46, rng, cells_y=30) + 0.45 * perlin(n, 117, rng)) * 0.009
-
-    def local(cx, cy):
-        u = np.abs(((x - cx + 0.5) % 1.0) - 0.5)       # simmetria a specchio
-        v = -(((y - cy + 0.5) % 1.0) - 0.5)            # riga 0 = alto: v positivo verso l'alto
-        return u, v
-
-    def ell(u, v, px, py, rx, ry, rot=0.0):
-        du, dv = u - px, v - py
-        c, s = np.cos(rot), np.sin(rot)
-        a, b = du * c - dv * s, du * s + dv * c
-        return (a / rx) ** 2 + (b / ry) ** 2 < 1.0
-
-    def arc(u, v, px, py, r, w, a0, a1):
-        """Voluta: arco di cerchio aperto da a0 ad a1 (gradi), spessore w."""
-        d = np.hypot(u - px, v - py)
-        ang = (np.degrees(np.arctan2(v - py, u - px)) + 360) % 360
-        inside_ang = ((ang - a0) % 360) <= ((a1 - a0) % 360)
-        return (np.abs(d - r) < w) & inside_ang
-
-    def palmette(cx, cy):
-        u, v = local(cx, cy)
-        t = (v - 0.0) / 0.17
-        rx = 0.085 * np.sqrt(np.clip(1 - t * t, 0, 1)) * (1 - 0.6 * smooth(0.0, 1.0, t))
-        outer = (u < rx) & (np.abs(t) < 1)
-        inner = (u < rx * 0.55) & (np.abs(t + 0.12) < 0.78)
-        leaf_in = ell(u, v, 0.0, -0.02, 0.018, 0.07)                       # foglia al centro del bulbo
-        m = (outer & ~inner) | leaf_in
-        m |= arc(u, v, 0.14, -0.07, 0.06, 0.011, 300, 200)                 # voluta grande
-        m |= arc(u, v, 0.14, -0.07, 0.028, 0.008, 120, 20)                 # ricciolo interno
-        m |= ell(u, v, 0.075, -0.15, 0.02, 0.06, 0.9)                      # foglie alla base
-        m |= (u < 0.009) & (v < -0.15) & (v > -0.23)                       # stelo
-        m |= ell(u, v, 0.0, -0.235, 0.022, 0.016)
-        m |= ell(u, v, 0.0, 0.205, 0.012, 0.03)                            # punta
-        return m
-
-    def flower(cx, cy):
-        u, v = local(cx, cy)
-        r = np.hypot(u, v)
-        th = np.arctan2(v, u)
-        return (r < 0.04 * (0.55 + 0.45 * np.abs(np.cos(2 * th)))) & (r > 0.008)
-
-    m = palmette(0.25, 0.25) | palmette(0.75, 0.75) | flower(0.25, 0.75) | flower(0.75, 0.25)
-    # reticolo a ogiva: linee sinuose che separano i motivi
-    lx = (x + 0.055 * np.sin(2 * np.pi * 2 * y)) % 0.5
-    m |= np.minimum(lx, 0.5 - lx) < 0.004
-    m = blur(m.astype(F), 1)                           # bordo antialias
-
-    tooth = perlin(n, 194, rng, cells_y=256)
-    paper = fbm(n, 32, 3, rng) + tooth * 0.55
-    fade_ = fbm(n, 2, 4, rng)
-    # bordeaux tendente al marrone: con la luce calda delle applique un rosso puro diventava rosso fuoco
-    ground = col((0.35, 0.13, 0.10), n)
-    figure = col((0.23, 0.07, 0.055), n)
-    base = lerp(ground, figure, m)
-    base = lerp(base, col((0.42, 0.20, 0.18), n), smooth(0.45, 0.8, fade_) * 0.35)   # sbiadito
-    base *= (0.92 + 0.16 * paper)[..., None]
-    h = m * 0.26 + (paper - 0.5) * 0.17
-    smooth_ = np.where(m > 0.5, 0.18, 0.42) - (paper - 0.5) * 0.1      # fondo satinato, motivo vellutato
-    save("damasco", base, normals(h, 3.0), np.zeros((n, n), F), 1 - m * 0.08, smooth_)
+    """Woven burgundy wallpaper with 64 cm repeat."""
+    scan_set("damasco", n, (0.341272, 0.12862, 0.100824), 9.0, 0.28, 0.08)
 
 
 def noce(n=1024):
-    """Legno di noce scuro verniciato per boiserie, soppalco, travi, porte, banco."""
-    rng = np.random.default_rng(43)
-    y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
-    # venatura lunga e dritta lungo x: rumore allungato (2 celle in x, 40 in y) che sposta gli anelli
-    wob = perlin(n, 2, rng, cells_y=40) + perlin(n, 4, rng, cells_y=80) * 0.5
-    rings = np.sin(2 * np.pi * (y * 22 + wob * 1.2)) * 0.5 + 0.5
-    rings = rings ** 2.2                                           # linee scure sottili, legno chiaro largo
-    fibers = perlin(n, 3, rng, cells_y=300) * 0.5 + 0.5            # pori in fila
-    tone = fbm(n, 2, 4, rng)                                       # tavole un po' diverse
-    pores = smooth(0.20, 0.48, perlin(n, 48, rng, cells_y=310))
-    g = np.clip(0.60 - rings * 0.52 + (fibers - 0.5) * 0.72 + (tone - 0.5) * 0.34 - pores * 0.22, 0, 1)
-    base = lerp(col((0.075, 0.042, 0.022), n), col((0.20, 0.115, 0.06), n), g)
-    h = (fibers - 0.5) * 0.13 - pores * 0.11 - rings * 0.11
-    smooth_ = 0.58 - pores * 0.20 - (1 - g) * 0.08
-    save("noce", match_luminance(base, 0.0837), normals(h, 4.0), np.zeros((n, n), F), 1 - pores * 0.12, smooth_)
+    """Dark walnut for panelling, furniture and the stage."""
+    scan_set("noce", n, (0.131019, 0.074364, 0.038717), 9.5, 0.53, 0.09)
 
 
 def intonaco(n=1024):
-    """Plaster, 2 m per repetition: slow drift of tone, hand-applied mottling, sand grain, an irregular water stain with a partial
-    darker rim where it dried, a few hairline cracks that branch, ragged patches where the paint has flaked. Neutral warm grey: the
-    material tints it."""
-    rng = np.random.default_rng(47)
-    g = tl.gauss_field
-    mm = 2000.0 / n
-    px = 1.0 / mm
-    cloud = g(n, rng, 1, 4, 1.3)
-    trowel = g(n, rng, 5, 22, 1.0)
-    grain = g(n, rng, 70, n // 2, 0.1)
-    base = tl.rgb((0.585, 0.560, 0.505), n) * (1 + 0.035 * cloud + 0.022 * trowel + 0.035 * grain)[..., None]
-    wet = tl.zs(g(n, rng, 1, 3, 1.5) + 0.45 * g(n, rng, 4, 14, 1.0))
-    stain = tl.smooth(1.0, 1.8, wet)
-    rim = np.exp(-(((wet - 1.0) / 0.12) ** 2)) * tl.smooth(-0.2, 0.8, g(n, rng, 2, 8, 1.0))
-    base = tl.mix(base, (0.47, 0.40, 0.31), stain * 0.28)
-    base = tl.mix(base, (0.38, 0.31, 0.23), rim * 0.22)
-    # cracks: level lines of a slow field, kept only where another field says the wall is stressed, with fine branches near them
-    main = tl.contour(g(n, rng, 2, 8, 1.4), (3.5 + 2.5 * tl.smooth(-1, 1, g(n, rng, 4, 20, 1.0))) * px)
-    main *= tl.smooth(0.7, 1.6, g(n, rng, 1, 3, 1.4))
-    near = tl.smooth(0.03, 0.2, tl.blur(main, 10.0))
-    branch = tl.contour(g(n, rng, 6, 26, 1.0), 3.0 * px) * near * tl.smooth(-0.3, 0.8, g(n, rng, 3, 12, 1.0))
-    crack = np.clip(main + branch * 0.8, 0, 1)
-    base = tl.mix(base, (0.25, 0.21, 0.17), crack * 0.65)
-    # flaked paint: ragged patches of the older layer, with a pale lip where the paint broke
-    pf = tl.zs(g(n, rng, 2, 7, 1.2) + 0.7 * g(n, rng, 10, 60, 0.5))
-    flake = tl.smooth(2.0, 2.45, pf)
-    lip = np.exp(-(((pf - 2.0) / 0.10) ** 2))
-    base = tl.mix(base, (0.42, 0.37, 0.30), flake * 0.65)
-    base = tl.mix(base, (0.70, 0.68, 0.62), lip * 0.30)
-    h = 0.30 * trowel + 0.22 * cloud + 0.28 * grain - 1.2 * crack - 0.9 * flake + 0.25 * lip
-    sm = 0.11 + 0.02 * grain - 0.03 * stain - 0.05 * flake
-    ao = 1 - 0.40 * crack - 0.12 * flake - 0.04 * stain
-    save_mm("intonaco", base, h, sm, ao, mm, relief=1.0)
+    """A warm grey lime plaster for the kit wall tints."""
+    scan_set("intonaco", n, (0.579535, 0.553158, 0.497227), 12.0, 0.19, 0.08)
 
 
 def moquette(n=1024):
-    """Moquette rossa a medaglioni color oro spento (ripetizione 1 m), pelo e passaggi consumati."""
-    rng = np.random.default_rng(53)
-    y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
-    u, v = (x * 2) % 1.0 - 0.5, (y * 2) % 1.0 - 0.5          # 4 medaglioni per tessera
-    r = np.hypot(u, v) + perlin(n, 57, rng) * 0.014 + perlin(n, 190, rng) * 0.007
-    ang = np.arctan2(v, u)
-    petals = 0.16 + 0.05 * np.cos(4 * ang)
-    med = 1 - smooth(petals - 0.006, petals + 0.006, r)
-    med_in = 1 - smooth(0.075, 0.085, r)
-    ringm = np.exp(-((r - 0.24) / 0.008) ** 2)
-    diag = np.exp(-(((np.abs(u) - np.abs(v))) / 0.01) ** 2) * smooth(0.27, 0.29, r) * (1 - smooth(0.47, 0.5, np.maximum(np.abs(u), np.abs(v))))
-    pattern = np.clip(med - med_in * 0.7 + ringm + diag * 0.6, 0, 1)
-    pile = 0.5 + perlin(n, 256, rng, cells_y=190) * 0.48 + perlin(n, 360, rng) * 0.23
-    wear = smooth(0.43, 0.74, perlin(n, 6, rng, cells_y=2) * 0.5 + fbm(n, 3, 4, rng) * 0.65)
-    base = lerp(col((0.32, 0.035, 0.05), n), col((0.42, 0.28, 0.10), n), pattern * (0.85 - wear * 0.36))
-    base = lerp(base, col((0.40, 0.22, 0.20), n), wear * 0.29)
-    base *= (0.85 + 0.3 * pile)[..., None]
-    h = pile * (0.55 - wear * 0.31) + pattern * 0.11 - wear * 0.11
-    save("moquette", match_luminance(base, 0.1253), normals(h, 2.5), np.zeros((n, n), F),
-         np.full((n, n), 0.95, F), 0.06 + wear * 0.08)
+    """Wool carpet with a 1 m repeat."""
+    scan_set("moquette", n, (0.356898, 0.062962, 0.060462), 8.0, 0.1, 0.04)
 
 
 def ottone(n=512):
-    """Ottone ossidato: metallo graffiato con chiazze di patina verde (non metallica) negli incavi."""
-    rng = np.random.default_rng(59)
-    pat = smooth(0.68, 0.82, fbm(n, 4, 6, rng)) * 0.8
-    scr = scratches(n, 150, rng, (0.03, 0.15), 1)
-    base = lerp(col((0.62, 0.47, 0.22), n), col((0.26, 0.31, 0.25), n), pat)
-    base = lerp(base, col((0.80, 0.66, 0.40), n), scr * 0.3 * (1 - pat))
-    metal = 1 - pat * 0.9
-    smooth_ = 0.62 - pat * 0.45 - scr * 0.2 + (fbm(n, 16, 3, rng) - 0.5) * 0.1
-    h = pat * 0.3 - scr * 0.1
-    save("ottone", base, normals(h, 3.0), metal, 1 - pat * 0.2, smooth_)
+    """Antique brass with a fine directional brush."""
+    scan_set("ottone", n, (0.618523, 0.471420, 0.222447), 6.0, 0.57, 0.045, metal=0.99)
 
 
 def acciaio(n=512):
-    """Acciaio spazzolato delle porte dell'ascensore: righe orizzontali, graffi, ditate opache."""
-    rng = np.random.default_rng(61)
-    streak = blur(np.repeat(rng.random((n, 1)).astype(F), n, axis=1), 1) * 0.6 + fbm(n, 8, 4, rng) * 0.4
-    smudge = smooth(0.55, 0.8, fbm(n, 3, 5, rng))
-    scr = scratches(n, 200, rng, (0.05, 0.2), 1)
-    base = lerp(col((0.48, 0.49, 0.51), n), col((0.62, 0.63, 0.65), n), streak)
-    base = lerp(base, col((0.36, 0.36, 0.37), n), smudge * 0.4)
-    smooth_ = 0.58 + (streak - 0.5) * 0.15 - smudge * 0.3 - scr * 0.2
-    save("acciaio", base, normals(streak * 0.2 - scr * 0.1, 2.0), np.ones((n, n), F) * 0.95, np.ones((n, n), F), smooth_)
+    """Steel with dense fine abrasion."""
+    scan_set("acciaio", n, (0.544541, 0.554246, 0.573936), 6.0, 0.53, 0.042, metal=0.95)
 
 
 def velluto(n=512):
-    """Velluto dei divani: trama e pelo, grigio chiaro (il colore lo da' il materiale: rosso o verde)."""
-    rng = np.random.default_rng(67)
-    y, x = (np.mgrid[0:n, 0:n].astype(F) + 0.5) / n
-    weave = (np.sin(2 * np.pi * x * 96) * np.sin(2 * np.pi * y * 96)) * 0.5 + 0.5
-    pile = perlin(n, 128, rng) * 0.5 + 0.5
-    crush = smooth(0.5, 0.8, fbm(n, 3, 5, rng))
-    g = 0.78 + (pile - 0.5) * 0.2 - crush * 0.15
-    base = np.repeat(g[..., None], 3, -1)
-    h = weave * 0.3 + pile * 0.3
-    save("velluto", base, normals(h, 2.0), np.zeros((n, n), F), np.ones((n, n), F), 0.12 + crush * 0.12)
+    """Neutral velvet that the room kit tints for curtains and upholstery."""
+    scan_set("velluto", n, (0.758220, 0.758220, 0.758220), 7.0, 0.08, 0.025)
 
 
 def cuoio(n=1024):
@@ -673,38 +556,8 @@ def _nz(a):
 
 
 def linoleo(n=1024):
-    """Sanatorium floor: 25 cm tiles of grey-green speckled vinyl (4 x 4 per 1 m repetition), each tile with its own tone and
-    chips, thin seams with a little grime, heel scuffs, and a satin sheen that is smoother along the walking lanes."""
-    rng = np.random.default_rng(61)
-    g = tl.gauss_field
-    mm = 1000.0 / n
-    px = 1.0 / mm
-    cx, cy, lx, ly, edge = tl.grid_cells(n, 4)
-    tone = tl.hash2(cx, cy, 5)
-    swirl = g(n, rng, 3, 24, 1.1)
-    swirl2 = g(n, rng, 10, 60, 0.9)
-    chips = g(n, rng, 120, n // 2, 0.1)
-    base = tl.rgb((0.505, 0.565, 0.525), n)
-    base = tl.mix(base, (0.58, 0.635, 0.585), tl.smooth(0.2, 1.7, swirl) * 0.55)
-    base = tl.mix(base, (0.40, 0.465, 0.43), tl.smooth(0.2, 1.7, -swirl2) * 0.45)
-    base = tl.mix(base, (0.72, 0.74, 0.69), tl.smooth(2.7, 3.3, chips) * 0.50)
-    base = tl.mix(base, (0.26, 0.31, 0.29), tl.smooth(2.7, 3.3, -chips) * 0.45)
-    base = base * (0.94 + 0.12 * tone)[..., None]
-    gw = 1.4 * px
-    seam = 1 - tl.smooth(gw * 0.35, gw * 0.9, edge)
-    grime = 1 - tl.smooth(gw * 0.6, gw * 5.0, edge)
-    base = tl.mix(base, (0.24, 0.25, 0.22), np.clip(grime * 0.20, 0, 0.5))
-    base = tl.mix(base, (0.20, 0.21, 0.19), seam * 0.8)
-    scuff = tl.strokes(n, rng, 45, (14, 60), 1.5, curve=1.2, weight=(0.3, 0.9))
-    scrape = tl.strokes(n, rng, 70, (10, 40), 0.8, weight=(0.3, 0.8))
-    base = tl.mix(base, (0.25, 0.28, 0.26), scuff * 0.35)
-    base = tl.mix(base, (0.70, 0.73, 0.68), scrape * 0.20)
-    lane = tl.smooth(0.0, 1.5, g(n, rng, 1, 3, 1.3))
-    sm = 0.40 + 0.15 * lane - 0.18 * scuff - 0.08 * scrape + 0.03 * g(n, rng, 20, n // 3, 0.5)
-    sm = sm * (1 - seam) + 0.10 * seam
-    bevel = 1 - tl.smooth(0.0, 1.4 * px, edge)
-    h = -0.6 * seam - 0.25 * bevel + 0.15 * (tone - 0.5) + 0.06 * chips
-    save_mm("linoleo", match_luminance(base, 0.575), h, sm, 1 - 0.45 * seam - 0.10 * grime, mm)
+    """A sage linoleum sheet with fine pressed granules."""
+    scan_set("linoleo", n, (0.529217, 0.591704, 0.547921), 4.5, 0.23, 0.09)
 
 
 def vernice_verde(n=1024):
@@ -733,25 +586,8 @@ def vernice_verde(n=1024):
 
 
 def ruggine(n=1024):
-    """Ferro verniciato e arrugginito (letti, carrelli, sedie a rotelle): smalto grigio-bianco sporco che salta a placche e
-    lascia vedere ruggine bruna e arancio, colature verticali scure, graffi; dove e' scoperto il metallo e' opaco."""
-    rng = np.random.default_rng(79)
-    patch = _nz(warped(n, rng, 4, 6, 0.35))                    # dove lo smalto e' saltato
-    flake = smooth(0.50, 0.60, patch)
-    detail = _nz(fbm(n, 32, 4, rng))
-    mott = _nz(fbm(n, 6, 5, rng))
-    streak = blur(np.repeat(rng.random((1, n)).astype(F), n, axis=0), 1) * 0.55 + _nz(fbm(n, 3, 4, rng)) * 0.45
-    drip = smooth(0.55, 0.85, streak) * smooth(0.40, 0.62, patch)
-    scr = scratches(n, 90, rng, (0.02, 0.10), 1)
-    enamel = lerp(col((0.66, 0.67, 0.62), n), col((0.50, 0.52, 0.48), n), mott)
-    rust = lerp(col((0.28, 0.11, 0.045), n), col((0.64, 0.29, 0.09), n), detail)
-    base = lerp(enamel, rust, flake)
-    base = lerp(base, col((0.16, 0.07, 0.035), n), drip * 0.55)
-    base = lerp(base, col((0.82, 0.80, 0.74), n), scr * 0.25 * (1 - flake))
-    h = -flake * 0.35 + (detail - 0.5) * 0.18 * flake + (mott - 0.5) * 0.05 - scr * 0.1
-    metal = flake * 0.22 + scr * 0.1
-    smooth_ = 0.52 - flake * 0.36 - drip * 0.08 + (mott - 0.5) * 0.08
-    save("ruggine", base, normals(h, 2.6), metal, 1 - flake * 0.18 - drip * 0.1, smooth_)
+    """Pale painted iron with local oxidation."""
+    scan_set("ruggine", n, (0.537615, 0.458496, 0.383585), 13.0, 0.29, 0.10, oxidized_paint=True)
 
 
 def anteprima(path):

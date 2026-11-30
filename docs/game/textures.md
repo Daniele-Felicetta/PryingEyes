@@ -2,13 +2,67 @@
 
 Redone on 17 November 2026. The textures of the walls, columns and floors that looked badly made were regenerated, and the stone
 columns of the arenas were rebuilt so that a texture finally fits them. The checkerboard marble floor now comes in two versions that
-alternate from room to room. The textures are all procedural (numpy and Pillow, no photographs, nothing downloaded) and they all repeat
-without a seam. The [later asset audit](asset-audit.md#materials-and-first-person) covers the follow-up work on the other hotel materials.
+alternate from room to room. The original refresh used procedural maps made with NumPy and Pillow. The [asset audit](asset-audit.md#materials-and-first-person)
+and the [material quality pass](#material-quality-pass) cover the subsequent changes.
 
 ![Old and new textures, side by side: the left image of every pair is the old texture, the right one the new texture](images/textures-before-after.jpg)
 
 *Left of each pair: the texture that was in the game before. Right: the one that replaces it. In the first pair the left image is the
 classic checkerboard floor, which stays in the game, and the right one is the veined checkerboard that now alternates with it.*
+
+## Material quality pass
+
+The review compared tiled maps and fixed-camera captures in Unity 6000.6.7f1 using the production kit materials. The same torch, scale,
+camera and tint were used for each original and candidate. The selected sets retain the existing texture IDs and import settings.
+
+![Original materials and selected GPT Image replacements under the same Unity lighting](images/texture-quality-unity.jpg)
+
+| Material | Observed defect | Selected change |
+| --- | --- | --- |
+| `damasco` | Jagged, printed-looking edges on the wall. | Woven palmettes with fine thread detail under the red and green wall tints. |
+| `moquette` | Flat medallions and lines looked printed on the floor. | Coarse wool pile and softer ochre outlines, also verified with the theatre tint. |
+| `noce` | Uniform dark stripes dominated the panel and the stage. | Continuous, naturally curving walnut grain. |
+| `parquet` | Repeated wood bands and the same dark cloud across boards. | Distinct grain and tone between boards. Row offsets stagger the scan's end joints across the repeat. |
+| `quercia_portale` | Parallel black grooves and a recurring stain under close light. | Fine vertical quarter-sawn oak fibres. |
+| `pietra_cripta` | Black polygon outlines overwhelmed the wall and the floor. | Worn limestone blocks with subdued mortar and surface pores. |
+| `ruggine` | Large orange patches repeated on painted iron. | Fine oxide islands under worn paint. The oxidized areas have lower smoothness. |
+| `linoleo` | The dark grid made it look like ceramic tile. | A continuous pale sage sheet with pressed granules. |
+| `velluto` | The red and black versions repeated conspicuous dark blotches. | Neutral short-pile velvet with a restrained nap under the existing tints. |
+| `intonaco` | Isolated curled marks and stains read as drawn patterns. | Fine lime-plaster pores and trowel marks under the warm and cold wall tints. |
+| `ottone` and `acciaio` | Bright cross-hatched scratches interrupted the specular highlights. | Directional brushing with fine wear. The material mask keeps the metal response. |
+
+The built-in GPT Image outputs are stored as `modelli/hotel/materials/<set>_scan.png`. The generator matches the mean RGB of the corresponding
+original, joins the edges over a narrow band and derives tangent-space normals from the fine grain. The Unity mask keeps metallic in R,
+occlusion in G and smoothness in A. Regenerate the selected kit sets with:
+
+```sh
+python modelli/hotel/genera_texture.py --solo damasco,moquette,noce,ruggine,linoleo,velluto,intonaco,ottone,acciaio
+python modelli/hotel/genera_texture_chiesa.py --solo parquet,quercia_portale,pietra_cripta
+```
+
+The checked Carrara and both checkerboards already showed useful vein contrast. The glazed wall tiles, checkerboard service tiles,
+painted green wall, stone courses and column, old brick, paving slabs and concrete also read as their intended surfaces under the torch.
+The candidate cotton twill made little visible difference on the first-person sleeve mesh, so the existing sleeve atlas and detail maps stay in use.
+
+## Character and outdoor textures
+
+Unity renders of the four survivor prefabs showed a concentrated sheen on the forehead and cheeks. The selected skin masks soften it
+while retaining the relative reflectivity of the lips. The skin bake adds the signed microdetail from
+`modelli/personaggi/skin_microdetail.png`, prepared from a GPT Image pore scan. The existing albedo, normal and atlas UVs carry the face
+paint, lines and expression.
+
+![The four survivor faces under the same Unity light with the original and updated skin masks](images/survivor-skin-before-after.jpg)
+
+The desert ground used noise for the fine grain. At eye height the white quartz glints drew attention away from the surface. The new
+`Resources/Deserto/SandGrain.png` is a neutral, repeating detail tile from a GPT Image sand scan. Terrain and drifts against walls share
+the tile. The shader fades the new grain out by 14 metres and tones down the quartz flashes while keeping the dune forms and regional colours.
+
+![The same desert terrain under the original shader and with the new sand grain](images/desert-sand-before-after.jpg)
+
+The other reviews used the production materials in Unity. The church windows kept their five designs. The forest, meadow and ice
+ground atlas, the tree leaf cards and the Sentinel patina stayed in use. The enemy review covered eight prefabs from front and back,
+including the themed monks, Occhio and Medusa. The weapons were checked in the hand and from the side for the 30 entries in `ArmiShots`.
+Track asphalt and the nine garage bikes were also sampled with their existing materials.
 
 ## What changed
 

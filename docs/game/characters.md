@@ -4,6 +4,9 @@ The players are four rigged and textured survivors, made procedurally in Blender
 code (`Scripts/Survivors/SurvivorBody.cs`). They replace the capsule mannequin that every co-op partner and every split-screen player used to be,
 and since 0.8.0 they are also the player's own body in the [third-person view](third-person.md).
 
+The [texture review](textures.md#character-and-outdoor-textures) refined the four skin smoothness masks. The Blender export applies the
+same GPT Image microdetail when it bakes the skin maps again.
+
 | Slot | Id | Who | What sets them apart |
 | --- | --- | --- | --- |
 | 1 (host, player 1) | `custode` | The Custode | stocky, grey hair and moustache, olive canvas jacket, navy trousers, red wool scarf, tweed cap |

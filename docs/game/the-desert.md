@@ -292,13 +292,13 @@ rebuilt identical every time you come back.
   up to 150 m, every 4 m up to 380 m, every 8 m up to 740 m, then fog), computed on worker threads and turned into meshes two per frame.
   Only the near blocks have colliders. A grid line goes through every edge of a well, so the hole is cut exactly; skirts hang under the edges
   so two neighbours of different detail never show a crack (but not across a well that straddles two blocks: a skirt there would be a wall of
-  sand in the middle of the stair, and was, until a player of the test stood on the landing of a catacomb and could not cross it). `DesertSand.shader` paints it with no texture: patches of light, dark and red sand, long streaks along the wind that break the monotony at middle distance,
+  sand in the middle of the stair, and was, until a player of the test stood on the landing of a catacomb and could not cross it). `DesertSand.shader` paints patches of light, dark and red sand, long streaks along the wind that break the monotony at middle distance,
   wind ripples at three scales that bend the normal (the third, about ten metres between crests, is seen out to 450 m, so that the far ground is marked like a view from a plane;
   low sun gives every crest a shadow: crests are crooked lines across the wind, bent by two
   scales of noise, with an asymmetric profile and a height that changes slowly, so there are smooth areas and deeply furrowed ones; no cell noise,
   which read as a grid at low sun; and the wind is not the same everywhere: a phase shift that changes over a hundred metres (`WarpN`) turns the crests by about twenty degrees
   and widens or narrows them, a displacement of the ground a few metres wide (`RippleBend`: a maximum every nine metres, up to three metres of shift) bends them from one spot to the
-  next, and the gradient of both bends the normal, so the ripples are no longer stripes all parallel to the horizon, nor a ploughed field), grain close up, in patches of tens of metres a
+  next, and the gradient of both bends the normal, so the ripples are no longer stripes all parallel to the horizon, nor a ploughed field), [textured grain close up](textures.md#character-and-outdoor-textures), in patches of tens of metres a
   **pavement of pebbles** at two scales (within 34 m; each stone is rounder than it is long, has its own tint - dark brown, rust, grey or pale chert - lighter on top and darker at the rim, its own dome in the normal and a contact shadow: they were almost black and flat, and with the sun behind the eye they read as oil stains), a glint of quartz (a few pinpoints that catch the sun, within 13 m), and, where the ground is steeper than the sand can lie
   (about 37 degrees: mesa walls, the flanks of the tallest dunes), rock in horizontal strata of four colours with dark joints and vertical erosion
   streaks; on the salt flats the crust is split into plates a few metres across, with darker cracks, and about a third of the flats' interior is under a **film of water** (`DesertWorld.Brine`: lakes a couple

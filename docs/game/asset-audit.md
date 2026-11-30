@@ -46,6 +46,9 @@ The built-in GPT Image prompt for the inlay was:
 
 ## Materials and first person
 
+The [material quality pass](textures.md#material-quality-pass) later compared the tileable surfaces directly under Unity lighting and
+selected GPT Image scans for twelve of the existing material sets.
+
 The walnut, parquet, carpet, damask, leather and portal oak use their existing material roles. The updated maps retain the room palettes. Walnut has more directional pores and fewer repeating scratches. Parquet has board-specific wear, narrower tonal gaps and a slight cup. Carpet and damask retain their motifs with irregular edges and fibre relief. The portal grain varies by board.
 
 Leather uses a GPT Image source at `modelli/hotel/materials/cuoio_scan.png`. The generator fits it to the existing colour target at 1024 square and uses the fine grain for the normal and smoothness maps. The Unity photo of `arr_carrello` shows the final material.
