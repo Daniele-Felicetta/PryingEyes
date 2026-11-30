@@ -12,6 +12,7 @@ namespace PryingEyes
         Image spellIcon, spellCool, spellFrame, infIcon, infCool, infFrame;
         Text spellKey, infKey, magicLine, essenceText, cycleHint;
         int shownPad = -1;               // il dispositivo dei suggerimenti scritti (si riscrivono quando cambia; -1 = mai scritti)
+        float cycleHintT;                // come si cambia si legge i primi secondi dopo il primo nodo e quando cambi, poi sfuma
         RectTransform infTimer;
         Image infTimerFill;
         GameObject magicRoot;
@@ -89,8 +90,10 @@ namespace PryingEyes
             if (pl == null) { if (magicRoot.activeSelf) magicRoot.SetActive(false); return; }
             var s = pl.Arcana;
             bool show = s.Witch != 0 || s.Arsenal != 0;
-            if (magicRoot.activeSelf != show) magicRoot.SetActive(show);
+            if (magicRoot.activeSelf != show) { magicRoot.SetActive(show); if (show) cycleHintT = 12f; }
             if (!show) return;
+            cycleHintT = Mathf.Max(0f, cycleHintT - dt);
+            SetAlpha(cycleHint, Dim, Mathf.Clamp01(cycleHintT));
             // i tasti sotto le icone e il cambio, per la tastiera o per il controller
             bool pad = PadControls.Preferred;
             if ((pad ? 1 : 0) != shownPad)
@@ -104,7 +107,7 @@ namespace PryingEyes
             essenceText.text = $"ESSENZA {Mathf.FloorToInt(s.Essence)}";
             // magia
             int sp = s.SelectedSpell;
-            if (sp != shownSpell) { shownSpell = sp; spellIcon.sprite = sp >= 0 ? GrimoireIcons.Get(Grimoire.Witch[sp].icon) : null; }
+            if (sp != shownSpell) { shownSpell = sp; cycleHintT = Mathf.Max(cycleHintT, 5f); spellIcon.sprite = sp >= 0 ? GrimoireIcons.Get(Grimoire.Witch[sp].icon) : null; }
             spellIcon.enabled = sp >= 0;
             float sc = sp >= 0 ? s.CooldownFrac(sp, false) : 0f;
             spellCool.fillAmount = sc;
@@ -113,7 +116,7 @@ namespace PryingEyes
             spellIcon.color = spellReady ? (s.EssenzaLeft > 0f ? Color.Lerp(Bone, MagicFx.Essence, 0.5f + 0.5f * Mathf.Sin(Time.time * 8f)) : Bone) : new Color(0.55f, 0.5f, 0.45f, 0.75f);
             // sigillo
             int inf = s.SelectedInfusion;
-            if (inf != shownInf) { shownInf = inf; infIcon.sprite = inf >= 0 ? GrimoireIcons.Get(Grimoire.Arsenal[inf].icon) : null; }
+            if (inf != shownInf) { shownInf = inf; cycleHintT = Mathf.Max(cycleHintT, 5f); infIcon.sprite = inf >= 0 ? GrimoireIcons.Get(Grimoire.Arsenal[inf].icon) : null; }
             infIcon.enabled = inf >= 0;
             float ic = inf >= 0 ? s.CooldownFrac(inf, true) : 0f;
             infCool.fillAmount = ic; infCool.enabled = ic > 0f;

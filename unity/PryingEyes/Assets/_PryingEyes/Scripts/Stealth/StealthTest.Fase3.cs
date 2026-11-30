@@ -280,7 +280,7 @@ namespace PryingEyes
             Perks.Add(PerkId.PelleDiPietra);
             yield return null;
             Check("Pelle di pietra: vita massima 150 e subito piena", Mathf.Approximately(pl.MaxHp, 150f) && pl.hp >= 149.9f, $"hp {pl.hp:F0}/{pl.MaxHp:F0}");
-            Check("Pelle di pietra: la barra si allunga", gm.hud.HpBarWidth > 320f, $"{gm.hud.HpBarWidth:F0} px");
+            Check("Pelle di pietra: l'anello della vita vale 150", gm.hud.HealthMaxShown >= 149f, $"{gm.hud.HealthMaxShown:F0}");
             Perks.ResetRun(); pl.OnPerksChanged(false); pl.hp = 100f;
 
             // Mani svelte: tempo di ricarica con e senza

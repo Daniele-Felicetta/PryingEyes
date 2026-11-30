@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using Production.Weapons;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PryingEyes.EditorTools
+{
+    /// <summary>Renders the HUD in an empty scene, without running the game, and checks the picture it gives: the standard game (a calm moment, a fight, a wave banner) and the desert
+    /// (noon, bright salt, dusk, night), each at 1280x720, 1920x1080 and 3440x1440, over a real photograph of the game. The photographs of the backgrounds come from the folder named
+    /// by <c>-hudBg</c> (files hotel, navata, meadow, sand, salt, night: png); without them a flat colour is used. It needs graphics (no -nographics), takes about 30 s and exits by itself.
+    /// <code>Unity -batchmode -projectPath unity\PryingEyes -executeMethod PryingEyes.EditorTools.HudReview.Run [-hudBg dir] [-hudOut dir] [-hudOnly name]</code>
+    /// Output: <c>unity_logs/hud-review/</c> (the photographs and <c>result.txt</c>). The checks are the information budget of the HUD (what is on screen in each state and what must not
+    /// be), that no text overflows its box, that every part stays inside the screen and that the parts of the corners do not overlap.</summary>
+    public static class HudReview
+    {
+        static int failures, checks;
+        static string output, bgDir;
+
+        static void Check(string label, bool ok, string detail = "")
+        {
+            checks++;
+            if (!ok) failures++;
+            Debug.Log("HUD REVIEW " + (ok ? "PASS " : "FAIL ") + label + (detail.Length > 0 && !ok ? "  [" + detail + "]" : ""));
+        }
+
+        static string Arg(string name)
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return null;
+        }
+
+        // ------------------------------------------------------------------ reflection helpers
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        static object Call(object o, string method, params object[] args)
+        {
+            var t = o as Type ?? o.GetType();
+            var m = t.GetMethod(method, Any);
+            if (m == null) throw new MissingMethodException(t.Name, method);
+            return m.Invoke(o is Type ? null : o, args);
+        }
+        static void Set(object o, string field, object value)
+        {
+            var f = o.GetType().GetField(field, Any);
+            if (f != null) { f.SetValue(o, value); return; }
+            var p = o.GetType().GetProperty(field, Any);
+            if (p == null) throw new MissingFieldException(o.GetType().Name, field);
+            p.SetValue(o, value);
+        }
+        static T Get<T>(object o, string field)
+        {
+            var f = o.GetType().GetField(field, Any);
+            if (f != null) return (T)f.GetValue(o);
+            var p = o.GetType().GetProperty(field, Any);
+            if (p == null) throw new MissingFieldException(o.GetType().Name, field);
+            return (T)p.GetValue(o);
+        }
+        static bool Has(object o, string member) => o.GetType().GetField(member, Any) != null || o.GetType().GetProperty(member, Any) != null || o.GetType().GetMethod(member, Any) != null;
+
+        // ------------------------------------------------------------------ scenarios
+        sealed class Scenario
+        {
+            public string name, background;
+            public bool desert;
+            public Vector2Int[] sizes;
+            public Action<HUD> setup;
+            /// <summary>What this state must show and what it must not (the information budget), asked after the picture is made; the second argument is the tag of the picture.</summary>
+            public Action<HUD, string> verify;
+        }
+
+        /// <summary>Words of the old HUD that were cut because they said what the picture already says (the ring is the health, the diamonds are the slots, the chips are the equipment...).</summary>
+        static readonly string[] Gone = { "VITA", "SCUDO", "T torcia", "Y cambia", "G coltello", "[1]", "[2]", "ACQUASANTA", "CARILLON", "MINA ", "FUCILE", "PISTOLA", "ROUND", "ONDATA VII" };
+
+        static bool On(HUD h, string part) { var t = h.Part(part); return t != null && t.gameObject.activeInHierarchy; }
+
+        static readonly Vector2Int HD = new Vector2Int(1920, 1080), Ref = new Vector2Int(1280, 720), Wide = new Vector2Int(3440, 1440);
+
+        static WeaponDef Def(string id) { int i = WeaponDefs.IndexOf(id); return i >= 0 ? WeaponDefs.All[i] : WeaponDefs.All[0]; }
+
+        static Scenario[] Scenarios() => new[]
+        {
+            new Scenario { name = "standard-calm", background = "hotel", sizes = new[] { HD, Ref, Wide }, setup = h =>
+            {
+                Perks.Add(PerkId.PelleDiPietra); Perks.Add(PerkId.DoppioColpo); Perks.Add(PerkId.Velo);
+                h.SetWaveLabel("piano"); h.SetWave(2); h.SetRound(7, false);
+                h.SetBars(150f, 50f);
+                var smg = Def("smg_vesper9");
+                h.SetWeapon(smg, smg.ModeLabel(FireMode.Auto), 0, smg, Def("p9_pieta"));
+                h.SetAmmo(36, 320); h.SetScore(1250); h.SetEquipment(2, 1, 1);
+                h.SetObjective("Ondata VII in corso  ·  3 ondate per l’ascensore");
+                h.SetEnemiesLeft(9);
+                h.SetTorch(true, 0.6f, 2, false, 0f); h.SetPingCooldown(0.5f);
+                h.SetExitArrow(true, -35f, 42f, false); Set(h, "arrowAngle", -35f); Set(h, "arrowAlpha", 1f);
+            }, verify = (h, tag) =>
+            {
+                Check(tag + " three perks, three kinds of equipment", On(h, "PerkIcona2") && !On(h, "PerkIcona3") && On(h, "EqAcquasanta") && On(h, "EqCarillon") && On(h, "EqMina"));
+                Check(tag + " nine enemies are not counted (only the last five are)", h.Part("Enemies").GetComponent<Text>().text.Length == 0);
+                Check(tag + " the torch battery shows while the torch is on", On(h, "Pila"));
+                Check(tag + " the standard game has no shade in the top left corner", h.Part("OmbraInAlto").GetComponent<Image>().color.a < 0.01f);
+                Check(tag + " the chip shows the flame", h.Part("ChipSimbolo").GetComponent<Image>().sprite == HudArt.Icon(HudArt.Glyph.Flame));
+            } },
+            new Scenario { name = "standard-fight", background = "navata", sizes = new[] { HD, Wide }, setup = h =>
+            {
+                Perks.Add(PerkId.Rinascita); Perks.Add(PerkId.ManiSvelte);
+                h.SetWaveLabel("livello"); h.SetWave(3); h.SetRound(12, false);
+                h.SetBars(31f, 0f);
+                var ar = Def("ar9_malleus");
+                h.SetWeapon(ar, ar.ModeLabel(FireMode.Auto), 1, Def("p9_pieta"), ar, false, false, false);
+                h.SetAmmo(4, 90); h.SetScore(18340); h.SetEquipment(0, 0, 2);
+                h.SetPrompt("ACQUISTA ARCANGELO-47 — 1500 PUNTI   [F]");
+                h.SetProva("PROVA · Colpi alla testa  3/6");
+                h.Toast("Munizioni ripristinate: −250 punti");
+                h.PointFeed(130, true); h.PointFeed(60, false); h.PointFeed(10, false);
+                h.Hitmarker(true, true);
+                h.SetEnemiesLeft(3);
+                Set(h, "toastT", 3.2f);
+            }, verify = (h, tag) =>
+            {
+                Check(tag + " two perks only, and only the mines in the equipment", On(h, "PerkIcona1") && !On(h, "PerkIcona2") && !On(h, "EqAcquasanta") && !On(h, "EqCarillon") && On(h, "EqMina"));
+                Check(tag + " the health shows its number and the ring is a third full", h.Part("Health").GetComponent<Text>().text == "31" && Mathf.Abs(h.Part("Arco").GetComponent<Image>().fillAmount - 0.31f) < 0.01f, h.Part("Health").GetComponent<Text>().text);
+                Check(tag + " the shield ring is off without shield", !h.Part("Scudo").GetComponent<Image>().enabled);
+                Check(tag + " the last three enemies are counted", h.Part("Enemies").GetComponent<Text>().text == "ultime 3 presenze", h.Part("Enemies").GetComponent<Text>().text);
+            } },
+            new Scenario { name = "standard-banner", background = "hotel", sizes = new[] { HD }, setup = h =>
+            {
+                h.SetWaveLabel("piano"); h.SetWave(4); h.SetRound(8, false);
+                h.SetBars(100f, 0f);
+                var rv = Def("rv_cardinale");
+                h.SetWeapon(rv, rv.ModeLabel(FireMode.Semi), 0, rv, null, true, true, false);
+                h.SetAmmo(6, 48); h.SetScore(5200);
+                h.Banner("Ondata VIII", "Il campanello della reception suona. Al banco non c’è nessuno.");
+                h.ShowMedal("TRIPLETTA", 150);
+                Set(h, "bannerT", 3.2f); Set(h, "medalT", 1.2f);
+            }, verify = (h, tag) =>
+            {
+                Check(tag + " no perks and no equipment: none of it is on screen", !On(h, "PerkIcona0") && !On(h, "EqAcquasanta") && !On(h, "EqCarillon") && !On(h, "EqMina"));
+                Check(tag + " the second slot is empty, so its diamond is off", On(h, "Posto0") && !h.Part("Posto1").GetComponent<Image>().enabled);
+            } },
+            new Scenario { name = "desert-day", background = "sand", desert = true, sizes = new[] { HD, Ref, Wide }, setup = h => DesertSetup(h, 12.4f, "giorno"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Sun) },
+            // the brightest background with the full-day shades: the worst case for the cream letters
+            new Scenario { name = "desert-salt", background = "salt", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 14.0f, "giorno"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Sun) },
+            // 17.6 is a daylight of about 0.4: the half sun, and shades half way between the day's and the night's
+            new Scenario { name = "desert-dusk", background = "sand", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 17.6f, "tramonto"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Dawn) },
+            new Scenario { name = "desert-night", background = "night", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 23.5f, "notte"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Moon) },
+        };
+
+        static void DesertVerify(HUD h, string tag, HudArt.Glyph glyph)
+        {
+            Check(tag + " the chip shows the " + glyph, h.Part("ChipSimbolo").GetComponent<Image>().sprite == HudArt.Icon(glyph));
+            Check(tag + " the desert has no round numeral", h.Part("Round").GetComponent<Text>().text.Length == 0);
+            Check(tag + " the objective is two lines, the advice on the second", h.Part("Objective").GetComponent<Text>().text.Length > 0 && h.Part("ObjectiveSub").GetComponent<Text>().text.Length > 0 && h.ObjectiveShown.Contains("\n"));
+            var sub = h.Part("ObjectiveSub").GetComponent<Text>();
+            Check(tag + " the second line carries no colour tag (a tag would keep it from fading)", !sub.text.Contains("<color") && sub.text.Contains("Torri"));
+            Check(tag + " the second line is in full strength just after it changes", sub.color.a > 0.99f);
+            // fourteen seconds and a half later it is gone, and the first line rests at half strength
+            Set(h, "objectiveAge", 20f);
+            Call(h, "UpdateObjective", 0.016f);
+            Check(tag + " the second line has faded out after the hold", sub.color.a < 0.01f, sub.color.a.ToString("F2"));
+            Check(tag + " the first line rests at half strength", Mathf.Abs(h.Part("Objective").GetComponent<Text>().color.a - 0.96f * 0.55f) < 0.02f, h.Part("Objective").GetComponent<Text>().color.a.ToString("F2"));
+            Check(tag + " the top left corner is shaded for the sky", h.Part("OmbraInAlto").GetComponent<Image>().color.a > 0.15f);
+            Check(tag + " no letter carries an outline any more", h.GetComponentsInChildren<Outline>(true).Length == 0);
+        }
+
+        static void DesertSetup(HUD h, float hour, string phase)
+        {
+            Deserto.DesertMode.Clock.hour = hour;
+            h.SetWaveLabel("giorno"); h.SetWave(1); h.SetRound(0, false);
+            h.SetBars(100f, 50f);
+            var p9 = Def("p9_pieta");
+            h.SetWeapon(p9, p9.ModeLabel(FireMode.Semi), 0, p9, null);
+            h.SetAmmo(15, 90); h.SetScore(500); h.SetEquipment(2, 1, 1);
+            int hh = (int)hour, mm = (int)((hour - hh) * 60f);
+            h.SetObjective($"{hh:00}:{mm:00}  ·  {phase}  ·  una torre a 110 m, davanti\n<color=#b8ae9c>Torri e catacombe custodiscono i boss; i libri e le armi buone stanno nella cattedrale</color>");
+            h.SetGuideArrow(true, 24f, 350f, "cattedrale  ·  350 m", new Color(1f, 0.80f, 0.42f));
+            Set(h, "arrowAngle", 24f); Set(h, "arrowAlpha", 1f);       // (the time does not pass in the editor: the arrow would still be fading in)
+        }
+
+        // ------------------------------------------------------------------ run
+        public static void Run()
+        {
+            output = Arg("-hudOut") ?? Path.GetFullPath(Path.Combine(Application.dataPath, "../../../unity_logs/hud-review"));
+            bgDir = Arg("-hudBg");
+            Directory.CreateDirectory(output);
+            foreach (var old in Directory.GetFiles(output, "*.png")) File.Delete(old);
+            var only = Arg("-hudOnly");
+            var desertState = typeof(Deserto.DesertMode).GetProperty("Active", Any);
+            float clock0 = Deserto.DesertMode.Clock.hour;
+            try
+            {
+                RunAll(only);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Check("the review itself ran to the end", false, e.GetType().Name + ": " + e.Message);
+            }
+            finally
+            {
+                Deserto.DesertMode.Clock.hour = clock0;
+                desertState.SetValue(null, false);
+                GameManager.proc = false;
+                Perks.State.ResetRun();
+            }
+            File.WriteAllText(Path.Combine(output, "result.txt"), (failures == 0 ? "PASS" : "FAIL " + failures) + " (" + checks + " checks)");
+            Debug.Log("HUD REVIEW " + (failures == 0 ? "PASS" : "FAIL " + failures) + " (" + checks + " checks)");
+            EditorApplication.Exit(failures == 0 ? 0 : 1);
+        }
+
+        static void RunAll(string only)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cameraGo = new GameObject("Review camera");
+            var camera = cameraGo.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(0.02f, 0.02f, 0.02f, 1f);
+            camera.nearClipPlane = 0.01f; camera.farClipPlane = 10f;
+            var desertState = typeof(Deserto.DesertMode).GetProperty("Active", Any);
+
+            foreach (var sc in Scenarios())
+            {
+                if (!string.IsNullOrEmpty(only) && !sc.name.StartsWith(only)) continue;
+                foreach (var size in sc.sizes)
+                {
+                    Perks.State.ResetRun();
+                    GameManager.proc = true;
+                    desertState.SetValue(null, sc.desert);
+                    var go = new GameObject("HUD");
+                    var hud = go.AddComponent<HUD>();
+                    try
+                    {
+                        Call(hud, "EnsureBuilt");
+                        var canvas = go.GetComponent<Canvas>();
+                        go.GetComponent<CanvasScaler>().enabled = false;
+                        canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1f;
+                        var rt = new RenderTexture(size.x, size.y, 24); rt.Create(); camera.targetTexture = rt;
+                        canvas.scaleFactor = Mathf.Min(size.x / 1280f, size.y / 720f);
+                        AddBackground(go.transform, sc.background, size);
+                        sc.setup(hud);
+                        Settle(hud);
+                        Canvas.ForceUpdateCanvases();
+                        string tag = sc.name + "-" + size.x + "x" + size.y;
+                        Capture(camera, size, tag);       // first: the canvas of a camera takes its place in the world when it is rendered, and the checks measure where things are
+                        Inspect(hud, sc, size, camera, tag);
+                        rt.Release(); UnityEngine.Object.DestroyImmediate(rt);
+                    }
+                    finally
+                    {
+                        UnityEngine.Object.DestroyImmediate(go);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Runs the update of the HUD once or twice, so what the setters left to be shown on the next frame is on screen (the time does not pass in the editor).</summary>
+        static void Settle(HUD hud)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                try { Call(hud, "UpdateBody"); }
+                catch (TargetInvocationException e) { Debug.LogWarning("HUD REVIEW update threw (kept going): " + e.InnerException?.GetType().Name + ": " + e.InnerException?.Message); }
+            }
+        }
+
+        static void AddBackground(Transform hud, string name, Vector2Int size)
+        {
+            var go = new GameObject("ReviewBackground", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(hud, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var image = go.GetComponent<RawImage>(); image.raycastTarget = false;
+            string path = bgDir != null ? Path.Combine(bgDir, name + ".png") : null;
+            if (path != null && File.Exists(path))
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                tex.LoadImage(File.ReadAllBytes(path));
+                image.texture = tex;
+                // cover the screen without stretching: crop the sides or the top and bottom
+                float want = size.x / (float)size.y, have = tex.width / (float)tex.height;
+                image.uvRect = have > want ? new Rect((1f - want / have) * 0.5f, 0f, want / have, 1f) : new Rect(0f, (1f - have / want) * 0.5f, 1f, have / want);
+            }
+            else image.color = new Color(0.25f, 0.25f, 0.28f, 1f);
+            go.transform.SetAsFirstSibling();
+        }
+
+        static void Capture(Camera camera, Vector2Int size, string tag)
+        {
+            Canvas.ForceUpdateCanvases();
+            camera.Render(); Canvas.ForceUpdateCanvases();      // the first render builds the glyphs of the fonts, the second draws them
+            camera.Render();
+            var before = RenderTexture.active; RenderTexture.active = camera.targetTexture;
+            var image = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0); image.Apply(); RenderTexture.active = before;
+            File.WriteAllBytes(Path.Combine(output, tag + ".png"), image.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(image);
+        }
+
+        // ------------------------------------------------------------------ checks on the picture
+        static Rect ScreenRect(RectTransform rt, Camera camera)
+        {
+            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            foreach (var w in c)
+            {
+                var v = camera.WorldToViewportPoint(w);
+                x0 = Mathf.Min(x0, v.x); y0 = Mathf.Min(y0, v.y); x1 = Mathf.Max(x1, v.x); y1 = Mathf.Max(y1, v.y);
+            }
+            return Rect.MinMaxRect(x0, y0, x1, y1);
+        }
+
+        static void Inspect(HUD hud, Scenario sc, Vector2Int size, Camera camera, string tag)
+        {
+            // every text that is on screen fits its box and stays inside the screen
+            int shown = 0;
+            foreach (var text in hud.GetComponentsInChildren<Text>(false))
+            {
+                if (!text.gameObject.activeInHierarchy || text.text.Length == 0 || text.color.a < 0.05f) continue;
+                shown++;
+                float need = text.preferredHeight, have = text.rectTransform.rect.height;
+                Check(tag + " text fits: " + NodePath(text.transform, hud.transform), need <= have + 2f, $"needs {need:F0}, has {have:F0}: '{text.text}'");
+                var r = ScreenRect(text.rectTransform, camera);
+                Check(tag + " text inside the screen: " + NodePath(text.transform, hud.transform), r.xMin > -0.001f && r.yMin > -0.001f && r.xMax < 1.001f && r.yMax < 1.001f, r.ToString());
+            }
+            Debug.Log("HUD REVIEW " + tag + ": " + shown + " texts on screen");
+            Debug.Log("HUD REVIEW " + tag + ": shades left " + hud.Part("FondoVita").GetComponent<Image>().color.a.ToString("F2") + ", right " + hud.Part("FondoArma").GetComponent<Image>().color.a.ToString("F2")
+                + ", top " + hud.Part("OmbraInAlto").GetComponent<Image>().color.a.ToString("F2") + ", daylight " + Deserto.DesertMode.Clock.Now.daylight.ToString("F2") + ", frame " + hud.FrameInset.ToString("F0"));
+
+            // what was cut does not come back
+            var visible = new List<Text>();
+            foreach (var text in hud.GetComponentsInChildren<Text>(false))
+                if (text.gameObject.activeInHierarchy && text.text.Length > 0 && text.color.a >= 0.05f) visible.Add(text);
+            var found = new List<string>();
+            foreach (var text in visible)
+                foreach (var gone in Gone)
+                    if (text.text.Contains(gone)) found.Add("'" + gone + "' in " + NodePath(text.transform, hud.transform));
+            Check(tag + " nothing that was cut comes back", found.Count == 0, string.Join("; ", found));
+
+            // no two texts sit on each other (the box each one really fills, by its alignment, not the box it is given)
+            var tight = new List<Rect>();
+            foreach (var text in visible) tight.Add(TightRect(text, camera));
+            var overlaps = new List<string>();
+            for (int i = 0; i < visible.Count; i++)
+                for (int j = i + 1; j < visible.Count; j++)
+                {
+                    var a = tight[i]; var b = tight[j];
+                    // a hair of tolerance (a thousandth of the screen): lines that touch are not on top of each other
+                    float tol = 0.0015f;
+                    if (a.xMin < b.xMax - tol && b.xMin < a.xMax - tol && a.yMin < b.yMax - tol && b.yMin < a.yMax - tol)
+                        overlaps.Add(NodePath(visible[i].transform, hud.transform) + " '" + visible[i].text + "' " + a + " (box " + visible[i].rectTransform.rect.size + ", wants " + visible[i].preferredWidth.ToString("F0") + "x" + visible[i].preferredHeight.ToString("F0") + ") / "
+                            + NodePath(visible[j].transform, hud.transform) + " '" + visible[j].text + "' " + b + " (box " + visible[j].rectTransform.rect.size + ", wants " + visible[j].preferredWidth.ToString("F0") + "x" + visible[j].preferredHeight.ToString("F0") + ")");
+                }
+            Check(tag + " no two texts overlap", overlaps.Count == 0, string.Join("; ", overlaps));
+
+            // the safe frame: in on a screen wider than 2:1, the whole of it on a 16:9 one, and the medallion is inside it
+            float want = Mathf.Max(0f, (size.x / (float)size.y * 720f - 1440f) * 0.5f);
+            Check(tag + " the safe frame is " + want.ToString("F0") + " units", Mathf.Abs(hud.FrameInset - want) < 1f, "is " + hud.FrameInset.ToString("F1"));
+            var medallion = hud.Part("Vitali");
+            if (medallion != null)
+            {
+                var r = ScreenRect((RectTransform)medallion, camera);
+                float edge = (want + 24f) * (size.y / 720f) / size.x;
+                Check(tag + " the medallion keeps clear of the edge of the frame", r.xMin >= edge - 0.002f, $"{r.xMin:F3} < {edge:F3}");
+            }
+            sc.verify?.Invoke(hud, tag);
+        }
+
+        /// <summary>The part of a text's box that its letters fill: the size the text wants, put where its alignment puts it. In viewport units.</summary>
+        static Rect TightRect(Text t, Camera camera)
+        {
+            var rt = t.rectTransform;
+            var r = rt.rect;
+            float w = Mathf.Min(t.preferredWidth, r.width), h = Mathf.Min(t.preferredHeight, r.height);
+            int col = (int)t.alignment % 3, row = (int)t.alignment / 3;      // TextAnchor: Upper/Middle/Lower x Left/Center/Right, in that order
+            float x0 = col == 0 ? r.xMin : col == 1 ? r.center.x - w * 0.5f : r.xMax - w;
+            float y0 = row == 0 ? r.yMax - h : row == 1 ? r.center.y - h * 0.5f : r.yMin;
+            var a = camera.WorldToViewportPoint(rt.TransformPoint(new Vector3(x0, y0, 0f)));
+            var b = camera.WorldToViewportPoint(rt.TransformPoint(new Vector3(x0 + w, y0 + h, 0f)));
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        static string NodePath(Transform t, Transform root)
+        {
+            var s = t.name;
+            for (var p = t.parent; p != null && p != root; p = p.parent) s = p.name + "/" + s;
+            return s;
+        }
+    }
+}

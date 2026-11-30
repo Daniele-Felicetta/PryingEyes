@@ -296,7 +296,8 @@ namespace PryingEyes.Proc
             float W = hr.width, H = hr.height;
             // la finestra: dall'angolo in alto a destra al centro dello schermo
             float miniW = MiniSize - 2f * MiniPad;
-            var miniC = new Vector2(W * 0.5f - MiniMargin - MiniSize * 0.5f, H * 0.5f - MiniMargin - MiniSize * 0.5f);
+            // (la minimappa sta nella cornice degli schermi larghi: sopra uno schermo piu' largo di 2:1 si sposta verso il centro, come il resto degli angoli)
+            var miniC = new Vector2(W * 0.5f - hud.FrameInset - MiniMargin - MiniSize * 0.5f, H * 0.5f - MiniMargin - MiniSize * 0.5f);
             float bigW = Mathf.Max(200f, W - 2f * BigSideMargin - 2f * BigPadSide), bigH = Mathf.Max(160f, H - BigTopMargin - BigBottomMargin - BigPadTop - BigPadBottom);
             var bigC = new Vector2(0f, (BigBottomMargin + BigPadBottom - BigTopMargin - BigPadTop) * 0.5f);
             winSize = Vector2.Lerp(new Vector2(miniW, miniW), new Vector2(bigW, bigH), e);

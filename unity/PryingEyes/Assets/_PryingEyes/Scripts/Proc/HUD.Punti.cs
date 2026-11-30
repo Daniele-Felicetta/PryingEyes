@@ -31,9 +31,13 @@ namespace PryingEyes
                 feed[i] = new FeedItem { t = t };
             }
             buffs = new[] { MakeBuff(0, "SGUARDO", EyeRed), MakeBuff(1, "OFFERTA", Gold) };
-            flashImg = MakeImage("LampoBianco", Color.clear);
-            var fr = flashImg.GetComponent<RectTransform>();
-            fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one; fr.offsetMin = Vector2.zero; fr.offsetMax = Vector2.zero;
+            // il lampo e' lo schermo intero: alla radice, non nella cornice degli schermi larghi
+            AtRoot(() =>
+            {
+                flashImg = MakeImage("LampoBianco", Color.clear);
+                var fr = flashImg.GetComponent<RectTransform>();
+                fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one; fr.offsetMin = Vector2.zero; fr.offsetMax = Vector2.zero;
+            });
         }
 
         BuffRow MakeBuff(int idx, string name, Color col)

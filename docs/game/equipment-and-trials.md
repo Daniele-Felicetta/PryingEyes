@@ -1,7 +1,7 @@
 # Throwables and wave trials
 
 Added on 15 November 2026. Code: `Scripts/Equipment.cs` (throwables and the lure target), `Scripts/Prove.cs` (trials),
-`Scripts/HUD.Equip.cs` (counters and the trial line).
+`Scripts/HUD.Equip.cs` (the pill of each thing you hold, with its key and count, and the trial line; see [hud.md](hud.md)).
 
 ## Throwables
 

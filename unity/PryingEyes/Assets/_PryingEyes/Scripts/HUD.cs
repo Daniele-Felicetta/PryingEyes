@@ -5,16 +5,15 @@ using UnityEngine.UI;
 
 namespace PryingEyes
 {
-    /// <summary>HUD agli angoli: dati di combattimento in sans, titoli dell'hotel in serif.
-    /// Risorse a sinistra, arma a destra; il centro resta dedicato a mira, contatti e interazioni.</summary>
+    /// <summary>HUD agli angoli: la vita in un medaglione a sinistra, l'arma e le munizioni a destra, dove si e' in alto a sinistra; il centro resta dedicato a mira, contatti e interazioni.
+    /// Mostra poche cose, sempre le stesse (vita, munizioni e arma, punti) e le altre solo quando servono (HUD.Skin.cs spiega quali). I disegni sono dipinti a codice (HudArt.cs).</summary>
     public partial class HUD : MonoBehaviour
     {
-        Slider hpBar, shieldBar;
         Text ammoText, reserveText, reloadText, waveLabel, waveText, enemiesText, scoreText, bannerText, bannerSub, toastText;
         Text promptText, weaponNameText, objectiveText, healthText;
         Image fadeImg;
-        Image vignette, adsVig, topShade;
-        bool desertLook; float desertSweep;
+        Image vignette, adsVig;
+        bool desertLook;
         RectTransform hitRoot;      // hit marker: X di 4 tacche attorno al mirino
         Image[] hitTicks;
         RectTransform[] xDash;      // mirino: quattro trattini attorno al centro
@@ -25,7 +24,6 @@ namespace PryingEyes
         bool reloadActive;
         string xCls = "";
         bool xShot;
-        Text weaponSubText, slotText;
         Color hitCol = Color.white;
         float hitT, hitDur, hitPop, hitSize, bannerT, toastT, vigT, hpNow = 100f;
         static Font serif, utility;
@@ -48,9 +46,10 @@ namespace PryingEyes
             return serif;
         }
 
+        /// <summary>The sans of the HUD: Bahnschrift (the lettering of road signs, narrow and square: it is also the one of the menu and of the track), with the old ones as a fall-back.</summary>
         static Font Utility()
         {
-            if (utility == null) utility = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Arial", "Liberation Sans" }, 32);
+            if (utility == null) utility = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift", "Segoe UI", "Arial", "Liberation Sans" }, 32);
             return utility;
         }
 
@@ -67,10 +66,11 @@ namespace PryingEyes
 
         GameObject Child(string name)
         {
-            var t = transform.Find(name);
+            var parent = buildParent != null ? buildParent : transform;
+            var t = parent.Find(name);
             if (t != null) return t.gameObject;
             var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(parent, false);
             return go;
         }
 
@@ -113,56 +113,56 @@ namespace PryingEyes
             ar.anchorMin = Vector2.zero; ar.anchorMax = Vector2.one;
             ar.offsetMin = Vector2.zero; ar.offsetMax = Vector2.zero;
 
-            BuildHudShade("FondoVita", false);
-            BuildHudShade("FondoArma", true);
-            BuildTopShade();
+            BuildShades();           // HUD.Skin.cs: le ombre morbide degli angoli, sotto a tutto il resto
+            BuildFrame();            // HUD.Skin.cs: la cornice di sicurezza degli schermi larghi: da qui gli angoli nascono li' dentro, finche' non si torna alla radice (AtRoot)
 
             // componente furtiva (HUD.Stealth.cs): torcia, segnalini dei preti, freccia dell'ascensore, ping
             BuildStealthUI();
-            BuildRoundUI();          // HUD.Round.cs: il numero del round, rosso in basso a sinistra
+            BuildRoundUI();          // HUD.Round.cs: il numero del round, rosso accanto al medaglione
             BuildPuntiUI();          // HUD.Punti.cs: "+N" accanto al mirino, timer dei potenziamenti, lampo della Campana
-            BuildPerksUI();          // HUD.Perks.cs: i quattro posti dei perk sotto l'obiettivo
+            BuildPerksUI();          // HUD.Perks.cs: i perk che hai, sopra il medaglione
             BuildCoopUI();
-            BuildBossUI();           // HUD.Boss.cs: nome e vita del Cardinale in alto al centro
-            BuildEquipUI();          // HUD.Equip.cs: acquasanta e carillon sopra le armi, la Prova dell'ondata in basso al centro
+            AtRoot(BuildBossUI);     // HUD.Boss.cs: nome e vita del Cardinale in alto al centro
+            BuildEquipUI();          // HUD.Equip.cs: acquasanta, carillon e mine che hai sopra le armi, la Prova dell'ondata in basso al centro
             BuildMagicUI();          // Magia/HUD.Magia.cs: essenza, magia e sigillo della mano sinistra, sopra l'equipaggiamento
-            BuildMedalUI();          // HUD.Medals.cs: la medaglia in alto al centro
-            BuildScoreUI();          // HUD.Score.cs: tabellone tenendo premuto Tab (sopra a tutto il resto)
+            AtRoot(BuildMedalUI);    // HUD.Medals.cs: la medaglia in alto al centro
+            AtRoot(BuildScoreUI);    // HUD.Score.cs: tabellone tenendo premuto Tab (sopra a tutto il resto)
             BuildRisorseUI();        // Cattedrale/HUD.Risorse.cs: lo zaino (o il magazzino) a destra sotto la minimappa
+            BuildChip();             // HUD.Skin.cs: il simbolo e il filo del riquadro in alto a sinistra
+            BuildVitals();           // HUD.Corners.cs: il medaglione della vita
+            BuildWeaponPanel();      // HUD.Corners.cs: la barra del caricatore e i due rombi dei posti
 
-            // Navigazione in alto; risorse di combattimento ai due angoli inferiori.
-            waveLabel = MakeText("WaveLabel", new Vector2(0, 1), new Vector2(28, -26), new Vector2(100, 22), 13, TextAnchor.UpperLeft, "ONDATA", Dim, FontStyle.Bold);
-            waveText = MakeText("Wave", new Vector2(0, 1), new Vector2(118, -21), new Vector2(190, 32), 26, TextAnchor.UpperLeft, "I", Ink, FontStyle.Bold);
-            enemiesText = MakeText("Enemies", new Vector2(0, 1), new Vector2(28, -88), new Vector2(320, 22), 15, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
-            scoreText = MakeText("Score", Vector2.zero, new Vector2(28, 91), new Vector2(290, 38), 30, TextAnchor.LowerLeft, "0", Ink, FontStyle.Bold);
-            MakeText("ScoreLabel", Vector2.zero, new Vector2(28, 128), new Vector2(260, 18), 11, TextAnchor.LowerLeft, "PUNTI", Dim, FontStyle.Bold);
-            healthText = MakeText("Health", Vector2.zero, new Vector2(28, 62), new Vector2(340, 22), 16, TextAnchor.LowerLeft, "100 / 100", Ink, FontStyle.Bold);
-            hpBar = MakeBar("HpBar", Vector2.zero, new Vector2(28, 50), new Vector2(220, 7), new Color(0.86f, 0.88f, 0.84f));
-            shieldBar = MakeBar("ShieldBar", Vector2.zero, new Vector2(28, 42), new Vector2(220, 3), new Color(0.48f, 0.73f, 0.95f));
-            ammoText = MakeText("Ammo", new Vector2(1, 0), new Vector2(-105, 22), new Vector2(170, 68), 60, TextAnchor.LowerRight, "30", Ink, FontStyle.Bold);
-            reserveText = MakeText("Reserve", new Vector2(1, 0), new Vector2(-28, 32), new Vector2(78, 32), 23, TextAnchor.LowerRight, "/ 120", Dim, FontStyle.Normal);
+            // Dove sei, in alto a sinistra: un simbolo, una parola e un numero romano; sotto, l'obiettivo (una riga che si legge quando cambia).
+            waveLabel = MakeText("WaveLabel", new Vector2(0, 1), new Vector2(66, -24), new Vector2(230, 17), 12, TextAnchor.UpperLeft, "ONDATA", Dim, FontStyle.Bold);
+            waveText = MakeText("Wave", new Vector2(0, 1), new Vector2(65, -38), new Vector2(120, 34), 28, TextAnchor.UpperLeft, "I", Ink, FontStyle.Bold);
+            waveText.font = Serif();
+            enemiesText = MakeText("Enemies", new Vector2(0, 1), new Vector2(190, -46), new Vector2(240, 20), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(28, -76), new Vector2(520, 36), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            objectiveSub = MakeText("ObjectiveSub", new Vector2(0, 1), new Vector2(28, -97), new Vector2(640, 20), 13, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            // I punti accanto al medaglione (il round rosso sta sopra, HUD.Round.cs); la vita e' nel medaglione (HUD.Corners.cs).
+            scoreText = MakeText("Score", Vector2.zero, new Vector2(200, 44), new Vector2(260, 36), 28, TextAnchor.LowerLeft, "0", Ink, FontStyle.Bold);
+            MakeText("ScoreLabel", Vector2.zero, new Vector2(202, 82), new Vector2(200, 14), 10, TextAnchor.LowerLeft, "PUNTI", Dim, FontStyle.Bold);
+            // Le munizioni e l'arma a destra.
+            ammoText = MakeText("Ammo", new Vector2(1, 0), new Vector2(-116, 30), new Vector2(150, 80), 68, TextAnchor.LowerRight, "30", Ink, FontStyle.Bold);
+            reserveText = MakeText("Reserve", new Vector2(1, 0), new Vector2(-28, 38), new Vector2(86, 30), 24, TextAnchor.LowerRight, "/ 120", Dim, FontStyle.Normal);
             reloadText = MakeText("Reload", new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(420, 24), 16, TextAnchor.MiddleCenter, "", Ink, FontStyle.Bold);
-            weaponNameText = MakeText("WeaponName", new Vector2(1, 0), new Vector2(-28, 92), new Vector2(420, 26), 21, TextAnchor.LowerRight, "", Ink, FontStyle.Bold);
-            weaponSubText = MakeText("WeaponSub", new Vector2(1, 0), new Vector2(-28, 120), new Vector2(520, 22), 13, TextAnchor.LowerRight, "", Dim, FontStyle.Normal);
-            slotText = MakeText("Slots", new Vector2(1, 0), new Vector2(-28, 150), new Vector2(520, 22), 13, TextAnchor.LowerRight, "", Dim, FontStyle.Normal);
+            weaponNameText = MakeText("WeaponName", new Vector2(1, 0), new Vector2(-28, 112), new Vector2(400, 26), 20, TextAnchor.LowerRight, "", Ink, FontStyle.Bold);
             // prompt delle armi sul muro (acquisto con F)
             promptText = MakeText("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(900, 40), 18, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
             MakeCrosshair();
             MakeHitmarker();
-            BuildDamageDirections();
+            AtRoot(BuildDamageDirections);
             bannerText = MakeText("Banner", new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(1000, 66), 54, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
             bannerSub = MakeText("BannerSub", new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(1000, 30), 20, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
             toastText = MakeText("Toast", new Vector2(0.5f, 0), new Vector2(0, 75), new Vector2(400, 58), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
-            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(26, -138), new Vector2(560, 24), 16, TextAnchor.UpperLeft, "", Dim, FontStyle.Italic);
             bannerText.font = Serif(); bannerSub.font = Serif();
-            foreach (var text in new[] { weaponNameText, weaponSubText, slotText })
+            foreach (var text in new[] { weaponNameText, objectiveText, objectiveSub })
             {
                 text.resizeTextForBestFit = true;
                 text.resizeTextMinSize = 11; text.resizeTextMaxSize = text.fontSize;
             }
-            objectiveText.fontStyle = FontStyle.Normal;
-            objectiveText.rectTransform.anchoredPosition = new Vector2(28, -60);
             promptText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            buildParent = null;       // da qui in poi (la mappa, la dissolvenza) e' il livello dello schermo intero
             BuildMapUI();            // Proc/HUD.Map.cs: la mappa del piano (minimappa in alto a destra, foglio grande con M), sopra il resto dell'HUD e sotto la dissolvenza
             fadeImg = MakeImage("Fade", Color.clear);
             var fr = fadeImg.GetComponent<RectTransform>();
@@ -173,76 +173,6 @@ namespace PryingEyes
             {
                 var t = transform.Find(old);
                 if (t != null) t.gameObject.SetActive(false);
-            }
-        }
-
-        static Sprite hudShade;
-        void BuildHudShade(string name, bool right)
-        {
-            if (hudShade == null)
-            {
-                const int size = 32;
-                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-                var pixels = new Color[size * size];
-                for (int y = 0; y < size; y++)
-                    for (int x = 0; x < size; x++)
-                        pixels[y * size + x] = new Color(0, 0, 0, 0.68f * Mathf.Pow(1f - x / 31f, 0.8f) * Mathf.Pow(1f - y / 31f, 1.5f));
-                tex.SetPixels(pixels); tex.Apply();
-                hudShade = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.zero);
-            }
-            var image = MakeImage(name, Color.white); image.sprite = hudShade;
-            var rt = image.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(right ? 1 : 0, 0);
-            rt.pivot = Vector2.zero; rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(right ? 560 : 410, 270);
-            rt.localScale = new Vector3(right ? -1 : 1, 1, 1);
-        }
-
-        static Sprite topShadeSprite;
-
-        /// <summary>Un'ombra morbida lungo il bordo alto dello schermo, accesa solo nel deserto (SetDesertLook): le scritte chiare del HUD, pensate per i piani
-        /// bui, si leggono anche sul cielo di giorno.</summary>
-        void BuildTopShade()
-        {
-            if (topShadeSprite == null)
-            {
-                const int h = 32;
-                var tex = new Texture2D(4, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-                var px = new Color[4 * h];
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < 4; x++)
-                        px[y * 4 + x] = new Color(0f, 0f, 0f, 0.62f * Mathf.Pow(y / (h - 1f), 1.6f));
-                tex.SetPixels(px); tex.Apply();
-                topShadeSprite = Sprite.Create(tex, new Rect(0, 0, 4, h), new Vector2(0.5f, 0.5f));
-            }
-            topShade = MakeImage("OmbraInAlto", Color.white);
-            topShade.sprite = topShadeSprite;
-            var rt = topShade.rectTransform;
-            rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1);
-            rt.pivot = new Vector2(0.5f, 1); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = new Vector2(0, 250);
-            topShade.enabled = false;
-        }
-
-        /// <summary>Nel deserto l'ombra in alto si accende e ogni scritta ha un contorno scuro (anche quelle nate dopo: il giro si ripete ogni tanto).</summary>
-        void SetDesertLook(bool on)
-        {
-            desertLook = on;
-            if (topShade != null) topShade.enabled = on;
-            // l'obiettivo del deserto e' su due righe (il luogo vicino e la strada di casa, poi il consiglio) e piu' largo
-            if (objectiveText != null) objectiveText.rectTransform.sizeDelta = on ? new Vector2(780f, 46f) : new Vector2(560f, 24f);
-            foreach (var t in GetComponentsInChildren<Text>(true))
-            {
-                var o = t.GetComponent<Outline>();
-                // il menu di Select ha le sue pagine, alcune su carta chiara (il negozio, la carta del deserto): un contorno nero attorno a una scritta piccola e scura su fondo chiaro la impasta (lo si vide
-                // nelle foto del negozio), e quelle su fondo scuro non ne hanno bisogno. Il menu resta fuori dal giro
-                if (hubRoot != null && t.transform.IsChildOf(hubRoot)) { if (o != null) o.enabled = false; continue; }
-                if (on && o == null)
-                {
-                    o = t.gameObject.AddComponent<Outline>();
-                    o.effectColor = new Color(0f, 0f, 0f, 0.7f);
-                    o.effectDistance = new Vector2(1.1f, -1.1f);
-                }
-                else if (o != null) o.enabled = on;
             }
         }
 
@@ -486,8 +416,13 @@ namespace PryingEyes
         void UpdateBody()
         {
             float dt = Time.deltaTime;
+            UpdateFrame();
             bool desert = Deserto.DesertMode.Active;
-            if (desert != desertLook || (desert && Time.unscaledTime > desertSweep)) { SetDesertLook(desert); desertSweep = Time.unscaledTime + 1.5f; }
+            if (desert != desertLook) SetDesertLook(desert);
+            else if (desert) UpdateShades();         // il sole cambia
+            UpdateChip();
+            UpdateObjective(dt);
+            UpdateVitals(dt);
             UpdateHitmarker(dt);
             UpdateDamageDirections(dt);
             UpdateCrosshair(dt);
@@ -527,20 +462,6 @@ namespace PryingEyes
             }
         }
 
-        public void SetBars(float hp, float shield)
-        {
-            if (hpBar == null) return;
-            hpNow = hp;
-            // Pelle di pietra: la vita massima sale a 150 e la barra si allunga di un mezzo (la lunghezza dice quanta ne hai)
-            float mx = Perks.MaxHp;
-            hpBar.value = hp / mx;
-            healthText.text = "VITA  " + Mathf.CeilToInt(Mathf.Max(0f, hp)) + " / " + Mathf.RoundToInt(mx) + (shield > 0f ? "   SCUDO " + Mathf.CeilToInt(shield) : "");
-            healthText.color = hp < mx * 0.35f ? RoundHot : Ink;
-            hpBar.fillRect.GetComponent<Image>().color = hp < mx * 0.35f ? RoundHot : Ink;
-            hpBar.GetComponent<RectTransform>().sizeDelta = new Vector2(220f * mx / 100f, 7f);
-            shieldBar.value = shield / 50f;
-        }
-
         public void SetAmmo(int m, int r)
         {
             if (ammoText == null) return;
@@ -554,11 +475,12 @@ namespace PryingEyes
         void UpdateAmmoStatus()
         {
             if (ammoText == null || reloadText == null) return;
-            ammoText.color = ammoNow <= Mathf.Max(1, Mathf.CeilToInt(clipCapacity * 0.2f)) ? RoundHot : Ink;
+            bool low = ammoNow <= Mathf.Max(1, Mathf.CeilToInt(clipCapacity * 0.2f));
+            ammoText.color = low ? RoundHot : Ink;
+            UpdateMagazineBar(low);
             reloadText.text = reloadActive ? "RICARICA…" : ammoNow > 0 ? "" : reserveNow > 0 ? "CARICATORE VUOTO · RICARICA" : "MUNIZIONI ESAURITE";
             reloadText.color = !reloadActive && ammoNow == 0 && reserveNow == 0 ? RoundHot : Ink;
         }
-        public void SetObjective(string s) { if (objectiveText != null) objectiveText.text = s ?? ""; }
         public void SetWaveLabel(string s) { if (waveLabel != null) waveLabel.text = s?.ToUpperInvariant() ?? ""; }
         public void SetFade(float a) { if (fadeImg != null) { fadeImg.color = new Color(0f, 0f, 0f, Mathf.Clamp01(a)); fadeImg.transform.SetAsLastSibling(); } }
         public void SetWave(int w) { if (waveText != null) waveText.text = Roman(w); }
@@ -567,11 +489,10 @@ namespace PryingEyes
         public string CurrentAmmo => ammoText != null ? ammoText.text : "";
         public string CurrentReserve => reserveText != null ? reserveText.text : "";
         public string CurrentWeaponName => weaponNameText != null ? weaponNameText.text : "";
-        /// <summary>Quanto e' lunga la barra della vita (220 con 100 di vita massima, 330 con Pelle di pietra).</summary>
-        public float HpBarWidth => hpBar != null ? hpBar.GetComponent<RectTransform>().sizeDelta.x : 0f;
         public void SetWeaponName(string s) { if (weaponNameText != null) weaponNameText.text = s ?? ""; }
 
-        /// <summary>Arma in mano: nome nel colore del grado, riga con grado, tipo e modalita' di fuoco, i due slot.</summary>
+        /// <summary>Arma in mano: il nome nel colore del grado (in oro se consacrata) e due rombi per i due posti, quello in mano pieno. Il tipo e la modalita' di fuoco non si scrivono piu':
+        /// si vedono nell'arma, e la modalita' si cambia col tasto. 'mode' resta tra i parametri per chi chiama.</summary>
         public void SetWeapon(WeaponDef d, string mode, int slot, WeaponDef a, WeaponDef b, bool upg = false, bool upgA = false, bool upgB = false)
         {
             if (weaponNameText == null || d == null) return;
@@ -581,11 +502,8 @@ namespace PryingEyes
             // arma consacrata (Consacrazione): nome in oro con la scritta accanto
             weaponNameText.text = upg ? d.name + "  <size=13><color=#F5C84C>CONSACRATA</color></size>" : d.name;
             weaponNameText.color = upg ? Gold : d.GradeColor.ToColor();
-            weaponSubText.text = $"{d.cls}  ·  {mode}  ·  {d.GradeName.ToUpperInvariant()}";
-            string s1 = a != null ? (upgA ? a.name + " +" : a.name) : "—", s2 = b != null ? (upgB ? b.name + " +" : b.name) : "—";
-            string c1 = slot == 0 ? "#EDE3CC" : "#929694", c2 = slot == 1 ? "#EDE3CC" : "#929694";
-            slotText.supportRichText = true;
-            slotText.text = $"<color={c1}>[1] {s1}</color>     <color={c2}>[2] {s2}</color>";
+            SetPip(0, a, upgA, slot == 0);
+            SetPip(1, b, upgB, slot == 1);
         }
         public void SetScore(int s) { if (scoreText != null) scoreText.text = string.Format(It, "{0:N0}", Mathf.Max(0, s)); }
         public void SetEnemiesLeft(int n)
@@ -593,7 +511,8 @@ namespace PryingEyes
             if (enemiesText == null) return;
             // nei piani il numero esatto delle presenze sarebbe un indizio gratis: al buio non lo si sa
             if (Stealth.Enabled || Deserto.DesertMode.Active) { enemiesText.text = ""; return; }      // nel deserto il conto di tutti i nemici caricati non dice niente
-            enemiesText.text = n <= 0 ? "" : n == 1 ? "una presenza" : n + " presenze";
+            // il conto serve alla fine, quando le presenze sono poche: "ultime 3". Prima e' rumore
+            enemiesText.text = n <= 0 || n > 5 ? "" : n == 1 ? "ultima presenza" : "ultime " + n + " presenze";
         }
 
         /// <summary>Hit marker stile CoD: bianco al colpo; rosso, piu grande e piu lungo all'uccisione; la testa lo ingrandisce.</summary>
