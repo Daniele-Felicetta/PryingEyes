@@ -18,10 +18,19 @@ Added on 15 November 2026.
   view and the field of view, stronger when closer (scaled by the motion comfort setting).
 - **Corpses** (`Scripts/CorpseSink.cs`): monks and abbots finish their fall, then sink into the floor over 1.4 s with a puff of
   dust before being removed, instead of vanishing.
+- **Walking sway** (0.10.3, `Weapon.UpdatePose`): the weapon and the shoulders that hold it move with the player's step
+  (`PlayerController.bobPhase`, the phase that bobs the camera and times the footsteps), not with a clock of their own: the weapon
+  falls and rises once per step, a quarter of a step behind the head, and sways sideways once every two steps. Before, it swayed
+  at a rate of its own (about half of the head's at a walk, a third at a run), so the gun never agreed with the view or with the
+  feet. Standing still the slow breathing sway remains; the motion comfort setting scales it as before.
 
 Verification: `PryingEyes.exe -batchmode -autotest -nofire -noenemies -feeltest [-feelshots] -seed 1000 -floor 1`
-(`Scripts/FeelTest.cs`, 11 checks: probes rendered for every room and the light pool released, scoreboard opens with the
-right numbers and closes, inspection runs and ends, a killed monk sinks and disappears). Photos in `unity_logs/rifiniture`.
+(`Scripts/FeelTest.cs`, 12 checks: probes rendered for every room and the light pool released, scoreboard opens with the
+right numbers and closes, inspection runs and ends, a killed monk sinks and disappears, and the weapon's sway rides the step: the bot
+walks forward for 1.6 s and a least-squares fit of the weapon's height against 1, cosine and sine of twice the step phase must explain
+more than 45% of it, with a negative cosine part (the weapon is lowest at the footfall) larger than the sine part; the run of
+0.10.3 gave R2 0.77, with 4.0 mm on the cosine and 0.2 mm on the sine; the check is skipped when the motion comfort setting is below 0.3).
+Photos in `unity_logs/rifiniture`.
 
 ## Ragdoll deaths
 

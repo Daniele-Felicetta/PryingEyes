@@ -47,6 +47,9 @@ namespace PryingEyes
         /// quasi solo giu' (i gomiti pendono).</summary>
         public Vector3 RestPole = new Vector3(-0.55f, -0.83f, -0.1f);
         public float PoleWeight;
+        /// <summary>The elbow goes exactly where <see cref="PoleHint"/> points (no search for a comfortable wrist, no spring): for a stroke whose elbow is part of the motion
+        /// (swimming), where the caller turns the hand to the forearm afterwards. Only for a free arm that is not a weapon arm.</summary>
+        public bool ExactPole;
         /// <summary>Spostamento della spalla (riferimento del corpo) col braccio libero: avanti quando il braccio si allunga.</summary>
         public Vector3 ShoulderOffset;
         /// <summary>Il corpo che porta la spalla (riferimento del corpo, metri): respiro, passo, contraccolpo (Weapon.UpdatePose). Le
@@ -462,11 +465,11 @@ namespace PryingEyes
             {
                 Vector3 hint = root.InverseTransformDirection(body.TransformDirection(PoleHint.normalized));
                 // il polo modellato e' quello del braccio virtuale: col corpo vero comanda l'anatomia
-                pr = Body ? hint.normalized : Vector3.Slerp(poleRest, hint, free * Mathf.Clamp01(0.5f + PoleWeight)).normalized;
+                pr = Body || ExactPole ? hint.normalized : Vector3.Slerp(poleRest, hint, free * Mathf.Clamp01(0.5f + PoleWeight)).normalized;
             }
             Vector3 pole = pr - dir * Vector3.Dot(pr, dir);
             pole = pole.sqrMagnitude > 1e-8f ? pole.normalized : normalRest;
-            if (free > 0.01f)
+            if (free > 0.01f && !ExactPole)
             {
                 // il gomito ruota attorno all'asse spalla-polso fino a tenere il polso comodo (poca rotazione se non serve)
                 Vector3 axisH = root.InverseTransformDirection(hand.TransformDirection(handAxisLocal));

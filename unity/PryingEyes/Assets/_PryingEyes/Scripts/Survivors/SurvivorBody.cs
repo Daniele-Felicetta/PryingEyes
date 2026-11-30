@@ -426,9 +426,6 @@ namespace PryingEyes
             {
                 bool left = i == 0;
                 float armPhase = SwimStroke.ArmPhase(inp.swimPhase, i);
-                Vector3 path = SwimStroke.Wrist(armPhase);
-                Vector3 palm = SwimStroke.Palm(armPhase);
-                float recovery = SwimStroke.Recovery(armPhase);
                 float treadCycle = cycle + i * Mathf.PI, kickCycle = cycle * 3f + i * Mathf.PI;
                 float kick = Mathf.Lerp(Mathf.Sin(treadCycle), Mathf.Sin(kickCycle), effort);
                 Bend(left ? thighL : thighR, kick * Mathf.Lerp(10f, 11f, effort) * swimAmount, Right);
@@ -441,27 +438,23 @@ namespace PryingEyes
                 var hand = left ? handL : handR;
                 if (upper == null || lower == null || hand == null) continue;
                 Vector3 outward = Out(left);
-                float side = Vector3.Dot(outward, Right);
-                float sweep = Mathf.Cos(armPhase * Mathf.PI * 2f);
-                Vector3 tread = outward * (0.26f + 0.14f * sweep) + forward * (0.17f - 0.09f * sweep);
-                Vector3 stroke = outward * path.x + forward * path.z;
-                Vector3 target = upper.position + Vector3.Lerp(tread, stroke, effort);
-                target.y = inp.swimSurface + Mathf.Lerp(-0.12f + 0.035f * sweep, path.y, effort);
-                float diveSweep = 0.5f - 0.5f * Mathf.Cos(cycle);
-                Vector3 diveForward = Quaternion.AngleAxis(inp.swimDivePitch, Right) * forward;
-                Vector3 diveTarget = upper.position + outward * (0.04f + 0.40f * diveSweep) +
-                    diveForward * (0.56f - 0.44f * diveSweep) - Vector3.up * (0.09f + 0.08f * diveSweep);
-                target = Vector3.Lerp(target, diveTarget, submerged);
-                Vector3 elbow = outward * (0.76f + recovery * 0.18f) +
-                    Vector3.up * Mathf.Lerp(0.18f, 1.10f, recovery * effort * (1f - submerged)) - forward * 0.39f;
-                Quaternion toPalm = transform.rotation * Quaternion.Euler(
-                    Mathf.Lerp(Mathf.Lerp(12f, palm.x, effort), 18f + inp.swimDivePitch + 25f * diveSweep, submerged),
-                    side * Mathf.Lerp(22f + 22f * sweep, palm.y, effort),
-                    side * Mathf.Lerp(13f, palm.z, effort));
+                // The same numbers as the first-person hands: sculling, the crawl at the surface, the breaststroke under it (SwimStroke).
+                SwimArm top = SwimArm.Lerp(SwimStroke.Tread(armPhase), SwimStroke.Crawl(armPhase), SwimStroke.Stroking(effort));
+                SwimArm deep = SwimStroke.Pull(inp.swimPhase);
+                Quaternion tipped = Quaternion.AngleAxis(inp.swimDivePitch, Right);
+                Vector3 diveForward = tipped * forward, diveUp = tipped * Vector3.up;
+                Vector3 target = Vector3.Lerp(upper.position + outward * top.Wrist.Out + forward * top.Wrist.Forward,
+                    upper.position + outward * deep.Wrist.Out + diveForward * deep.Wrist.Forward + diveUp * deep.Wrist.Up, submerged);
+                target.y = Mathf.Lerp(inp.swimSurface + top.Wrist.Up, target.y, submerged);
+                Vector3 elbow = Vector3.Lerp(outward * top.Elbow.Out + Vector3.up * top.Elbow.Up + forward * top.Elbow.Forward,
+                    outward * deep.Elbow.Out + diveUp * deep.Elbow.Up + diveForward * deep.Elbow.Forward, submerged);
                 SolveLimb(upper, lower, hand, Vector3.Lerp(hand.position, target, swimAmount), elbow, armL1, armL2);
-                AimHand(hand, toPalm, left ? frameRsL : frameRsR);
+                Vector3 normal = Vector3.Lerp(outward * top.Palm.Out + Vector3.up * top.Palm.Up + forward * top.Palm.Forward,
+                    outward * deep.Palm.Out + diveUp * deep.Palm.Up + diveForward * deep.Palm.Forward, submerged).normalized;
+                AimHand(hand, ParkourHands.SwimHand((hand.position - lower.position).normalized, normal,
+                    Mathf.Lerp(0.10f, 0.35f, top.Air * (1f - submerged))), left ? frameRsL : frameRsR);
                 AimFingers(left ? fingL : fingR, left ? fingDirL : fingDirR, hand, left ? curlAxisL : curlAxisR,
-                    null, null, null, null);
+                    null, null, null, null, Mathf.Lerp(0.2f, 0.7f, top.Air * (1f - submerged)));
             }
         }
 
@@ -662,9 +655,10 @@ namespace PryingEyes
             if (seatAmt > 0.02f && inp.alive) { PoseRideArms(inp); return; }
             if (weaponGo != null && inp.alive) { PoseWeapon(inp, dt); return; }
             float swing = 26f * gait * Mathf.Lerp(1f, 0.5f, crouchAmt) * Mathf.Lerp(1f, 1.35f, sprintAmt);
-            // le braccia contro le gambe: la sinistra va avanti quando e' avanti il piede destro
-            SwingArm(true, legOff[1] * swing, inp);
-            SwingArm(false, legOff[0] * swing, inp);
+            // le braccia contro le gambe: la sinistra va avanti quando e' avanti il piede destro. They swing on a smooth curve that trails the leg a little, and the forearm trails
+            // the arm: the offset of a foot (legOff) is a ramp with a corner at the toe-off, and an arm that copied it stopped dead at the end of every backswing
+            SwingArm(true, ArmWave(true, 0f) * swing, inp, 0.8f * swing * (0.5f + 0.5f * ArmWave(true, 0.1f)));
+            SwingArm(false, ArmWave(false, 0f) * swing, inp, 0.8f * swing * (0.5f + 0.5f * ArmWave(false, 0.1f)));
             PoseMantleHand(true, plantLeft);
             PoseMantleHand(false, plantRight);
         }
@@ -726,11 +720,16 @@ namespace PryingEyes
             AimFingers(fingR, fingDirR, handR, curlAxisR, g.fingR, g.thumbR, trig ? g.triggerR : null, wt);
         }
 
-        /// <summary>Braccio libero lungo il fianco: oscilla avanti/indietro (gradi, avanti positivo), gomito mezzo piegato, piu' chiuso di corsa.</summary>
-        void SwingArm(bool left, float forwardDeg, SurvivorInput inp)
+        /// <summary>The swing of an arm against the legs, -1 (fully back) to 1 (fully forward): the left arm is forward when the right foot is (the leg's phase is <c>phase</c> for the left
+        /// and half a cycle later for the right), a sine that trails the foot by 6% of a stride, and <paramref name="lag"/> (a share of the stride) later still for the forearm.</summary>
+        float ArmWave(bool left, float lag) => Mathf.Cos(2f * Mathf.PI * (Frac(phase + (left ? 0.5f : 0f)) - 0.06f - lag));
+
+        /// <summary>Braccio libero lungo il fianco: oscilla avanti/indietro (gradi, avanti positivo), gomito mezzo piegato, piu' chiuso di corsa. <paramref name="forearmDeg"/> is the bend the
+        /// stride adds to the elbow (the default follows the forward swing).</summary>
+        void SwingArm(bool left, float forwardDeg, SurvivorInput inp, float forearmDeg = float.NaN)
         {
             Transform u = left ? uarmL : uarmR, l = left ? larmL : larmR;
-            float flex = 12f + Mathf.Max(0f, forwardDeg) * 0.8f + 38f * sprintAmt;
+            float flex = 12f + (float.IsNaN(forearmDeg) ? Mathf.Max(0f, forwardDeg) * 0.8f : forearmDeg) + 38f * sprintAmt;
             Bend(u, Inward(left) * 17f, transform.forward);
             Bend(u, -forwardDeg - 6f * sprintAmt, Right);
             Bend(l, -flex, Right);
@@ -806,14 +805,15 @@ namespace PryingEyes
             if (two) AimFingers(fingL, fingDirL, handL, curlAxisL, g.fingL, g.thumbL, null, wt);
         }
 
-        void AimFingers(Transform[] fing, Vector3[] dirs, Transform hand, Vector3 curlAxisRs, Vector3[][] jf, Vector3[] jt, Vector3[] trigger, Transform wt)
+        /// <summary>Without a recorded grip the fingers close into a soft fist; <paramref name="soft"/> scales how far (1 the fist, 0.2 a hand with the fingers together, as a swimmer's in the water).</summary>
+        void AimFingers(Transform[] fing, Vector3[] dirs, Transform hand, Vector3 curlAxisRs, Vector3[][] jf, Vector3[] jt, Vector3[] trigger, Transform wt, float soft = 1f)
         {
             if (jf == null || jt == null)
             {
                 // senza presa registrata: un pugno morbido
                 Vector3 axis = hand.rotation * (Quaternion.Inverse(transform.rotation * rest[hand].rs) * (transform.rotation * curlAxisRs));
                 for (int f = 0; f < 5; f++)
-                    for (int i = 0; i < 3; i++) Bend(fing[f * 3 + i], (f == 0 ? 14f : 34f) + 10f * i, axis);
+                    for (int i = 0; i < 3; i++) Bend(fing[f * 3 + i], ((f == 0 ? 14f : 34f) + 10f * i) * soft, axis);
                 return;
             }
             for (int f = 0; f < 5; f++)
