@@ -14,8 +14,8 @@ namespace PryingEyes
 
         void BuildMedalUI()
         {
-            medalText = MakeText("Medaglia", new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(720, 42), 30, TextAnchor.MiddleCenter, "", Gold, FontStyle.Bold);
-            medalSub = MakeText("MedagliaPunti", new Vector2(0.5f, 1f), new Vector2(0, -184), new Vector2(720, 24), 16, TextAnchor.MiddleCenter, "", Gold, FontStyle.Normal);
+            medalText = MakeText("Medaglia", new Vector2(0.5f, 1f), new Vector2(0, -216), new Vector2(720, 42), 30, TextAnchor.MiddleCenter, "", Gold, FontStyle.Bold);
+            medalSub = MakeText("MedagliaPunti", new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(720, 24), 16, TextAnchor.MiddleCenter, "", Gold, FontStyle.Normal);
             medalLineL = Line("MedagliaFiletto1", new Vector2(-250, -150));
             medalLineR = Line("MedagliaFiletto2", new Vector2(250, -150));
             SetAlpha(medalText, Gold, 0f);

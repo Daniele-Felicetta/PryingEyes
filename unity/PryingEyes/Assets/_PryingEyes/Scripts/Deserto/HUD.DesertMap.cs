@@ -48,7 +48,7 @@ namespace PryingEyes
         public int DesertMapEnemyDots { get { int n = 0; foreach (var d in dmEnemyRims) if (d != null && d.gameObject.activeSelf) n++; return n; } }
         public int DesertMapMateDots { get { int n = 0; foreach (var d in dmMateRims) if (d != null && d.gameObject.activeSelf) n++; return n; } }
         /// <summary>Per le prove: la riga dell'obiettivo come la vede il giocatore.</summary>
-        public string DesertObjectiveShown => objectiveText != null ? objectiveText.text : "";
+        public string DesertObjectiveShown => ObjectiveShown;
         public Color DesertMapTint => dmImage != null ? dmImage.color : Color.white;
 
         /// <summary>La carta del deserto (le tessere intorno a chi gioca): nasce alla prima domanda, di chi sia (la minimappa o la pagina Mappa del menu di Select, HUD.DesertHub.cs), ed e' una sola per HUD.</summary>
@@ -233,7 +233,7 @@ namespace PryingEyes
         void BuildDesertMap()
         {
             var go = new GameObject("MinimappaDeserto", typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(Ui, false);       // nella cornice degli schermi larghi, come quella dei piani (MapView)
             dmRoot = (RectTransform)go.transform;
             dmRoot.anchorMin = dmRoot.anchorMax = dmRoot.pivot = new Vector2(1f, 1f);
             dmRoot.anchoredPosition = new Vector2(-DmMargin, -DmMargin);

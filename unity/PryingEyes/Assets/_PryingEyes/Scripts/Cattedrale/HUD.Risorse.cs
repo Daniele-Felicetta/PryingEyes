@@ -16,10 +16,16 @@ namespace PryingEyes
         Image[] sackDots;
         float sackFeedT, sackRefreshT, sackPopT;
         Text scoreLabelText;
+        Image sackPlate;
         bool sackBuilt;
 
         void BuildRisorseUI()
         {
+            // una piastrina scura dietro il titolo e le righe (cresce con le righe): si legge anche sulla sabbia chiara
+            sackPlate = MakeImage("ZainoPiastra", new Color(0.03f, 0.025f, 0.02f, 0.5f));
+            sackPlate.sprite = HudArt.PlateFill(); sackPlate.type = Image.Type.Sliced;
+            Pin(sackPlate.rectTransform, new Vector2(1f, 1f), new Vector2(-20f, SackTop + 6f), new Vector2(220f, 30f));
+            sackPlate.enabled = false;
             sackTitle = MakeText("ZainoTitolo", new Vector2(1, 1), new Vector2(-28, SackTop), new Vector2(240, 18), 12, TextAnchor.UpperRight, "", Dim, FontStyle.Bold);
             sackFeed = MakeText("ZainoRaccolta", new Vector2(1, 1), new Vector2(-28, SackTop + 20f), new Vector2(420, 20), 15, TextAnchor.UpperRight, "", Ink, FontStyle.Bold);
             sackRows = new Text[SackRows];
@@ -54,7 +60,7 @@ namespace PryingEyes
         /// <summary>Nella cattedrale il numero in basso a sinistra sono gli oboli.</summary>
         public void SetScoreLabel(string s)
         {
-            if (scoreLabelText == null) { var label = transform.Find("ScoreLabel"); if (label != null) scoreLabelText = label.GetComponent<Text>(); }
+            if (scoreLabelText == null) { var label = Part("ScoreLabel"); if (label != null) scoreLabelText = label.GetComponent<Text>(); }
             if (scoreLabelText != null) scoreLabelText.text = s;
         }
 
@@ -73,7 +79,7 @@ namespace PryingEyes
             sackRefreshT = 0.5f;
             var fd = Proc.FloorDirector.I;
             bool on = Catacombe.Attive && GameManager.proc && fd != null && (fd.InHub || fd.floor >= 1);
-            if (!on) { sackTitle.text = ""; for (int i = 0; i < SackRows; i++) { sackRows[i].gameObject.SetActive(false); sackDots[i].gameObject.SetActive(false); } return; }
+            if (!on) { sackPlate.enabled = false; sackTitle.text = ""; for (int i = 0; i < SackRows; i++) { sackRows[i].gameObject.SetActive(false); sackDots[i].gameObject.SetActive(false); } return; }
             bool hub = fd.InHub;
             var carried = Fabbrica.Spedizione.Active && !Fabbrica.Diretta ? Fabbrica.Spedizione.Carried : null;
             sackTitle.text = hub ? "MAGAZZINO DELLA CATTEDRALE" : carried != null ? "ZAINO" : "MAGAZZINO";
@@ -98,6 +104,9 @@ namespace PryingEyes
                 row = 1;
             }
             for (int i = row; i < SackRows; i++) { sackRows[i].gameObject.SetActive(false); sackDots[i].gameObject.SetActive(false); }
+            // la piastrina copre il titolo e le righe (lo zaino del giocatore: titolo 18, un po' di respiro, una riga ciascuna)
+            sackPlate.enabled = true;
+            sackPlate.rectTransform.sizeDelta = new Vector2(220f, 34f + row * SackRowH);
         }
     }
 }

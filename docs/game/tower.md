@@ -278,7 +278,7 @@ Game controls (translated from the original text, checked against the code where
 | `3` / middle mouse | Left hand: tap to cast the selected spell, hold `3` to trace the selected seal on the weapon (needs the grimoires: [arms-and-magic.md](arms-and-magic.md)). |
 | `6` / `7` | Next spell / next seal. |
 
-The map reveals rooms you have visited and marks weapons, candelabra and the exit you have seen up close. Some walls hide low passages: hold C or Ctrl to crawl through. Enemies deal 50% extra damage (`PlayerController.cs`; the condition is not verified). The HUD shows charge, spares and the wait before the next ping. The arrow at the top points to the exit lift and shows when it is open (not verified).
+The map reveals rooms you have visited and marks weapons, candelabra and the exit you have seen up close. Some walls hide low passages: hold C or Ctrl to crawl through. Enemies deal 50% extra damage (`PlayerController.cs`; the condition is not verified). The HUD shows the battery (only while the torch is on, being changed or under 40 %), the spares and the wait before the next ping ([hud.md](hud.md)). The arrow at the top points to the exit lift and shows when it is open (not verified).
 
 ### Controller
 
@@ -344,7 +344,7 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 - `Scrigno.cs`: the Scrigno.
 - `Consacrazione.cs`: the altar.
 - `Drops.cs`, `DropPickup.cs`: the four power-ups (rules, timers, procedural models). `HUD.Punti.cs`: points that rise, and timers.
-- `HUD.Perks.cs`: perk HUD.
+- `HUD.Perks.cs`: the perks you own, in a row over the health (the whole HUD: [hud.md](hud.md)).
 
 **Other files in `Proc/`:** `AnnexRuntime.cs`, `Barrels.cs`, `BreakableLamps.cs`, `Chandeliers.cs`, `DoorTraps.cs`, `LampFlicker.cs`, `LightShafts.cs`, `NeonFlicker.cs`, `PerfProbe.cs` and `PerfProbe.Horde.cs`, `TrailerCapture.cs`, `TrailerJob.cs`, `Util.cs`.
 
