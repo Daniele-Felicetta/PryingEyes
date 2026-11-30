@@ -239,18 +239,20 @@ namespace PryingEyes.Deserto
             if (libWatched != null)
             {
                 const string msg = "La Biblioteca ha tre libri nuovi sui leggii.";
-                if (!Seats.Split) { if (DesertWorld.DistToCathedral(p.x, p.z) < 80f) GameManager.I?.hud?.Toast(msg); }
+                if (!Seats.Split) { if (NearHome(p)) GameManager.I?.hud?.Toast(msg); }
                 else
                     foreach (var s in Seats.All)
                     {
                         if (s.player == null || s.hud == null) continue;
-                        var q = s.player.transform.position;
-                        if (DesertWorld.DistToCathedral(q.x, q.z) < 80f) s.hud.Toast(msg);
+                        if (NearHome(s.player.transform.position)) s.hud.Toast(msg);
                     }
             }
         }
 
         static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
+
+        /// <summary>Is the point within sight of the cathedral (80 m of it on the sand; on the flying island, on the island)?</summary>
+        static bool NearHome(Vector3 p) => DesertIslandBody.Active ? DesertIslandBody.I.Carries(p) : DesertWorld.DistToCathedral(p.x, p.z) < 80f;
 
         // ------------------------------------------------------------------ la pulizia della memoria
         /// <summary>I luoghi si costruiscono mentre si gioca: le mesh e i materiali dei loro muri non sono di nessuno (non sono asset del progetto) e quando un luogo si scarica
@@ -426,7 +428,7 @@ namespace PryingEyes.Deserto
                 if (a.min.x > area.max.x || a.max.x < area.min.x || a.min.z > area.max.z || a.max.z < area.min.z) continue;
                 rt.CollectBlockers(list);
             }
-            if (cathedral != null)
+            if (cathedral != null && !DesertIslandBody.Active)          // on the flying island the cathedral is far over the sand: it is no obstacle to anyone's way
             {
                 var b = cathedral.bounds;
                 // la cattedrale e' un santuario: tutta la sua radice (pavimenti, scalinata, arredi) e' non calpestabile per i nemici, che restano ai piedi
@@ -438,7 +440,9 @@ namespace PryingEyes.Deserto
         }
 
         /// <summary>Chi vola sopra la cattedrale (i nemici a piedi non hanno navmesh li') sparisce: la zona sicura resta sicura.</summary>
-        public static bool InSanctuary(Vector3 v) => DesertWorld.DistToCathedral(v.x, v.z) < 1.5f && v.y > DesertWorld.GroundY + 1f;
+        public static bool InSanctuary(Vector3 v) => DesertIslandBody.Active
+            ? DesertIslandBody.I.InSanctuary(v)
+            : DesertWorld.DistToCathedral(v.x, v.z) < 1.5f && v.y > DesertWorld.GroundY + 1f;
 
         public static readonly string[] Where8 = { "davanti", "davanti a destra", "a destra", "dietro a destra", "dietro", "dietro a sinistra", "a sinistra", "davanti a sinistra" };
 
@@ -466,11 +470,25 @@ namespace PryingEyes.Deserto
             Site best = null; float bd = float.MaxValue;
             foreach (var s in tmp) { float d = FootDist(s, p); if (d < bd) { bd = d; best = s; } }
             string text = best == null ? "" : $"  ·  {KindName(best)} a {Rounded(bd)} m{DirText(p, look, best.CentreX, best.CentreZ)}";
-            float dc = DesertWorld.DistToCathedral(p.x, p.z);
-            if (dc > 60f)
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            if (isl != null)
             {
-                DesertWorld.CathedralCentre(out float cx, out float cz);
-                text += $"  ·  cattedrale a {Rounded(dc)} m{DirText(p, look, cx, cz)}";
+                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be)
+                if (!isl.Carries(p))
+                {
+                    Vector3 foot = isl.RopeFoot;
+                    float df = Flat(p, foot);
+                    text += df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
+                }
+            }
+            else
+            {
+                float dc = DesertWorld.DistToCathedral(p.x, p.z);
+                if (dc > 60f)
+                {
+                    DesertWorld.CathedralCentre(out float cx, out float cz);
+                    text += $"  ·  cattedrale a {Rounded(dc)} m{DirText(p, look, cx, cz)}";
+                }
             }
             nearTexts[si] = text;
             return text;
@@ -558,6 +576,8 @@ namespace PryingEyes.Deserto
             int players = 1 + others.Count;
             int turn = spawnRound++ % players;
             Vector3 centre = turn == 0 ? p : others[turn - 1].pos;
+            // far over the sand (on the flying island, or half way up its rope) nobody is hunted by what is on the ground: they are only made again when someone comes down
+            if (DesertIslandBody.Active && centre.y > DesertWorld.Height(centre.x, centre.z) + 45f) return;
             float danger = DesertMode.Danger(centre.x, centre.z);
             bool night = DesertMode.Clock.IsNight;
             int target = Mathf.Min(night ? 14 : 8, night ? 5 + Mathf.RoundToInt(2f * danger) : 2 + Mathf.RoundToInt(1.0f * danger));

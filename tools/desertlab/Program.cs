@@ -56,6 +56,7 @@ static class Program
         subject = "leap"; Leap();
         subject = "landing"; Landing();
         subject = "parkour"; Parkour();
+        subject = "island"; Island(quick ? 2 : 4, quick ? 30f : 15f);
         Console.WriteLine(ok ? "ALL PASS" : "FAILED");
         if (report >= 0)
             File.WriteAllText(args[report + 1], JsonSerializer.Serialize(new { schemaVersion = 1, operation = "desert.rules", ok, findings }, new JsonSerializerOptions { WriteIndented = true }));
@@ -180,6 +181,203 @@ static class Program
             ParkourPace.MantlePlant(0.4f, true, true) == 1f && ParkourPace.MantlePlant(0.4f, true, false) == 0f &&
             ParkourPace.MantlePlant(0.4f, false, false) == 1f && ParkourPace.MantlePlant(0.84f, false, true) == 0f,
             "one hand plants for a vault, both for a mantle, then the arms and legs release");
+    }
+
+    /// <summary>The flying island (Rules/Desert/DesertIsland.cs and DesertIslandGen.cs): the speed for the men, what a man costs, where the ropes are tied and the men stand, that it flies
+    /// clear of everything along the whole path, the rope to climb, what it carries and the shape of the rock. 'seeds' worlds are walked along the path every 'step' metres.</summary>
+    static void Island(int seeds, float step)
+    {
+        // ---- the men and the speed
+        bool rises = true;
+        for (int m = 1; m <= DesertIsland.MaxMen; m++) rises &= DesertIsland.TargetSpeed(m) > DesertIsland.TargetSpeed(m - 1);
+        float s0 = 0f, v0 = 0f;
+        for (int i = 0; i < 1200; i++) DesertIsland.Advance(ref s0, ref v0, 0, false, 0.05f);
+        Check("ISLAND_HANGS_STILL_WITHOUT_MEN", DesertIsland.TargetSpeed(0) == 0f && DesertIsland.TargetSpeed(-3) == 0f && s0 == 0f && v0 == 0f,
+            $"nobody pulls: after a minute it has gone {s0:F1} m at {v0:F1} m/s");
+        Check("ISLAND_SPEED_GROWS_WITH_MEN", rises && DesertIsland.TargetSpeed(1) == 0.5f && DesertIsland.TargetSpeed(DesertIsland.MaxMen) < 5.9f
+            && DesertIsland.TargetSpeed(DesertIsland.MaxMen + 7) == DesertIsland.TargetSpeed(DesertIsland.MaxMen),
+            $"1 man {DesertIsland.TargetSpeed(1):F1} m/s, 4 men {DesertIsland.TargetSpeed(4):F1}, 8 men {DesertIsland.TargetSpeed(8):F1}, {DesertIsland.MaxMen} men {DesertIsland.TargetSpeed(DesertIsland.MaxMen):F1} (a sprint is 5.9)");
+        float sa = 0f, va = 0f, tUp = 0f, worstJerk = 0f, prev = 0f;
+        for (int i = 0; i < 4000 && va < DesertIsland.TargetSpeed(12); i++) { DesertIsland.Advance(ref sa, ref va, 12, false, 0.05f); tUp += 0.05f; worstJerk = Math.Max(worstJerk, Math.Abs(va - prev) / 0.05f); prev = va; }
+        float reached = va, tDown = 0f; sa = 0f;
+        for (int i = 0; i < 4000 && va > 0f; i++) { DesertIsland.Advance(ref sa, ref va, 12, true, 0.05f); tDown += 0.05f; worstJerk = Math.Max(worstJerk, Math.Abs(va - prev) / 0.05f); prev = va; }
+        Check("ISLAND_STARTS_AND_STOPS_GENTLY", Math.Abs(reached - DesertIsland.TargetSpeed(12)) < 1e-3f && worstJerk <= DesertIsland.Acceleration * 1.5f + 1e-3f && tUp > 10f && tUp < 40f && tDown < tUp && tDown > 5f,
+            $"twelve men take {tUp:F0} s to bring it to {reached:F1} m/s, 'stop' brings it down in {tDown:F0} s, never more than {worstJerk:F2} m/s2");
+        float sEnd = 0f, vEnd = 0f;
+        for (int i = 0; i < 12000; i++) DesertIsland.Advance(ref sEnd, ref vEnd, 12, false, 0.5f);
+        Check("ISLAND_STOPS_AT_THE_END_OF_THE_DESERT", sEnd == DesertIsland.MaxPath && vEnd == 0f && DesertIsland.MaxPath + 1.4f + DesertIsland.JettyLength + DesertIsland.Ahead(DesertIsland.MaxMen - 1) < DesertWorld.WorldRadius,
+            $"after {12000 * 0.5f / 3600f:F1} hours with twelve men it has gone {sEnd:F0} m and hangs still; the men's last place is {DesertIsland.MaxPath + 34f + DesertIsland.Ahead(DesertIsland.MaxMen - 1):F0} m from the start of a desert {DesertWorld.WorldRadius:F0} m deep");
+
+        // ---- what a man costs
+        bool dearer = true, allThree = true; int rareFrom = -1; long points = 0, wood = 0, iron = 0, rare = 0; var kinds = new HashSet<int>();
+        DesertIsland.HireCost last = default;
+        for (int c = 0; c < DesertIsland.MaxMen; c++)
+        {
+            var cost = DesertIsland.Cost(c);
+            dearer &= c == 0 || (cost.points > last.points && cost.wood >= last.wood && cost.iron >= last.iron && cost.rare >= last.rare);
+            allThree &= cost.points > 0 && cost.wood > 0 && cost.iron > 0;
+            if (cost.rare > 0) { if (rareFrom < 0) rareFrom = c; kinds.Add(cost.rareKind); }
+            points += cost.points; wood += cost.wood; iron += cost.iron; rare += cost.rare; last = cost;
+        }
+        Check("ISLAND_EVERY_MAN_COSTS_POINTS_AND_MATERIALS", dearer && allThree && rareFrom == 5 && kinds.Count == 3 && DesertIsland.Cost(-4).points == DesertIsland.Cost(0).points,
+            $"the first man {DesertIsland.Cost(0).points} points, {DesertIsland.Cost(0).wood} wood, {DesertIsland.Cost(0).iron} iron; the twelfth {DesertIsland.Cost(11).points} points, {DesertIsland.Cost(11).wood} wood, {DesertIsland.Cost(11).iron} iron and {DesertIsland.Cost(11).rare} of a rare resource; from the {rareFrom + 1}th a rare one is asked; all twelve: {points} points, {wood} wood, {iron} iron, {rare} rare");
+
+        // ---- where the ropes are tied
+        bool apart = true, onEdge = true, onSides = true; float minGap = float.MaxValue;
+        for (int a = 0; a < DesertIsland.MaxMen; a++)
+        {
+            float ax = DesertIsland.AnchorX(a);
+            onEdge &= ax >= DesertIsland.PlateauX0 + DesertIsland.CornerRadius && ax <= DesertIsland.PlateauX1 - DesertIsland.CornerRadius && DesertIsland.OverPlate(ax, DesertIsland.AnchorZ, -1f);
+            onSides &= (a % 2 == 0) == (ax < DesertIsland.RopeX) && Math.Abs(ax - DesertIsland.RopeX) >= DesertIsland.AnchorGap - 1e-4f;
+            for (int b2 = a + 1; b2 < DesertIsland.MaxMen; b2++) { float g = Math.Abs(ax - DesertIsland.AnchorX(b2)); minGap = Math.Min(minGap, g); apart &= g > 1f; }
+        }
+        Check("ISLAND_ROPES_ARE_TIED_APART_AND_CLEAR_OF_THE_CLIMBING_ROPE", apart && onEdge && onSides && minGap >= DesertIsland.AnchorSpacing - 1e-4f,
+            $"twelve cleats on the straight south edge from x {DesertIsland.AnchorX(DesertIsland.MaxMen - 2):F1} to {DesertIsland.AnchorX(DesertIsland.MaxMen - 1):F1}, at least {minGap:F1} m apart, the climbing rope between them with {DesertIsland.AnchorGap:F0} m clear each side");
+
+        // ---- the worlds along the path: the men and the clearance
+        long samples = 0, crossedPlain = 0, crossedShifted = 0; float minSep = float.MaxValue, minClear = float.MaxValue, minClearS = 0f, minClearSeed = 0f, maxShift = 0f;
+        var near = new List<Site>();
+        var sw = Stopwatch.StartNew();
+        int[] worldSeeds = { 1000, 12345, 20261118, 777 };
+        for (int w = 0; w < seeds; w++)
+        {
+            int seed = worldSeeds[w];
+            DesertWorld.Reset(seed);
+            var xs = new float[DesertIsland.MaxMen]; var zs = new float[DesertIsland.MaxMen];
+            for (float s = 0f; s <= DesertIsland.MaxPath; s += step)
+            {
+                for (int k = 0; k < DesertIsland.MaxMen; k++)
+                {
+                    DesertIsland.ManAt(k, s, out xs[k], out zs[k], true);
+                    samples++;
+                    DesertWorld.SitesNear(xs[k], zs[k], 0f, near); if (near.Count > 0) crossedShifted++;
+                    DesertWorld.SitesNear(DesertIsland.AnchorX(k) + DesertIsland.OffsetX, zs[k], 0f, near); if (near.Count > 0) crossedPlain++;
+                    maxShift = Math.Max(maxShift, Math.Abs(xs[k] - (DesertIsland.AnchorX(k) + DesertIsland.OffsetX)));
+                }
+                for (int a = 0; a < DesertIsland.MaxMen; a++)
+                    for (int b2 = a + 1; b2 < DesertIsland.MaxMen; b2++)
+                        minSep = Math.Min(minSep, (float)Math.Sqrt((xs[a] - xs[b2]) * (xs[a] - xs[b2]) + (zs[a] - zs[b2]) * (zs[a] - zs[b2])));
+                // the island over this part of the path: the lowest point of the rock over the highest thing under it
+                for (float lx = DesertIsland.PlateauX0; lx <= DesertIsland.PlateauX1; lx += 12f)
+                    for (float lz = DesertIsland.PlateauZ0; lz <= DesertIsland.PlateauZ1; lz += 12f)
+                    {
+                        if (!DesertIsland.OverPlate(lx, lz)) continue;
+                        DesertIsland.ToWorld(lx, lz, s, out float wx, out float wz);
+                        float top = DesertWorld.Height(wx, wz);
+                        DesertWorld.SitesNear(wx, wz, 0f, near);
+                        for (int q = 0; q < near.Count; q++) top = Math.Max(top, near[q].padY + (near[q].IsTower ? near[q].Height : 12f) + 5f);
+                        float clear = DesertIsland.FloorY + DesertIslandGen.UndersideY(lx, lz, seed) - top;
+                        if (clear < minClear) { minClear = clear; minClearS = s; minClearSeed = seed; }
+                    }
+            }
+        }
+        Check("ISLAND_MEN_KEEP_APART", minSep >= 7.9f, $"{samples / DesertIsland.MaxMen} places along {seeds} paths: the nearest two men are never closer than {minSep:F1} m");
+        Check("ISLAND_MEN_WALK_ROUND_THE_PLACES", crossedShifted * 200L <= samples && crossedShifted < crossedPlain,
+            $"of {samples} steps of men along {seeds} paths {crossedPlain} would stand inside a building on a straight line; moved aside, {crossedShifted} ({crossedShifted * 100.0 / samples:F2}%), at most {maxShift:F0} m to the side");
+        Check("ISLAND_FLIES_OVER_EVERYTHING", minClear >= 20f,
+            $"over {seeds} paths of {DesertIsland.MaxPath / 1000f:F0} km the rock never comes nearer than {minClear:F0} m to the sand, a butte or the top of a tower (worst at {minClearS:F0} m from the start of world {minClearSeed:F0}); the tip hangs {DesertIsland.FloorY - DesertIsland.Thickness:F0} m over the zero of the world, the tallest tower is 76 m [{sw.Elapsed.TotalSeconds:F1} s]");
+
+        // ---- the climbing rope
+        float shortest = float.MaxValue, longest = 0f; bool reaches = true;
+        DesertWorld.Reset(1000);
+        for (float s = 0f; s <= DesertIsland.MaxPath; s += 61f)
+        {
+            DesertIsland.ToWorld(DesertIsland.RopeX, DesertIsland.RopeZ, s, out float rx, out float rz);
+            float g = DesertIsland.RopeGround(rx, rz), len = DesertIsland.RopeLength(g);
+            reaches &= DesertIsland.RopeBottom(g) >= g && DesertIsland.RopeBottom(g) - g < 0.5f && len > DesertIsland.RopeTopHeight && DesertIsland.DeckAlong(g) > 0f && Math.Abs(DesertIsland.DeckAlong(g) - (len - DesertIsland.RopeTopHeight + DesertIsland.DeckY)) < 1e-3f;
+            shortest = Math.Min(shortest, len); longest = Math.Max(longest, len);
+        }
+        Check("ISLAND_ROPE_ALWAYS_REACHES_THE_GROUND", reaches && longest < 260f && shortest > 150f,
+            $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; {longest / 5.8f:F0} s to climb it at a walk, {longest / 11f:F0} s running");
+        float sp = 0f; float timeUp = 0f;
+        while (sp < 5.79f && timeUp < 5f) { sp = DesertIsland.ClimbSpeed(sp, 1f, false, 0.01f); timeUp += 0.01f; }
+        float spStop = sp, tStop = 0f, over = 0f;
+        while (spStop != 0f && tStop < 3f) { spStop = DesertIsland.ClimbSpeed(spStop, 0f, false, 0.01f); tStop += 0.01f; }
+        for (float v = 0f, t = 0f; t < 3f; t += 0.01f) { v = DesertIsland.ClimbSpeed(v, 1f, true, 0.01f); over = Math.Max(over, v); }
+        Check("ISLAND_CLIMB_FOLLOWS_THE_HANDS", DesertIsland.ClimbTarget(1f, false) == 5.8f && DesertIsland.ClimbTarget(1f, true) == 11f && DesertIsland.ClimbTarget(-1f, false) == -9f && DesertIsland.ClimbTarget(-1f, true) == -16f
+            && DesertIsland.ClimbTarget(0.02f, true) == 0f && timeUp < 0.4f && spStop == 0f && tStop < 0.3f && over <= 11f + 1e-4f,
+            $"up 5.8 m/s (11 running), down 9 (16), still when the hands let go; full speed in {timeUp:F2} s, a stop in {tStop:F2} s");
+        float sx0, sz0, sx1, sz1;
+        DesertIsland.RopeSway(1f, 3.1f, 0f, out sx0, out sz0); DesertIsland.RopeSway(0f, 3.1f, 4f, out sx1, out sz1);
+        DesertIsland.RopeSway(1f, 3.1f, 4.4f, out float fx, out float fz);
+        Check("ISLAND_ROPE_SWAYS_FROM_THE_FOOT_AND_TRAILS", sx1 == 0f && sz1 == 0f && Math.Abs(sx0) < 1.2f && Math.Abs(sz0) < 1.2f && fz - sz0 > 0.5f && Math.Abs(fz) < 3f,
+            $"the pulley never moves, the foot sways by less than {Math.Max(Math.Abs(sx0), Math.Abs(sz0)):F2} m and trails {fz - sz0:F2} m behind at 4.4 m/s");
+
+        // ---- what the island holds
+        Check("ISLAND_CARRIES_THE_PLATEAU_AND_THE_JETTY",
+            DesertIsland.OverPlate(DesertIsland.PlateauCentreX, DesertIsland.PlateauCentreZ) && DesertIsland.OverPlate(DesertIsland.JettyX, DesertIsland.JettyEndZ + 0.5f)
+            && !DesertIsland.OverPlate(DesertIsland.JettyX, DesertIsland.JettyEndZ - 3f) && !DesertIsland.OverPlate(DesertIsland.PlateauX0 + 1f, DesertIsland.PlateauZ0 + 1f)
+            && !DesertIsland.OverPlate(DesertIsland.JettyX + DesertIsland.JettyHalfWidth + 2f, DesertIsland.PlateauZ0 - 3f)
+            && DesertIsland.Carries(23f, 1.7f, 30f) && !DesertIsland.Carries(23f, 100f, 30f) && !DesertIsland.Carries(23f, -40f, 30f) && !DesertIsland.Carries(300f, 1f, 30f)
+            && DesertIsland.Sanctuary(23f, 5f, 30f) && DesertIsland.Sanctuary(DesertIsland.PlateauX1 + 8f, 5f, 30f) && !DesertIsland.Sanctuary(DesertIsland.PlateauX1 + 30f, 5f, 30f),
+            "the plateau, the jetty and 60 m of air over them are carried; the corner that the rock cuts, the sky beside the jetty and everything 40 m under are not");
+        Check("ISLAND_SPAWN_IS_ON_THE_CHURCHYARD", DesertIsland.OverPlate(DesertIsland.SpawnX, DesertIsland.SpawnZ, -10f) && DesertIsland.SpawnX >= HubPlan.StairX0 && DesertIsland.SpawnX <= HubPlan.StairX1 + 1f
+            && DesertIsland.RopeX >= HubPlan.StairX0 && DesertIsland.RopeX <= HubPlan.StairX1 && DesertIsland.LandingZ > DesertIsland.JettyEndZ && DesertIsland.RopeZ < DesertIsland.JettyEndZ,
+            $"born at ({DesertIsland.SpawnX:F0}, {DesertIsland.SpawnZ:F1}) on the churchyard, the jetty and the rope on the axis of the gate (x {DesertIsland.RopeX:F0}), the rope {DesertIsland.JettyEndZ - DesertIsland.RopeZ:F1} m past the end of the jetty");
+
+        // ---- the rock
+        var body = DesertIslandGen.Build(1000);
+        var again = DesertIslandGen.Build(1000);
+        var other = DesertIslandGen.Build(12345);
+        bool same = body.VertexCount == again.VertexCount, differs = false, inside = true, below = true;
+        for (int i = 0; same && i < body.VertexCount; i++) same &= body.x[i] == again.x[i] && body.y[i] == again.y[i] && body.z[i] == again.z[i];
+        for (int i = 0; i < body.VertexCount; i++)
+        {
+            differs |= body.y[i] != other.y[i];
+            inside &= DesertIsland.OverPlate(body.x[i], body.z[i], 0.02f);
+            below &= body.y[i] <= DesertIsland.DeckY + 1e-4f;
+        }
+        string closed = BodyProblem(body, out double volume, out int openEdges, out int tooMany);
+        Check("ISLAND_BODY_IS_A_CLOSED_SOLID", closed == null && volume > 100000.0, closed ?? $"{body.VertexCount} vertices, {body.TriangleCount} triangles, every edge shared by two faces turned the right way, {volume / 1000.0:F0} thousand cubic metres of rock");
+        Check("ISLAND_BODY_FOLLOWS_THE_OUTLINE_AND_THE_TIP", inside && below && Math.Abs(body.LowestY - (DesertIsland.DeckY - DesertIsland.Thickness)) < 1e-3f,
+            $"no vertex outside the plateau or over the deck; the lowest point is {body.LowestY:F1} m (deck {DesertIsland.DeckY:F2}, thickness {DesertIsland.Thickness:F0})");
+        Check("ISLAND_BODY_COMES_FROM_THE_SEED", same && differs, "the same world builds the same rock, another world another");
+        // the alpha of the vertices is the amount of paving (the shader draws slabs where it is high and the face looks up): the middle of the deck is all paving, the rim is turf and bare earth, the rock none
+        int around = DesertIslandGen.Around, deckRings = DesertIslandGen.DeckRings, deckEnd = 1 + deckRings * around;
+        bool pavedInside = body.a[0] == 1f, bareRock = true; double rim = 0.0;
+        for (int i = 1; i < deckEnd; i++)
+        {
+            int ring = (i - 1) / around;
+            if (ring <= 1) pavedInside &= body.a[i] == 1f;
+            if (ring == deckRings - 1) rim += body.a[i];
+        }
+        for (int i = deckEnd; i < body.VertexCount; i++) bareRock &= body.a[i] == 0f;
+        rim /= around;
+        Check("ISLAND_DECK_IS_PAVED_INSIDE_AND_THE_ROCK_IS_BARE", pavedInside && bareRock && rim < 0.5,
+            $"the middle of the deck and its two inner rings are all paving, the outer ring is {rim * 100.0:F0}% paving (turf and bare earth at the edge), the lip, the underside and the tip none");
+    }
+
+    /// <summary>Is the body a closed, outward-facing solid? Welded by position (the lip and the deck share their edge with separate vertices to keep it sharp): every directed edge must have its reverse
+    /// exactly once. Null when it is; the problem otherwise. 'volume' is the signed volume (positive: the faces point outwards).</summary>
+    static string BodyProblem(DesertIslandGen.Body body, out double volume, out int open, out int many)
+    {
+        var ids = new Dictionary<(long, long, long), int>();
+        var weld = new int[body.VertexCount];
+        for (int i = 0; i < body.VertexCount; i++)
+        {
+            var key = ((long)Math.Round(body.x[i] * 1000.0), (long)Math.Round(body.y[i] * 1000.0), (long)Math.Round(body.z[i] * 1000.0));
+            if (!ids.TryGetValue(key, out int id)) { id = ids.Count; ids[key] = id; }
+            weld[i] = id;
+        }
+        var edges = new Dictionary<(int, int), int>();
+        volume = 0.0; open = 0; many = 0; int degenerate = 0;
+        for (int t = 0; t < body.tris.Length; t += 3)
+        {
+            int a = body.tris[t], b = body.tris[t + 1], c = body.tris[t + 2];
+            int[] w = { weld[a], weld[b], weld[c] };
+            if (w[0] == w[1] || w[1] == w[2] || w[2] == w[0]) { degenerate++; continue; }
+            for (int e = 0; e < 3; e++) { var edge = (w[e], w[(e + 1) % 3]); edges[edge] = edges.TryGetValue(edge, out int n) ? n + 1 : 1; }
+            double ax = body.x[a], ay = body.y[a], az = body.z[a], bx = body.x[b], by = body.y[b], bz = body.z[b], cx = body.x[c], cy = body.y[c], cz = body.z[c];
+            volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6.0;
+        }
+        foreach (var kv in edges)
+        {
+            if (kv.Value > 1) many++;
+            if (!edges.ContainsKey((kv.Key.Item2, kv.Key.Item1))) open++;
+        }
+        if (open > 0 || many > 0 || degenerate > 0) return $"{open} edges without a partner, {many} edges used twice the same way, {degenerate} flat triangles";
+        if (volume <= 0.0) return $"the faces point inwards (signed volume {volume:F0})";
+        return null;
     }
 
     static void Grapple()

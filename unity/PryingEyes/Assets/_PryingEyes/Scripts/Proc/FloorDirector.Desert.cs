@@ -25,6 +25,8 @@ namespace PryingEyes.Proc
             SetInvulnerable(true);
             FadeAll(1f);
             DesertMode.Begin(runSeed);
+            // la cattedrale e' un'isola volante, tirata dagli uomini che si assoldano (Scripts/Deserto/DesertIslandBody.cs); con -noisola, e in cooperativa in rete (l'isola non e' ancora sincronizzata), resta sulla sabbia
+            if (DesertIslandBody.Wanted) DesertIslandBody.Create(DesertMode.Seed);
             Coop.OnFloorStart(0);          // cooperativa: l'ospite annuncia il deserto (la prima epoca), l'ospitato si prepara a dire che ha costruito il suo
             // il bottino va subito nel magazzino (la spedizione resta aperta finche' non si torna al menu) e non ci sono rifornimenti da portare;
             // nello schermo condiviso ogni posto comincia la sua, con la cattedrale e il magazzino del suo personaggio
@@ -37,7 +39,9 @@ namespace PryingEyes.Proc
                 if (Seats.All[i].camera != null) sky.AttachExtra(Seats.All[i].camera);      // ogni posto ha il suo sfondo e la sua cupola (DesertSky)
             Desert = DesertDirector.Create(gm.player.transform, terrain);
             yield return null;
-            yield return GoToHub(null, true, null, 0f, "IL DESERTO", "Scendi la scalinata: là fuori il giorno è appena cominciato.");
+            yield return GoToHub(null, true, null, 0f, "IL DESERTO", DesertIslandBody.Active
+                ? "La cattedrale vola: assolda uomini che la tirino, e scendi dal molo con la corda."
+                : "Scendi la scalinata: là fuori il giorno è appena cominciato.");
         }
 
         /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi. L'arrivo e' ai piedi della scalinata; uscendo da un
@@ -90,7 +94,14 @@ namespace PryingEyes.Proc
             string where = Desert != null ? Desert.WhereText() : "";
             Vector3 p = gm != null && gm.player != null ? gm.player.transform.position : Vector3.zero;
             var biome = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
-            string route = DesertWorld.DistToCathedral(p.x, p.z) < 125f ?
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            string route;
+            if (isl != null)
+                route = isl.Carries(p)
+                    ? isl.StatusText() + "  ·  la campana assolda un uomo, la leva li ferma, la corda dal molo scende a terra"
+                    : "La corda dell'isola pende dal suo molo: afferrala e sali";
+            else
+                route = DesertWorld.DistToCathedral(p.x, p.z) < 125f ?
                 "A est la foresta, a nord i ghiacci, a ovest le praterie" :
                 "I boss stanno nelle catacombe e nei dungeon, le torri hanno i tesori rari; i libri e le armi buone stanno nella cattedrale";
             string land = biome == Biome.Desert ? "" : "  ·  " + DesertMode.BiomeName(biome);
@@ -104,13 +115,14 @@ namespace PryingEyes.Proc
             var pl = gm.player;
             Vector3 p = pl.transform.position;
             safeTA[si] -= dt;
-            if (safeTA[si] <= 0f && pl.GetComponent<CharacterController>().isGrounded)
+            // a place on the flying island is not kept: the island is somewhere else a moment later (its own spawn is the way back)
+            if (safeTA[si] <= 0f && pl.GetComponent<CharacterController>().isGrounded && !DesertIslandBody.LocalIfOn(p).HasValue)
             {
                 lastSafeA[si] = p; haveSafeA[si] = true; safeTA[si] = 0.5f;
             }
             float limit = DesertWorld.Height(p.x, p.z) - 32f;
             if (p.y > limit) return;
-            Vector3 back = haveSafeA[si] ? lastSafeA[si] + Vector3.up * 0.1f : new Vector3(18f, 0.1f, 2.2f);
+            Vector3 back = haveSafeA[si] ? lastSafeA[si] + Vector3.up * 0.1f : DesertIslandBody.Active ? DesertIslandBody.I.SpawnWorld() + Vector3.up * 0.04f : new Vector3(18f, 0.1f, 2.2f);
             statFalls++;
             Debug.LogWarning($"[PryingEyes] CADUTA: giocatore a y={p.y:F0} in ({p.x:F1},{p.z:F1}), lo riporto a ({back.x:F1},{back.y:F1},{back.z:F1})");
             pl.Teleport(back);
@@ -124,6 +136,7 @@ namespace PryingEyes.Proc
             DesertNav.Clear();
             if (DesertTerrain.I != null) Destroy(DesertTerrain.I.gameObject);
             if (DesertSky.I != null) Destroy(DesertSky.I.gameObject);
+            if (DesertIslandBody.I != null) Destroy(DesertIslandBody.I.gameObject);
             DesertMode.End();
         }
     }

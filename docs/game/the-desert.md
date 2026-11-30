@@ -21,6 +21,10 @@ see "Co-op, the minimap and the way home (0.9.1)" below.
 On 22 November 2026 the player asked for the nine bikes of the track mode in the desert too, with an open-air garage where the bikes they buy stand, and for a menu on **Select** with five pages (the map, the upgrades
 of the books, the spells, a made-up web page inside the game, *Bozzo Moto Store*, where the bikes are bought, and the camera settings): see "The garage and Bozzo Moto Store" and "The Select menu" below (planned for 0.10.3, not released yet).
 
+On 29 November 2026 the player asked for **the cathedral to be a giant flying island**, far over the towers, that moves only when hired men pull it with ropes from the ground (each man costs points and
+materials, and there are none at the start), with a rope that always hangs to the ground as the only way back up: see [the flying island](flying-island.md). In a game played alone or in split screen the cathedral described below
+has no stairs and no plinth, because its rock hangs in the air; the stairs are the ones of `-noisola` (the flag that keeps the cathedral on the sand) and of the co-op over the network, where the island is not synchronised yet.
+
 This page says how it plays, what is found where, how the world is made, the code, the decisions that were left to the developer, and what is
 verified. The cathedral, the works, the resources and the satchel are those of [cathedral-and-catacombs.md](cathedral-and-catacombs.md); the
 rooms are those of the floors ([tower.md](tower.md)).
@@ -718,9 +722,10 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 | `Deserto/HUD.DesertHub.cs`, `HUD.DesertHub.Map.cs`, `HUD.DesertHub.Books.cs`, `HUD.DesertHub.Store.cs`, `HUD.DesertHub.Camera.cs`, `HUD.DesertHub.Cheats.cs` | The Select menu: the panel, its navigation bar and the one input of keyboard, mouse and pad; the six pages (map, books, spells, Bozzo Moto Store, camera, cheats). |
 | `Deserto/DesertCathedral.cs`, `Proc/RoomKits.HubDeserto.cs`, `Rules/Plan/HubPlan.cs` | The cathedral in the desert: plinth and stair (one stone mesh, physics in hidden boxes), the two braziers (a bowl, three legs and a ring in one mesh, `BrazierMesh`, built with `DesertLathe`) with their fire (`BrazierFire`), the two banners of the stair and those of the towers (`DesertBanner`), the lamp posts (`DesertLamps`) and the awnings, drapes and counters of the stalls (`DesertAwning`), the armoury and its prices, the places of the two works. |
 | `Proc/FloorDirector.Desert.cs`, `FloorDirector.Catacombe.cs` | Starting the game, the wait for the ground, the HUD and the objective, the fall guard, what a rebuilt cathedral must not wipe. |
+| `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs`, `Deserto/DesertIslandBody*.cs`, `IslandMesh.cs`, `PlayerController.Rope.cs` | The flying island: its pure rules and the shape of its rock, the body that moves and carries the cathedral and the players, the men with their ropes, the bell, the lever and the climbing rope. See [the flying island](flying-island.md). |
 | `Proc/FloorDirector.Dungeon.cs`, `Deserto/DungeonGate.cs` | The dungeons: the gate that warns and lets in, the desert put away and rebuilt (`DesertMode.Suspend` / `Resume`), the three levels of a branch, the door that opens on the boss, the reward and death. |
 | `GameMenu.Mode.cs` | The choice *Standard* / *Il deserto*. |
-| `DesertTest.cs`, `DesertTest.Moto.cs`, `DesertTest.MotoFire.cs`, `DesertTest.MotoDetails.cs`, `DesertTest.Tracks.cs`, `DesertTest.MotoEnemies.cs`, `DesertTest.MotoRoadkill.cs`, `DesertTest.MotoFlat.cs`, `DesertTest.StairsAudit.cs`, `DesertTest.Shadows.cs`, `DesertTest.Sites.cs`, `DesertTest.Lights.cs`, `DesertTest.Garage.cs`, `DesertTest.Dungeon.cs`, `SplitDesertTest.cs` | The in-game check (below), its `moto`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `garage`, `menu`, `negozio`, `cabina` and `dungeon` phases and the one of the split screen. |
+| `DesertTest.cs`, `DesertTest.Moto.cs`, `DesertTest.MotoFire.cs`, `DesertTest.MotoDetails.cs`, `DesertTest.Tracks.cs`, `DesertTest.MotoEnemies.cs`, `DesertTest.MotoRoadkill.cs`, `DesertTest.MotoFlat.cs`, `DesertTest.StairsAudit.cs`, `DesertTest.Shadows.cs`, `DesertTest.Sites.cs`, `DesertTest.Lights.cs`, `DesertTest.Garage.cs`, `DesertTest.Dungeon.cs`, `DesertTest.Island.cs`, `SplitDesertTest.cs` | The in-game check (below), its `moto`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `garage`, `menu`, `negozio`, `cabina`, `dungeon` and `isola` phases and the one of the split screen. |
 
 Changes elsewhere: `Stealth.Enabled` is off in the desert (no stealth: see `Enemy.Desert.cs`), `Enemy.FloorDirectorCeiling` and `MoveFlying` follow the ground, `WallBuy` has free
 panels, `Catacombe.OnKill` takes the branch of a drop from the place, the standard gates of the descent are not built, `HUD` has a shade at the top
@@ -735,6 +740,8 @@ uses behaves as in the standard game, and `DesertMode.Alive` (active or put away
 
 Said here so they can be changed.
 
+- **The cathedral flies** (29 November): alone and in split screen it hangs 208 m over the sand on a rock that moves only when hired men pull it, and the way down is a rope; the cathedral on the sand with its stairs stays for `-noisola` and for the co-op
+  over the network (the island is not synchronised there). Every number and every choice is in [flying-island.md](flying-island.md).
 - **The boss's reward** is the existing trophy of its branch (`Fabbrica.Trofeo`), banked at once: a branch is drawn by the place.
 - **A dungeon is the standard floors of a branch, not a new kind of level** (28 November): waves, areas to buy, doors, the Library and the boss would have had to be built a second time inside a loaded place; instead
   the desert is put away at the gate and the floors the standard game already has are played (`FloorDirector.Dungeon.cs`). The price is a cut: a fade to black at the gate and another on the way out, and the world is rebuilt
@@ -788,9 +795,13 @@ Said here so they can be changed.
 
 ## How to check
 
+Since 29 November 2026 a game of the desert has the flying island unless `-noisola` is on the command line, and every phase below except `isola` and `dungeon` was written for the cathedral on the sand: give them `-noisola`
+(`tools/player_tests.json` does, for the suites it lists). The phases that do not use the cathedral (`parkour`, `varieta`, `soak`, the photographs) mostly do not care, but the test warns at the arrival when a run has the island and asks for the sand.
+
 ```powershell
 dotnet run --project tools/desertlab -c Release            # the pure code, no Unity (a few seconds once built); add -- --quick for fewer samples
-& $exe -batchmode -nographics -autotest -desertotest -seed 1000        # the real game, from the cathedral
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -noisola   # the real game, from the cathedral on the sand (the phases below were written for it; `-noisola` keeps it there)
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola   # the flying island (flying-island.md): the start, the rope both ways, the men and their prices, the lever, the works
 & $exe -batchmode -autotest -desertotest -desertshots -seed 1000       # the same with a window and the photos of hotel_build/deserto
 & $exe -batchmode -autotest -desertotest -desertonly varieta -desertshots -seed 1000   # one of the long phases (below): soak, varieta or prestazioni
 & $exe -batchmode -autotest -desertotest -desertonly parkour -desertshots -seed 1000  # wall leaps, the hurried climb, window entry, roof stairs, wingsuit and its landing

@@ -168,6 +168,7 @@ namespace PryingEyes.Deserto
             var seats = Seats.All.ToArray();
 
             yield return Arrival(seats);
+            yield return IslandMoves(seats);
             yield return Bikes(seats);
             yield return FarSeat(seats);
             yield return Loot(seats);
@@ -209,8 +210,43 @@ namespace PryingEyes.Deserto
             Check("tutti i posti nascono in cima alla scalinata, uno accanto all'altro", home && minGap > 0.2f, $"il minimo tra due posti {minGap:F2} m");
             bool alive = true; foreach (var s in seats) alive &= s.player.alive;
             Check("tutti i giocatori sono vivi e a terra", alive && Grounded(seats[0]));
-            for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("Torri e catacombe"), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown : "senza HUD");
+            if (DesertIslandBody.Active)
+            {
+                bool onIsland = true;
+                foreach (var s in seats) onIsland &= DesertIslandBody.I.Carries(Pos(s));
+                Check("con l'isola volante ogni posto nasce sul suo sagrato (lassu', non sulla sabbia)", onIsland, $"altezza dei posti: {string.Join(", ", System.Linq.Enumerable.Select(seats, s => Pos(s).y.ToString("F0")))} m");
+            }
+            // the second line of the objective: the state of the ropes on the flying island, the advice for the way out on the sand (the words are those of DesertObjective)
+            string hint = DesertIslandBody.Active ? "alle corde" : "foresta";
+            for (int i = 0; i < n; i++) Check($"il posto {i + 1} ha il suo HUD con l'obiettivo del deserto", seats[i].hud != null && seats[i].hud.DesertObjectiveShown.Contains("\n") && seats[i].hud.DesertObjectiveShown.Contains(hint), seats[i].hud != null ? seats[i].hud.DesertObjectiveShown.Replace("\n", " / ") : "senza HUD");
             yield return null;
+        }
+
+        /// <summary>Con l'isola volante: si assolda un uomo e l'isola parte con sopra tutti i posti (DesertIslandBody.CarryEveryone muove ognuno del passo dell'isola).</summary>
+        IEnumerator IslandMoves(Seat[] seats)
+        {
+            if (!DesertIslandBody.Active) yield break;
+            Debug.Log("[PryingEyes] splitdesertotest --- l'isola con i posti sopra");
+            var isl = DesertIslandBody.I;
+            var cost = isl.NextCost;
+            Fabbrica.Banca.Deposit(DesertIslandBody.Materials(cost));
+            GameManager.I.score = cost.points + 7;
+            var before = new Vector3[seats.Length];
+            for (int i = 0; i < seats.Length; i++) before[i] = Pos(seats[i]);
+            Vector3 island0 = isl.Position;
+            var result = isl.TryHire(out _);
+            Check("l'isola assolda il primo uomo (punti e materiali)", result == DesertIslandBody.HireResult.Hired && isl.Men == 1, result.ToString());
+            yield return WaitFor(() => Flat(isl.Position, island0) > 1.5f, 25f);
+            float moved = Flat(isl.Position, island0);
+            bool all = moved > 1.5f;
+            string text = $"l'isola e' andata di {moved:F1} m;";
+            for (int i = 0; i < seats.Length; i++)
+            {
+                float d = Flat(Pos(seats[i]), before[i]);
+                all &= Mathf.Abs(d - moved) < 0.4f && isl.Carries(Pos(seats[i]));
+                text += $" posto {i + 1}: {d:F1} m;";
+            }
+            Check("l'isola si muove con tutti i posti che ci sono sopra (ognuno fa la sua strada insieme a lei)", all, text);
         }
 
         /// <summary>L'avatar (il corpo che vedono gli altri posti) di un posto.</summary>
@@ -420,8 +456,10 @@ namespace PryingEyes.Deserto
             string t0 = seats[0].hud.DesertObjectiveShown, t1 = seats[1].hud.DesertObjectiveShown;
             Debug.Log("[PryingEyes] splitdesertotest: obiettivo posto 1: " + t0.Replace("\n", " / "));
             Debug.Log("[PryingEyes] splitdesertotest: obiettivo posto 2: " + t1.Replace("\n", " / "));
-            Check("l'obiettivo del posto 2 dice la strada di casa (e' lontano)", t1.Contains("cattedrale a"));
-            Check("l'obiettivo del posto 1 non la dice (e' alla cattedrale)", !t0.Contains("cattedrale a"));
+            // the way home: the cathedral on the sand, or (with the flying island) the rope that hangs from it
+            string home = DesertIslandBody.Active ? "la corda dell'isola a" : "cattedrale a";
+            Check("l'obiettivo del posto 2 dice la strada di casa (e' lontano)", t1.Contains(home));
+            Check("l'obiettivo del posto 1 non la dice (e' alla cattedrale)", !t0.Contains(home) && !t0.Contains("cattedrale a"));
             Check("i due obiettivi sono diversi", t0 != t1);
             Check("e' una riga d'orario seguita dal luogo vicino al posto 2", farSite == null || t1.Contains(" m"));
         }

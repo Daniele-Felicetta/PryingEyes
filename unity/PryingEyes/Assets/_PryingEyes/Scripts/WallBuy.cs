@@ -55,6 +55,10 @@ namespace PryingEyes
             st.lastCamera = null;
         }
 
+        /// <summary>While set, every panel that Place makes is also added to this list: the flying island's cathedral is built at the origin and then docked on the island, and its panels (made
+        /// without a parent) must go with it (Scripts/Deserto/DesertIslandBody.cs).</summary>
+        public static List<WallBuy> Capture;
+
         /// <summary>Toglie solo i pannelli senza padre (quelli di una cattedrale che si rifa'): nel deserto i pannelli dei luoghi sono figli del luogo.</summary>
         public static void ClearUnparented()
         {
@@ -139,6 +143,7 @@ namespace PryingEyes
             wb.glow = light;
             wb.freeFind = free;
             all.Add(wb);
+            Capture?.Add(wb);
             return wb;
         }
 

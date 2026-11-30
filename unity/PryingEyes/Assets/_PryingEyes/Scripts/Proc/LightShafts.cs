@@ -161,7 +161,8 @@ namespace PryingEyes.Proc
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.005f, 0.03f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.02f);
             main.maxParticles = 50;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            // the motes stay in the air where they are... unless the cathedral is carried by the flying island: its air goes with it
+            main.simulationSpace = Deserto.DesertIslandBody.Active ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0f;
             main.playOnAwake = false;
             var em = ps.emission;

@@ -21,11 +21,30 @@ namespace PryingEyes.Deserto
             return (m < 300f ? Mathf.RoundToInt(m / 10f) * 10 : Mathf.RoundToInt(m / 50f) * 50) + " m";
         }
 
-        /// <summary>Distanza (m dal perimetro) e angolo (gradi, positivo a destra di dove guarda) della cattedrale visti da chi sta in 'p' e guarda lungo 'look'.</summary>
+        /// <summary>Dov'e' casa per chi sta in 'from' (metri sul piano): la cattedrale sulla sabbia; con l'isola volante, l'isola stessa per chi e' sopra e, per chi e' a terra, il piede della sua corda
+        /// (la strada per salire).</summary>
+        public static void Centre(Vector3 from, out float x, out float z)
+        {
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            if (isl != null)
+            {
+                Vector3 c = isl.Carries(from) ? isl.WorldOf(new Vector3(DesertIsland.PlateauCentreX, 0f, DesertIsland.PlateauCentreZ)) : isl.RopeFoot;
+                x = c.x; z = c.z;
+                return;
+            }
+            DesertWorld.CathedralCentre(out x, out z);
+        }
+
+        /// <summary>Con l'isola volante: la freccia punta al piede della corda e porta il suo nome.</summary>
+        public static string Name => DesertIslandBody.Active ? "corda dell'isola" : "cattedrale";
+
+        /// <summary>Distanza (m dal perimetro) e angolo (gradi, positivo a destra di dove guarda) della cattedrale visti da chi sta in 'p' e guarda lungo 'look'. Con l'isola volante: dal piede della
+        /// corda (zero per chi e' sull'isola).</summary>
         public static void Bearing(Vector3 p, Vector3 look, out float distance, out float relDegrees)
         {
-            distance = DesertWorld.DistToCathedral(p.x, p.z);
-            DesertWorld.CathedralCentre(out float cx, out float cz);
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            Centre(p, out float cx, out float cz);
+            distance = isl != null ? (isl.Carries(p) ? 0f : Mathf.Sqrt((cx - p.x) * (cx - p.x) + (cz - p.z) * (cz - p.z))) : DesertWorld.DistToCathedral(p.x, p.z);
             var to = new Vector3(cx - p.x, 0f, cz - p.z);
             look.y = 0f;
             relDegrees = look.sqrMagnitude > 0.001f && to.sqrMagnitude > 0.01f ? Vector3.SignedAngle(look.normalized, to.normalized, Vector3.up) : 0f;
@@ -39,7 +58,7 @@ namespace PryingEyes.Deserto
             Bearing(p, pl.cam != null ? pl.cam.forward : Vector3.forward, out float d, out float rel);
             bool show = pl.alive && !pl.Downed && d >= ShowFrom && (fd == null || !fd.transitioning);
             if (!show) { hud.SetGuideArrow(false, 0f, d, "", Gold); return; }
-            hud.SetGuideArrow(true, rel, d, "cattedrale  ·  " + Distance(d), Gold);
+            hud.SetGuideArrow(true, rel, d, Name + "  ·  " + Distance(d), Gold);
         }
     }
 }

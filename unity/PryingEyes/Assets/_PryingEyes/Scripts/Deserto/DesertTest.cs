@@ -310,6 +310,7 @@ namespace PryingEyes.Deserto
             if (Wants("boss")) yield return Phase("boss", Boss());
             if (Wants("catacomba")) yield return Phase("catacomba", Catacomb());
             if (Explicit("dungeon")) yield return Phase("dungeon", DungeonPhase());
+            if (Explicit("isola")) yield return Phase("isola volante", Island());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());
@@ -381,11 +382,20 @@ namespace PryingEyes.Deserto
             var below = new Vector3(18f, 0f, -12f);
             Check("la sabbia e la navmesh ai piedi della scalinata sono pronte", DesertTerrain.I != null && DesertTerrain.I.Ready(below, 45f) && DesertNav.ReadyAround(below, 40f));
             Check("l'opera dei libri e della consacrazione e' attiva solo nel deserto", Opere.IncludeDesert);
+            // con l'isola volante la cattedrale e' lassu': i suoi metri sono quelli dell'isola (le fasi scritte prima dell'isola girano con -noisola, la cattedrale sulla sabbia)
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            if (isl != null && !Explicit("isola") && !Explicit("dungeon")) Debug.LogWarning("[PryingEyes] desertotest: la partita ha l'isola volante, e le fasi scritte prima si aspettano la cattedrale sulla sabbia: serve -noisola (tools/player_tests.json lo da')");
             var p = gm.player.transform.position;
-            Check("si nasce sul sagrato, al piano della chiesa", Mathf.Abs(p.y) < 0.6f && DesertWorld.DistToCathedral(p.x, p.z) < 0.5f, p.ToString("F1"));
+            Vector3 q = isl != null ? isl.LocalOf(p) : p;
+            Check("si nasce sul sagrato, al piano della chiesa", Mathf.Abs(q.y) < 0.6f && DesertWorld.DistToCathedral(q.x, q.z) < 0.5f, p.ToString("F1"));
             // solo dentro la cattedrale: la guardia di un luogo vicino (una e' nata a 46 m a sud della scalinata) puo' nascere proprio in questo istante, e non e' un nemico nella cattedrale
             int inChurch = 0;
-            foreach (var en in Enemy.All) if (en != null && DesertWorld.DistToCathedral(en.transform.position.x, en.transform.position.z) < 0.5f) inChurch++;
+            foreach (var en in Enemy.All)
+            {
+                if (en == null) continue;
+                Vector3 e = isl != null ? isl.LocalOf(en.transform.position) : en.transform.position;
+                if ((isl == null || Mathf.Abs(e.y) < 30f) && DesertWorld.DistToCathedral(e.x, e.z) < 0.5f) inChurch++;
+            }
             Check("nessun nemico nella cattedrale", inChurch == 0 || Dd == null, inChurch + " nemici dentro, " + Enemy.All.Count + " in tutto");
             Shot("01_arrivo");
         }
@@ -570,18 +580,44 @@ namespace PryingEyes.Deserto
             if (spots.Count == 0) spots.Add(new Vector3(target.x, floorY, target.z - 1.3f));
             // il primo posto da cui F sceglie proprio questa cosa: un leggio piu' vicino all'occhio la puo' rubare (e' successo una volta, al cantiere delle volte, in una serie di giri tutti uguali), come a un giocatore, che si sposterebbe
             bool selected = false;
-            foreach (var from in spots)
+            int picked = -1;
+            var why = new System.Text.StringBuilder();
+            // con -autotest il giocatore si volta verso il nemico piu' vicino (e gira da solo senza) se lo sguardo non e' tenuto: un monaco che lo caccia al cancello gli toglieva la mira (-desertonly dungeon, una prova su due)
+            bool heldLook = PlayerController.holdLook;
+            PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
+            for (int k = 0; k < spots.Count; k++)
             {
-                pl.Teleport(from);
+                pl.Teleport(spots[k]);
                 yield return null;
                 Face(target);
                 yield return new WaitForSeconds(0.15f);
                 selected = Interact.Tick(pl.cam) && Interact.Current == it;
-                if (selected) break;
+                if (selected) { picked = k; break; }
+                why.Append($" [posto {k + 1}, il giocatore a {pl.transform.position:F1} invece di {spots[k]:F1}: {WhyNotSelected(it, pl.cam)}]");
             }
-            Check(what + ": si guarda e si usa con F", selected, selected ? "" : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"} da tutti i {spots.Count} posti provati");
+            Check(what + ": si guarda e si usa con F", selected, selected ? (picked > 0 ? $"dal posto {picked + 1} di {spots.Count}" : "") : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"} da tutti i {spots.Count} posti provati:{why}");
+            PlayerController.holdLook = heldLook;
             if (selected) Interact.TryUse(); else it.Use();
             yield return new WaitForSeconds(0.2f);
+        }
+
+        /// <summary>Perche' F non sceglierebbe 'it' da dove sta la camera (Interact.Selectable): troppo lontano, non guardato abbastanza, o qualcosa in mezzo. Serve a chi legge una prova rossa.</summary>
+        static string WhyNotSelected(IInteract it, Transform cam)
+        {
+            if (cam == null) return "nessuna camera";
+            if (it.Prompt == null) return "la cosa non ha scritta";
+            Vector3 to = it.Point - cam.position;
+            float d = to.magnitude;
+            Vector3 dir = to / Mathf.Max(d, 0.001f);
+            string why = $"la camera a {cam.position:F1}, a {d:F1} m (si sceglie entro {it.Radius:F1}), mira {Vector3.Dot(cam.forward, dir):F2} (almeno 0,60)";
+            var owner = (it as Component)?.transform;
+            if (Physics.Raycast(cam.position, dir, out var hit, d, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) && !(owner != null && (hit.transform == owner || hit.transform.IsChildOf(owner))))
+            {
+                string path = hit.collider.name;
+                for (var t = hit.collider.transform.parent; t != null && path.Length < 90; t = t.parent) path = t.name + "/" + path;
+                why += $", in mezzo {path} a {hit.distance:F1} m (in {hit.point:F1}, i limiti {hit.collider.bounds.center:F1} e {hit.collider.bounds.size:F1})";
+            }
+            return why;
         }
 
         /// <summary>Costruisce un'opera con le sue risorse, dal suo cantiere e con F; aspetta che la cattedrale si rifaccia.</summary>

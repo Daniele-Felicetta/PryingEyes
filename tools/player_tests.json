@@ -212,7 +212,7 @@
       "name": "desertmantletest",
       "label": "mantletest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/MantleTest.cs",
-      "args": ["-batchmode", "-nographics", "-autotest", "-nofire", "-noenemies", "-mantletest", "-seed", "1000", "-deserto"],
+      "args": ["-batchmode", "-nographics", "-autotest", "-nofire", "-noenemies", "-mantletest", "-seed", "1000", "-deserto", "-noisola"],
       "mode": "desert",
       "timeout": 180,
       "needs": ["runtime"],
@@ -438,7 +438,7 @@
     {
       "name": "desertotest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
-      "args": ["-batchmode", "-nographics", "-autotest", "-desertotest", "-seed", "1000"],
+      "args": ["-batchmode", "-nographics", "-autotest", "-desertotest", "-seed", "1000", "-noisola"],
       "mode": "desert",
       "timeout": 900,
       "needs": ["runtime"],
@@ -447,10 +447,21 @@
       "page": "docs/game/the-desert.md"
     },
     {
+      "name": "desertisola",
+      "label": "desertotest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
+      "args": ["-batchmode", "-nographics", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "isola"],
+      "mode": "desert",
+      "timeout": 600,
+      "needs": ["runtime"],
+      "hazards": [],
+      "page": "docs/game/flying-island.md"
+    },
+    {
       "name": "shadow-audit",
       "label": "desertotest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
-      "args": ["-batchmode", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "shadow-audit"],
+      "args": ["-batchmode", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "shadow-audit", "-noisola"],
       "mode": "desert",
       "timeout": 240,
       "needs": ["runtime", "gpu"],

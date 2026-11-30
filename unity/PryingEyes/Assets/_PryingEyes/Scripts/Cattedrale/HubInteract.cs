@@ -12,7 +12,9 @@ namespace PryingEyes.Cattedrale
     {
         public Vector3 point;
         public float radius = 2.2f;
-        public Vector3 Point => point;
+        /// <summary>Where it is used, in the world: 'point' was set when the cathedral was built, at the plan's own coordinates; on the flying island the cathedral is carried away from the origin
+        /// (<see cref="Deserto.DesertIslandBody.HubOffset"/>, zero everywhere else).</summary>
+        public Vector3 Point => point + Deserto.DesertIslandBody.HubOffset;
         public virtual float Radius => radius;
         public abstract string Prompt { get; }
         public abstract void Use();
@@ -225,7 +227,7 @@ namespace PryingEyes.Cattedrale
         {
             if (!Aperto) return;
             var gm = GameManager.I;
-            if (gm == null || gm.player == null || Vector3.Distance(gm.player.transform.position, point) > 4.5f) Aperto = false;
+            if (gm == null || gm.player == null || Vector3.Distance(gm.player.transform.position, Point) > 4.5f) Aperto = false;
         }
 
         void OnGUI()

@@ -149,7 +149,10 @@ namespace PryingEyes.Deserto
             godMode = true;
             p = pl.transform.position;
             Check("si rinasce nel deserto", pl.alive && DesertMode.Active && !DesertMode.Suspended && fd.InHub && !fd.InDungeon && fd.Desert != null && DesertTerrain.I != null && DesertSky.I != null);
-            Check("si rinasce in cima alla scalinata della cattedrale", Mathf.Abs(p.y) < 0.6f && Flat(p, new Vector3(18f, 0f, 2.2f)) < 3f, p.ToString("F1"));
+            // con l'isola volante si rinasce sul sagrato dell'isola (dov'e' adesso), senza -noisola in cima alla scalinata sulla sabbia
+            var homeIsland = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            Vector3 home = homeIsland != null ? homeIsland.SpawnWorld() : new Vector3(18f, 0f, 2.2f);
+            Check("si rinasce in cima alla scalinata della cattedrale (o sul sagrato dell'isola)", Mathf.Abs(p.y - home.y) < 0.6f && Flat(p, home) < 3f, p.ToString("F1") + " invece di " + home.ToString("F1"));
             Check("la morte costa meta' dei punti", gm.score == score1 - score1 / 20 * 10, $"{score1} -> {gm.score}");
             Check("il dungeon non e' vinto: resta da fare", !DesertMode.IsWon(s));
             Check("il seme e le cose prese sono quelli di prima", DesertMode.Seed == seed0 && DesertMode.Taken.Count >= taken0);
