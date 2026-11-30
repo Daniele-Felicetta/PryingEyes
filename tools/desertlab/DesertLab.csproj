@@ -32,5 +32,6 @@
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\BikeJump.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertLanding.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\ParkourPace.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\SwimStroke.cs" />
   </ItemGroup>
 </Project>

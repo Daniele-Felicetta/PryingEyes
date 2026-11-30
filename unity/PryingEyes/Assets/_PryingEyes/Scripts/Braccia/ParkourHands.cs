@@ -68,45 +68,69 @@ namespace PryingEyes
 
         public void Hide() => root.gameObject.SetActive(false);
 
+        // The shoulders of the view, in the frame of the camera (before it follows the pitch of the head). The real ones (BodyShoulder: 19 cm out, 24 down, 3 behind the eye) would
+        // take the hands out of the picture for half of every stroke, under the chest or beside the hip, so they are put forward and low: still well under the lower edge of the
+        // picture (the end of the sleeve must never show), but the hands then stay in view for nine tenths of the stroke, one arm or the other, and the depth of the stroke is shortened
+        // (SwimDepth, SwimLift) with the water crossing kept where the splash is timed.
+        const float SwimDepth = 0.5f, SwimLift = 0.04f, SwimWide = 0.92f, DiveDepth = 0.6f, DiveLift = 0.30f;
+        static Vector3 SwimShoulderSurface(float side, float waterline) => new Vector3(side * 0.19f, waterline - 0.03f, 0.22f);
+        static Vector3 SwimShoulderDive(float side) => new Vector3(side * 0.18f, -0.33f, 0.22f);
+
+        static Vector3 FromSwim(float side, SwimVec v) => new Vector3(side * v.Out, v.Up, v.Forward);
+
+        /// <summary>The palm frame (fingers forward, the back of the hand up) of a swimmer's hand: the fingers go on from the forearm, bent a little toward the palm
+        /// (<paramref name="flex"/>, 0 straight, 0.35 about 20 degrees), and the palm faces <paramref name="normal"/> as far as the forearm allows.</summary>
+        internal static Quaternion SwimHand(Vector3 forearm, Vector3 normal, float flex)
+        {
+            Vector3 fingers = (forearm + normal * flex).normalized;
+            Vector3 dorsal = -Vector3.ProjectOnPlane(normal, fingers);
+            return Quaternion.LookRotation(fingers, dorsal.sqrMagnitude > 1e-6f ? dorsal.normalized : Vector3.up);
+        }
+
         public void Swim(float phase, float effort, float blend, float surface, float pitch, float submerged, float dt)
         {
             root.gameObject.SetActive(true);
             fill.intensity = Mathf.Lerp(0.92f, 0.65f, submerged);
             float waterline = Mathf.Clamp(surface - root.position.y, -0.38f, -0.17f);
             var headSpace = Quaternion.Euler(-Mathf.Clamp(pitch * Mathf.Rad2Deg, -46f, 46f) * 0.56f, 0f, 0f);
+            float stroking = SwimStroke.Stroking(effort);
+            SwimArm pull = SwimStroke.Pull(phase);
             for (int i = 0; i < 2; i++)
             {
                 wings[i]?.Hide();
                 float side = i == 0 ? -1f : 1f;
                 float armPhase = SwimStroke.ArmPhase(phase, i);
-                Vector3 path = SwimStroke.Wrist(armPhase);
-                Vector3 palm = SwimStroke.Palm(armPhase);
-                float recovery = SwimStroke.Recovery(armPhase);
-                float scullWave = Mathf.Cos(armPhase * 2f * Mathf.PI);
+                SwimArm top = SwimArm.Lerp(SwimStroke.Tread(armPhase), SwimStroke.Crawl(armPhase), stroking);
+                float air = top.Air * (1f - submerged);
+                Vector3 shoulderTop = SwimShoulderSurface(side, waterline);
+                Vector3 shoulderDive = SwimShoulderDive(side);
+                // At the surface the wrist is measured from the water and the shoulder; under it, from the shoulder alone.
+                Vector3 wristTop = new Vector3(shoulderTop.x + side * top.Wrist.Out * SwimWide, waterline + SwimLift + top.Wrist.Up * SwimDepth, shoulderTop.z + top.Wrist.Forward);
+                Vector3 wristDive = shoulderDive + new Vector3(side * pull.Wrist.Out, DiveLift + pull.Wrist.Up * DiveDepth, pull.Wrist.Forward);
                 var wrist = wrists[i];
-                Vector3 scull = new Vector3(side * (0.29f + 0.11f * scullWave), waterline + 0.025f + 0.04f * path.y, 0.52f);
-                Vector3 stroke = new Vector3(side * (0.21f + 0.64f * path.x), waterline + 0.74f * path.y, 0.43f + 0.29f * path.z);
-                float sweep = 0.5f - 0.5f * Mathf.Cos(phase * 2f * Mathf.PI);
-                Vector3 dive = new Vector3(side * (0.11f + 0.30f * sweep), -0.29f - 0.10f * sweep, 0.63f - 0.24f * sweep);
                 wrist.localPosition = Vector3.Lerp(new Vector3(side * 0.33f, -0.63f, 0.33f),
-                    headSpace * Vector3.Lerp(Vector3.Lerp(scull, stroke, effort), dive, submerged), blend);
-                var surfacePalm = Quaternion.Euler(
-                    Mathf.Lerp(17f, palm.x, effort),
-                    side * Mathf.Lerp(14f + 22f * scullWave, palm.y, effort),
-                    side * Mathf.Lerp(14f, palm.z, effort));
-                wrist.localRotation = headSpace * Quaternion.Slerp(surfacePalm,
-                    Quaternion.Euler(18f + 29f * sweep, side * (14f + 32f * sweep), side * 12f), submerged);
+                    headSpace * Vector3.Lerp(wristTop, wristDive, submerged), blend);
+                Vector3 normal = (headSpace * Vector3.Lerp(FromSwim(side, top.Palm), FromSwim(side, pull.Palm), submerged)).normalized;
                 var arm = arms[i];
                 Vector3 defaultPole = default;
+                Vector3 shoulder = headSpace * Vector3.Lerp(shoulderTop, shoulderDive, submerged);
+                Vector3 forearm = wrist.localPosition - shoulder;
                 if (arm != null)
                 {
                     defaultPole = arm.PoleHint;
-                    arm.PoleHint = new Vector3(side * 0.77f, Mathf.Lerp(-0.88f, 0.32f, recovery * effort * (1f - submerged)), -0.29f);
-                    arm.ShoulderOffset = new Vector3(side * 0.06f, -0.16f + 0.035f * recovery, -0.16f);
+                    arm.ExactPole = true;
+                    arm.PoleHint = headSpace * Vector3.Lerp(FromSwim(side, top.Elbow), FromSwim(side, pull.Elbow), submerged);
+                    arm.ShoulderOffset = shoulder - ArmRig.BodyShoulder(side, arm.Stance);
+                    // The elbow does not depend on the hand, so one solve tells where the forearm will lie and the hand can follow it.
+                    arm.Solve(0f, 0f);
+                    forearm = root.InverseTransformDirection(arm.LastForearmDirW);
                 }
-                PoseArm(i, HandPose.Lerp(HandPoses.Flat, HandPoses.Relaxed, 0.12f + 0.58f * recovery), dt);
+                Quaternion palm = SwimHand(forearm.normalized, normal, Mathf.Lerp(0.10f, 0.35f, air));
+                wrist.localRotation = Quaternion.Slerp(Quaternion.Euler(-35f, side * 12f, side * 12f), palm, blend);
+                PoseArm(i, HandPose.Lerp(HandPoses.Flat, HandPoses.Relaxed, 0.12f + 0.58f * air), dt);
                 if (arm != null)
                 {
+                    arm.ExactPole = false;
                     arm.ShoulderOffset = Vector3.zero;
                     arm.PoleHint = defaultPole;
                 }

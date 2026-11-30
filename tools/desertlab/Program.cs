@@ -56,6 +56,7 @@ static class Program
         subject = "leap"; Leap();
         subject = "landing"; Landing();
         subject = "parkour"; Parkour();
+        subject = "swim"; Swim();
         Console.WriteLine(ok ? "ALL PASS" : "FAILED");
         if (report >= 0)
             File.WriteAllText(args[report + 1], JsonSerializer.Serialize(new { schemaVersion = 1, operation = "desert.rules", ok, findings }, new JsonSerializerOptions { WriteIndented = true }));
@@ -180,6 +181,84 @@ static class Program
             ParkourPace.MantlePlant(0.4f, true, true) == 1f && ParkourPace.MantlePlant(0.4f, true, false) == 0f &&
             ParkourPace.MantlePlant(0.4f, false, false) == 1f && ParkourPace.MantlePlant(0.84f, false, true) == 0f,
             "one hand plants for a vault, both for a mantle, then the arms and legs release");
+    }
+
+    /// <summary>The swimmer's arms (SwimStroke): the keys of the crawl, of the breaststroke and of the sculling stay inside the reach of an arm (0.30 m of arm and 0.26 of forearm, so an elbow is never locked
+    /// straight), the hand meets the water where the splash is timed, the recovery lifts the elbow and not the fist, the palm pushes the water back.</summary>
+    static void Swim()
+    {
+        const float arm = 0.30f + 0.26f;
+        const int steps = 512;
+        float crawlMax = 0f, crawlMin = 9f, pullMax = 0f, pullMin = 9f, top = -9f, deepest = 9f, unit = 0f;
+        int under = 0;
+        float elbowTop = 0f;
+        for (int i = 0; i < steps; i++)
+        {
+            float p = i / (float)steps;
+            SwimArm crawl = SwimStroke.Crawl(p), pull = SwimStroke.Pull(p);
+            crawlMax = Math.Max(crawlMax, crawl.Wrist.Length); crawlMin = Math.Min(crawlMin, crawl.Wrist.Length);
+            pullMax = Math.Max(pullMax, pull.Wrist.Length); pullMin = Math.Min(pullMin, pull.Wrist.Length);
+            top = Math.Max(top, crawl.Wrist.Up); deepest = Math.Min(deepest, crawl.Wrist.Up);
+            if (crawl.Wrist.Up < 0f) under++;
+            unit = Math.Max(unit, Math.Max(Math.Abs(crawl.Palm.Length - 1f), Math.Abs(pull.Palm.Length - 1f)));
+            if (crawl.Wrist.Up > top - 1e-4f) elbowTop = crawl.Elbow.Up / crawl.Elbow.Length;
+        }
+        Check("SWIM_ARMS_STAY_WITHIN_REACH", crawlMax <= arm * 0.93f && pullMax <= arm * 0.95f && crawlMin >= 0.25f && pullMin >= 0.25f,
+            $"the wrist is {crawlMin:F2} to {crawlMax:F2} m from the shoulder in the crawl and {pullMin:F2} to {pullMax:F2} m in the breaststroke, out of {arm:F2} m of arm");
+        float meet = SwimStroke.Crawl(SwimStroke.Catch).Wrist.Up;
+        Check("SWIM_THE_HAND_MEETS_THE_WATER_AT_THE_SPLASH", Math.Abs(meet) < 0.04f && SwimStroke.Crawl(0f).Wrist.Up > 0.02f && SwimStroke.Crawl(0.07f).Wrist.Up < -0.05f,
+            $"the wrist is {meet * 100f:F1} cm from the water at the catch phase {SwimStroke.Catch:F3}, {SwimStroke.Crawl(0f).Wrist.Up * 100f:F0} cm above it a moment before");
+        float share = under / (float)steps;
+        Check("SWIM_THE_PULL_TAKES_MORE_THAN_HALF_THE_STROKE", share > 0.5f && share < 0.65f, $"the hand is under the water for {share * 100f:F0}% of the cycle");
+        Check("SWIM_THE_RECOVERY_LIFTS_THE_ELBOW_NOT_THE_FIST", top >= 0.10f && top <= 0.18f && elbowTop > 0.6f && deepest > -0.36f,
+            $"the wrist peaks {top * 100f:F0} cm over the water and dips {-deepest * 100f:F0} cm under it; the elbow points {elbowTop * 100f:F0}% up when it is highest");
+        Check("SWIM_PALM_NORMALS_ARE_UNIT_VECTORS", unit < 2e-3f, $"the palm normal is a unit vector to {unit:E1}");
+        SwimArm entry = SwimStroke.Crawl(0f), mid = SwimStroke.Crawl(0.30f), exit = SwimStroke.Crawl(0.625f);
+        Check("SWIM_THE_PALM_PUSHES_THE_WATER_BACK", entry.Palm.Up < -0.6f && mid.Palm.Forward < -0.8f && exit.Palm.Out < -0.4f,
+            $"palm normal: down at the entry ({entry.Palm.Up:F2}), to the back in the pull ({mid.Palm.Forward:F2}), toward the thigh at the exit ({exit.Palm.Out:F2})");
+        float lowest = 9f, widest = 0f, glide = 0f;
+        for (int i = 0; i < steps; i++)
+        {
+            SwimArm a = SwimStroke.Pull(i / (float)steps);
+            widest = Math.Max(widest, a.Wrist.Out);
+            lowest = Math.Min(lowest, a.Wrist.Out);
+        }
+        glide = SwimStroke.Pull(0f).Wrist.Length;
+        Check("SWIM_BREASTSTROKE_GLIDES_THEN_SWEEPS_OUT", glide > 0.46f && SwimStroke.Pull(0f).Wrist.Out < 0.02f && widest > 0.22f && widest < 0.34f && lowest > -0.08f,
+            $"the arms start out streamlined ({glide:F2} m long, {SwimStroke.Pull(0f).Wrist.Out * 100f:F0} cm from the shoulder line) and sweep {widest * 100f:F0} cm wide");
+        Check("SWIM_THE_STROKE_CLOSES_ON_ITSELF", (SwimStroke.Crawl(0.9999f).Wrist - SwimStroke.Crawl(0f).Wrist).Length < 0.003f &&
+            (SwimStroke.Pull(0.9999f).Wrist - SwimStroke.Pull(0f).Wrist).Length < 0.003f && (SwimStroke.Tread(0.9999f).Wrist - SwimStroke.Tread(0f).Wrist).Length < 0.003f,
+            "phase 1 is phase 0, for the crawl, the breaststroke and the sculling");
+        float mirror = SwimStroke.Tread(0f).Wrist.Out + SwimStroke.Tread(0.5f).Wrist.Out;
+        float outMin = 9f, outMax = 0f, upMax = -9f;
+        for (int i = 0; i < steps; i++)
+        {
+            SwimArm t = SwimStroke.Tread(i / (float)steps);
+            outMin = Math.Min(outMin, t.Wrist.Out); outMax = Math.Max(outMax, t.Wrist.Out); upMax = Math.Max(upMax, t.Wrist.Up);
+        }
+        Check("SWIM_SCULLING_STAYS_BESIDE_THE_BODY", outMin > 0.12f && outMax < 0.42f && upMax < -0.08f && Math.Abs(mirror - 0.52f) < 0.02f,
+            $"the hand sculls {outMin * 100f:F0} to {outMax * 100f:F0} cm out and at most {-upMax * 100f:F0} cm under the water, the two hands in and out together");
+        bool rises = true;
+        float before = -1f;
+        for (float e = 0f; e <= 1.0001f; e += 0.05f)
+        {
+            float s = SwimStroke.Stroking(e);
+            rises &= s >= before - 1e-6f;
+            before = s;
+        }
+        Check("SWIM_EFFORT_BLENDS_SCULLING_INTO_STROKING", SwimStroke.Stroking(0f) == 0f && SwimStroke.Stroking(0.05f) == 0f && SwimStroke.Stroking(1f) == 1f && rises && SwimStroke.Rate(0f) < SwimStroke.Rate(1f),
+            $"{SwimStroke.Stroking(0.3f):F2} at a light push, {SwimStroke.Rate(0f):F2} to {SwimStroke.Rate(1f):F2} strokes a second");
+        int[] counted = new int[2];
+        float phase = 0f;
+        for (int i = 0; i < 4000; i++)
+        {
+            float next = phase + 0.0123f;
+            for (int a = 0; a < 2; a++) if (SwimStroke.Crossed(phase % 1f, next % 1f, a, SwimStroke.Catch)) counted[a]++;
+            phase = next;
+        }
+        float cycles = 4000 * 0.0123f;
+        Check("SWIM_EACH_ARM_SPLASHES_ONCE_PER_CYCLE", Math.Abs(counted[0] - cycles) <= 1.01f && Math.Abs(counted[1] - cycles) <= 1.01f,
+            $"{counted[0]} and {counted[1]} entries in {cycles:F1} cycles");
     }
 
     static void Grapple()
