@@ -3,15 +3,15 @@ using UnityEngine.UI;
 
 namespace PryingEyes
 {
-    /// <summary>La fila dei perk, in alto a sinistra sotto l'obiettivo: quattro posti, ogni libro letto lascia la sua icona. Il Velo
+    /// <summary>I perk che hai, in una fila sopra il medaglione della vita: solo quelli presi (niente posti vuoti), uno dopo l'altro. Il Velo
     /// mostra il tasto [H] e un quadrante scuro che si svuota col tempo di recupero; la Rinascita si spegne quando l'hai usata sul
     /// piano. Un perk appena preso si ingrandisce e rientra.</summary>
     public partial class HUD
     {
-        sealed class PerkSlotUi { public Image frame, icon, cool; public Text key; public float pop = 1f; public int shownId = -1; }
+        sealed class PerkSlotUi { public Image icon, cool; public Text key; public float pop = 1f; public int shownId = -1; }
         PerkSlotUi[] perkUi;
         int perkShown;
-        const float PerkSize = 34f, PerkGap = 8f, PerkX = 28f, PerkY = -120f;
+        const float PerkSize = 34f, PerkGap = 8f, PerkX = 28f, PerkY = 196f;
 
         void BuildPerksUI()
         {
@@ -20,8 +20,6 @@ namespace PryingEyes
             {
                 var s = new PerkSlotUi();
                 Vector2 pos = new Vector2(PerkX + i * (PerkSize + PerkGap), PerkY);
-                s.frame = MakeImage("PerkPosto" + i, Color.white);
-                s.frame.sprite = PerkIcons.Empty();
                 s.icon = MakeImage("PerkIcona" + i, Color.white);
                 s.cool = MakeImage("PerkRecupero" + i, new Color(0f, 0f, 0f, 0.62f));
                 s.cool.sprite = PerkIcons.White();
@@ -29,19 +27,20 @@ namespace PryingEyes
                 s.cool.fillMethod = Image.FillMethod.Radial360;
                 s.cool.fillOrigin = (int)Image.Origin360.Top;
                 s.cool.fillClockwise = false;
-                PlacePerk(s.frame, pos); PlacePerk(s.icon, pos); PlacePerk(s.cool, pos + new Vector2(2f, -2f), PerkSize - 4f);   // perno al centro: l'icona si ingrandisce da li'
-                s.key = MakeText("PerkTasto" + i, new Vector2(0f, 1f), pos + new Vector2(0f, -PerkSize - 2f), new Vector2(PerkSize, 16f), 12, TextAnchor.UpperCenter, "", Dim, FontStyle.Bold);
+                PlacePerk(s.icon, pos); PlacePerk(s.cool, pos + new Vector2(2f, 2f), PerkSize - 4f);   // perno al centro: l'icona si ingrandisce da li'
+                s.key = MakeText("PerkTasto" + i, Vector2.zero, pos + new Vector2(0f, PerkSize + 1f), new Vector2(PerkSize, 14f), 11, TextAnchor.LowerCenter, "", Dim, FontStyle.Bold);
                 s.icon.gameObject.SetActive(false); s.cool.gameObject.SetActive(false);
                 perkUi[i] = s;
             }
         }
 
+        /// <summary>'pos' e' l'angolo in basso a sinistra del posto.</summary>
         static void PlacePerk(Image img, Vector2 pos, float size = PerkSize)
         {
             var rt = img.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos + new Vector2(size * 0.5f, -size * 0.5f);
+            rt.anchoredPosition = pos + new Vector2(size * 0.5f, size * 0.5f);
             rt.sizeDelta = new Vector2(size, size);
         }
 

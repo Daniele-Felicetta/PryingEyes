@@ -13,20 +13,19 @@ namespace PryingEyes
         // ---- torcia
         Image[] torchSeg;
         Image torchCap;
-        Text torchCount, keyHint;
+        RectTransform torchPlate;
+        Text torchCount;
         bool torchOn, torchSwap;
         float torchCharge, torchSwapP;
         int torchSpares;
-        string lastHint = "";
         // ---- freccia dell'ascensore
         RectTransform arrowRoot;
-        Image arrowImg;
+        Image arrowImg, arrowPlate;
         Text arrowText;
         bool arrowShow, arrowSealed;
         float arrowTarget, arrowAngle, arrowAlpha, arrowMeters;
-        // la stessa freccia puo' guidare altrove (nel deserto verso la cattedrale, DesertHome): con un testo e un colore suoi, un po' piu' in basso
-        // (in alto a sinistra l'obiettivo del deserto e' su due righe larghe)
-        bool arrowCustom, arrowPlaced;
+        // la stessa freccia puo' guidare altrove (nel deserto verso la cattedrale, DesertHome): con un testo e un colore suoi
+        bool arrowCustom;
         string arrowLabel = "";
         Color arrowTint = Color.white;
         // ---- ping
@@ -45,21 +44,26 @@ namespace PryingEyes
         void BuildStealthUI()
         {
             stealthCanvas = GetComponent<Canvas>();
-            // bordo rosso della minaccia: sotto tutto il resto
-            threatVig = MakeImage("ThreatVig", Color.clear);
-            threatVig.sprite = ThreatVigSprite();
-            var tv = threatVig.GetComponent<RectTransform>();
-            tv.anchorMin = Vector2.zero; tv.anchorMax = Vector2.one; tv.offsetMin = Vector2.zero; tv.offsetMax = Vector2.zero;
+            // bordo rosso della minaccia: e' lo schermo intero (alla radice, non nella cornice) e sta sotto tutto il resto
+            AtRoot(() =>
+            {
+                threatVig = MakeImage("ThreatVig", Color.clear);
+                threatVig.sprite = ThreatVigSprite();
+                var tv = threatVig.GetComponent<RectTransform>();
+                tv.anchorMin = Vector2.zero; tv.anchorMax = Vector2.one; tv.offsetMin = Vector2.zero; tv.offsetMax = Vector2.zero;
+                if (frame != null) threatVig.transform.SetSiblingIndex(frame.GetSiblingIndex());
+            });
 
             var rootGo = Child("Furtivita");
             stealthRoot = Comp<RectTransform>(rootGo);
             stealthRoot.anchorMin = Vector2.zero; stealthRoot.anchorMax = Vector2.one;
             stealthRoot.offsetMin = Vector2.zero; stealthRoot.offsetMax = Vector2.zero;
 
-            // pila della torcia: cinque tacche in basso a sinistra, sotto le barre di vita e scudo
+            // pila della torcia: cinque tacche accanto al medaglione, sotto i punti; c'e' solo quando serve (UpdateTorchUI)
             var tr = Comp<RectTransform>(SubChild(rootGo, "Pila"));
+            torchPlate = tr;
             tr.anchorMin = tr.anchorMax = Vector2.zero; tr.pivot = Vector2.zero;
-            tr.anchoredPosition = new Vector2(28f, 18f); tr.sizeDelta = new Vector2(112f, 18f);
+            tr.anchoredPosition = new Vector2(202f, 24f); tr.sizeDelta = new Vector2(112f, 18f);
             var back = Comp<Image>(tr.gameObject); back.color = new Color(0f, 0f, 0f, 0.5f); back.raycastTarget = false;
             torchSeg = new Image[5];
             for (int i = 0; i < 5; i++)
@@ -73,18 +77,22 @@ namespace PryingEyes
             cap.anchorMin = cap.anchorMax = Vector2.zero; cap.pivot = Vector2.zero;
             cap.anchoredPosition = new Vector2(108f, 5f); cap.sizeDelta = new Vector2(4f, 8f);
             torchCap = Comp<Image>(cap.gameObject); torchCap.raycastTarget = false;
-            torchCount = MakeText("PileScorta", new Vector2(0f, 0f), new Vector2(146f, 17f), new Vector2(120f, 20f), 16, TextAnchor.MiddleLeft, "", Ink, FontStyle.Normal);
-            keyHint = MakeText("TastiFurtivi", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(580f, 20f), 11, TextAnchor.LowerCenter, "", Dim, FontStyle.Normal);
+            // a destra della pila: le scorte ("× 2") e, se il ping si sta ricaricando, quanto manca. Prima c'era una riga di tasti (T, Y, V, G): sta nelle impostazioni
+            torchCount = MakeText("PileScorta", new Vector2(0f, 0f), new Vector2(320f, 23f), new Vector2(180f, 20f), 14, TextAnchor.MiddleLeft, "", Ink, FontStyle.Normal);
             torchCount.transform.SetParent(rootGo.transform, false);
-            keyHint.transform.SetParent(rootGo.transform, false);
 
-            // freccia dell'ascensore: in alto al centro
+            // freccia dell'ascensore (nel deserto: di casa): in alto al centro, piccola
             var ar = Comp<RectTransform>(SubChild(rootGo, "FrecciaAscensore"));
             ar.anchorMin = ar.anchorMax = new Vector2(0.5f, 1f); ar.pivot = new Vector2(0.5f, 0.5f);
-            ar.anchoredPosition = new Vector2(0f, -50f); ar.sizeDelta = new Vector2(54f, 54f);
+            ar.anchoredPosition = new Vector2(0f, -44f); ar.sizeDelta = new Vector2(42f, 42f);
             arrowRoot = ar;
             arrowImg = Comp<Image>(ar.gameObject); arrowImg.sprite = ArrowSprite(); arrowImg.raycastTarget = false; arrowImg.color = Color.clear;
-            arrowText = MakeText("TestoAscensore", new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(520f, 22f), 15, TextAnchor.UpperCenter, "", Dim, FontStyle.Italic);
+            // dietro la scritta una piastrina scura, come quelle dell'equipaggiamento: si legge anche sulla sabbia chiara e sul sale
+            var pgo = SubChild(rootGo, "PiastraAscensore");
+            Pin(Comp<RectTransform>(pgo), new Vector2(0.5f, 1f), new Vector2(0f, -71f), new Vector2(160f, 24f));
+            arrowPlate = Comp<Image>(pgo);
+            arrowPlate.sprite = HudArt.PlateFill(); arrowPlate.type = Image.Type.Sliced; arrowPlate.raycastTarget = false; arrowPlate.color = Color.clear;
+            arrowText = MakeText("TestoAscensore", new Vector2(0.5f, 1f), new Vector2(0f, -73f), new Vector2(520f, 20f), 14, TextAnchor.UpperCenter, "", Dim, FontStyle.Bold);
             arrowText.transform.SetParent(rootGo.transform, false);
 
             // onda del ping a schermo: un anello che si allarga dal centro
@@ -150,6 +158,9 @@ namespace PryingEyes
         void UpdateTorchUI()
         {
             if (torchSeg == null) return;
+            // la pila si vede quando la torcia e' accesa, si cambia, o sta finendo: con la torcia spenta e la pila buona non c'e' niente da dire
+            bool relevant = torchOn || torchSwap || torchCharge < 0.4f;
+            if (torchPlate.gameObject.activeSelf != relevant) torchPlate.gameObject.SetActive(relevant);
             int full = torchCharge > 0f ? Mathf.Clamp(Mathf.CeilToInt(torchCharge * 5f - 0.001f), 1, 5) : 0;
             bool blink = torchCharge < 0.15f && Mathf.Repeat(Time.time, 0.8f) < 0.4f;
             for (int i = 0; i < 5; i++)
@@ -165,12 +176,10 @@ namespace PryingEyes
                 torchSeg[i].color = c;
             }
             torchCap.color = torchOn ? new Color(1f, 0.86f, 0.5f, 1f) : new Color(0.45f, 0.42f, 0.38f, 0.5f);
-            torchCount.text = torchSpares > 0 ? "× " + torchSpares : "";
-            string cooldown = pingCd > 0f ? "  (" + Mathf.CeilToInt(pingCd * Guide.Cooldown) + " s)" : "";
-            string hint = PadControls.Preferred
-                ? "Su torcia (tienilo: pila)  ·  tieni destra: ping" + cooldown + "  ·  R3 coltello"
-                : "T torcia  ·  Y cambia pila  ·  V ping" + cooldown + "  ·  G coltello";
-            if (hint != lastHint) { lastHint = hint; keyHint.text = hint; }
+            string spares = relevant && torchSpares > 0 ? "× " + torchSpares : "";
+            string ping = pingCd > 0f ? "ping " + Mathf.CeilToInt(pingCd * Guide.Cooldown) + " s" : "";
+            torchCount.text = spares.Length > 0 && ping.Length > 0 ? spares + "     " + ping : spares + ping;
+            torchCount.rectTransform.anchoredPosition = new Vector2(relevant ? 320f : 202f, 23f);
         }
 
         void UpdateArrow(float dt)
@@ -181,18 +190,16 @@ namespace PryingEyes
             arrowAngle = Mathf.LerpAngle(arrowAngle, arrowTarget, 1f - Mathf.Exp(-14f * dt));
             arrowRoot.localRotation = Quaternion.Euler(0f, 0f, -arrowAngle);
             arrowRoot.localScale = Vector3.one * (arrowSealed ? 1f : 1f + 0.07f * Mathf.Sin(Time.time * 5f));
-            if (arrowCustom != arrowPlaced)
-            {
-                arrowPlaced = arrowCustom;
-                arrowRoot.anchoredPosition = new Vector2(0f, arrowCustom ? -142f : -50f);
-                arrowText.rectTransform.anchoredPosition = new Vector2(0f, arrowCustom ? -184f : -92f);
-            }
             Color c = arrowCustom ? arrowTint : arrowSealed ? new Color(0.62f, 0.70f, 0.82f) : new Color(0.55f, 1f, 0.66f);
             c.a = arrowAlpha;
             arrowImg.color = c;
             arrowText.color = new Color(c.r, c.g, c.b, arrowAlpha * 0.9f);
             string exitName = Cattedrale.Catacombe.Attive ? "cancello" : "ascensore";
             arrowText.text = arrowAlpha < 0.02f ? "" : arrowCustom ? arrowLabel : (arrowSealed ? exitName + "  ·  sigillato  ·  " : exitName + "  ·  ") + Mathf.RoundToInt(arrowMeters) + " m";
+            // la piastrina segue la scritta
+            bool has = arrowText.text.Length > 0;
+            arrowPlate.rectTransform.sizeDelta = new Vector2(has ? Mathf.Max(70f, arrowText.preferredWidth + 30f) : 70f, 24f);
+            arrowPlate.color = new Color(0.03f, 0.025f, 0.02f, has ? 0.5f * arrowAlpha : 0f);
         }
 
         void UpdatePingRing(float dt)

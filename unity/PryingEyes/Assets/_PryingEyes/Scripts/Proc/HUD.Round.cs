@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace PryingEyes
 {
-    /// <summary>Il numero del round, rosso in basso a sinistra come nei Black Ops Zombies: compare con il primo round, resta
+    /// <summary>Il numero del round, rosso accanto al medaglione della vita come nei Black Ops Zombies, senza etichetta: compare con il primo round, resta
     /// finche' dura la partita e lampeggia quando un round comincia e quando finisce.</summary>
     public partial class HUD
     {
@@ -15,9 +15,8 @@ namespace PryingEyes
 
         void BuildRoundUI()
         {
-            roundText = MakeText("Round", new Vector2(0f, 0f), new Vector2(28f, 162f), new Vector2(240f, 66f), 56, TextAnchor.LowerLeft, "", RoundInk, FontStyle.Bold);
+            roundText = MakeText("Round", new Vector2(0f, 0f), new Vector2(198f, 108f), new Vector2(230f, 62f), 52, TextAnchor.LowerLeft, "", RoundInk, FontStyle.Bold);
             roundText.font = Serif();
-            MakeText("RoundLabel", Vector2.zero, new Vector2(30, 252), new Vector2(200, 18), 11, TextAnchor.LowerLeft, "ROUND", Dim, FontStyle.Bold).gameObject.SetActive(false);
         }
 
         /// <summary>n = 0 spegne il numero (nuova partita). 'pulse' lo fa lampeggiare.</summary>
@@ -25,7 +24,6 @@ namespace PryingEyes
         {
             if (roundText == null) return;
             roundText.text = n > 0 ? n.ToString() : "";
-            transform.Find("RoundLabel").gameObject.SetActive(n > 0);
             if (pulse && n > 0) roundPulse = RoundPulseTime;
         }
 

@@ -100,12 +100,12 @@ namespace PryingEyes
             float full = def.boost * 3.6f > SpFull - 2f ? 160f : SpFull;
             spFullNow = full;
             var go = new GameObject("TachimetroMoto", typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(Ui, false);
             spRoot = (RectTransform)go.transform;
             spRoot.anchorMin = spRoot.anchorMax = new Vector2(0.5f, 0f);
             spRoot.pivot = new Vector2(0.5f, 0f);
             // a sinistra del centro: tra le barre della vita (a sinistra) e il testo della moto (al centro) non da' noia a niente; la minimappa e' in alto
-            spRoot.anchoredPosition = new Vector2(-292f, 22f);
+            spRoot.anchoredPosition = new Vector2(-262f, 22f);
             spRoot.sizeDelta = new Vector2(SpSize, SpSize);
             DmImg("Fondo", spRoot, SpSize - 8f, new Color(0.06f, 0.05f, 0.045f, 0.66f), CircleSprite());
             DmImg("Quadrante", spRoot, SpSize, Color.white, SpeedDialSprite(def.top * 3.6f, def.boost * 3.6f, full));
