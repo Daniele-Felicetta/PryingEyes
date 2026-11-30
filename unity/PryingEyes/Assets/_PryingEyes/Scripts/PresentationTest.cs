@@ -13,6 +13,7 @@ namespace PryingEyes
     public sealed class PresentationTest : MonoBehaviour
     {
         readonly Dictionary<string, float?> prefs = new Dictionary<string, float?>();
+        const float TestFov = 60f;       // a field of view inside the range of the slider (ViewField.MinVertical to MaxVertical)
         float sensitivity, fov, motion;
         int checks, failures, exceptions;
         bool restored;
@@ -196,7 +197,7 @@ namespace PryingEyes
             Check("cinque cursori nella scheda Immagine", sliders.Length == 5);
             Check("maniglie contenute nei cursori", Array.TrueForAll(sliders,
                 s => s.handleRect.rect.height <= s.GetComponent<RectTransform>().rect.height));
-            sliders[1].value = 90f;
+            sliders[1].value = TestFov;
             Click("Comandi"); Layout("comandi");
             sliders = GameMenu.I.GetComponentsInChildren<Slider>();
             Check("due cursori nella scheda Comandi", sliders.Length == 2);
@@ -207,10 +208,10 @@ namespace PryingEyes
             sliders = GameMenu.I.GetComponentsInChildren<Slider>();
             Check("due cursori nella scheda Gioco", sliders.Length == 2);
             sliders[0].value = 0f;
-            Check("cursori applicano FOV, sensibilità e comfort", GameSettings.Fov == 90f && GameSettings.Sensitivity == 1.5f && GameSettings.Motion == 0f);
+            Check("cursori applicano FOV, sensibilità e comfort", GameSettings.Fov == TestFov && GameSettings.Sensitivity == 1.5f && GameSettings.Motion == 0f);
             GameSettings.SetFov(999f); GameSettings.SetSensitivity(-1f); GameSettings.SetMotion(float.NaN);
-            Check("valori non validi contenuti", GameSettings.Fov == 105f && GameSettings.Sensitivity == 0.25f && GameSettings.Motion == 0.5f);
-            GameSettings.SetFov(90f); GameSettings.SetSensitivity(1f); GameSettings.SetMotion(0f);
+            Check("valori non validi contenuti", GameSettings.Fov == ViewField.MaxVertical && GameSettings.Sensitivity == 0.25f && GameSettings.Motion == 0.5f);
+            GameSettings.SetFov(TestFov); GameSettings.SetSensitivity(1f); GameSettings.SetMotion(0f);
             Click("Indietro"); Click("Cooperativa"); Layout("cooperativa"); Click("Indietro");
             TouchControls.ProcessTouches(new[] { Finger(1, TouchPhase.Began, 1200, 520) });
             Check("fuoco touch bloccato dal menu", !TouchControls.Held(TouchControls.Action.Fire));
@@ -220,7 +221,7 @@ namespace PryingEyes
             Check("prima discesa completa dal pulsante Gioca", FloorDirector.I.cur != null && !FloorDirector.I.transitioning && !GameMenu.Blocked);
             Enemy.debugFreeze = true; Enemy.debugNoSense = true; gm.player.invulnerable = true;
             yield return new WaitForSecondsRealtime(0.5f);
-            Check("FOV applicato alla camera reale", Mathf.Abs(Camera.main.fieldOfView - 90f) < 0.5f);
+            Check("FOV applicato alla camera reale", Mathf.Abs(Camera.main.fieldOfView - ViewField.Standing(TestFov, Camera.main.aspect)) < 0.5f);       // quello scelto, tenuto sotto il tetto laterale della forma di questa finestra
             CheckInteractions(gm);
             TouchControls.ProcessTouches(new[] { Finger(1, TouchPhase.Began, 1200, 520), Finger(2, TouchPhase.Began, 1200, 520) });
             Check("due dita tengono il fuoco", TouchControls.Held(TouchControls.Action.Fire) && TouchControls.Down(TouchControls.Action.Fire));

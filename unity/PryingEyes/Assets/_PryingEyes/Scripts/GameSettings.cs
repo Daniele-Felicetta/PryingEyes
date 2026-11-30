@@ -23,7 +23,7 @@ namespace PryingEyes
         internal static Vector3? thirdPersonFramingOverride;
         static bool thirdPerson;
         static float master = 1f, effects = 1f, music = 1f;
-        static float sensitivity = 1f, fov = 75f, motion = 1f, coopHud = 1f;
+        static float sensitivity = 1f, fov = ViewField.DefaultVertical, motion = 1f, coopHud = 1f;
         /// <summary>Dimensione del pannello dei compagni (HUD.Coop.cs): da 60% a 180%.</summary>
         public const float CoopHudMin = 0.6f, CoopHudMax = 1.8f;
         static float brightness, baseExposure;
@@ -46,7 +46,17 @@ namespace PryingEyes
         public static float Music { get { Load(); return music; } }
         public static float Brightness { get { Load(); return brightness; } }
         public static float Sensitivity { get { Load(); return sensitivity; } }
+        /// <summary>The field of view the player chose, in degrees from the top of the picture to the bottom (ViewField.MinVertical to MaxVertical). What the picture really opens to is
+        /// ViewField.Standing of it, which a very wide screen shortens: see <see cref="FovAcross"/>.</summary>
         public static float Fov { get { Load(); return fov; } }
+        /// <summary>The angle across the picture, in degrees, that a field of view of <paramref name="vertical"/> gives on this screen once the ceiling of ViewField is applied: what the eye
+        /// notices at the edges, and what the Image page and the camera page of the desert hub show for the setting.</summary>
+        public static float FovAcross(float vertical)
+        {
+            float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
+            return ViewField.Across(ViewField.Standing(vertical, aspect), aspect);
+        }
+        public static string FovLabel(float vertical) => Mathf.RoundToInt(FovAcross(vertical)) + "°";
         public static float Motion { get { Load(); return motion; } }
         public static float CoopHudScale { get { Load(); return coopHud; } }
         /// <summary>Visuale in terza persona (0.8.0): la camera sta dietro la spalla del proprio personaggio. Predefinita: prima persona.</summary>
@@ -67,7 +77,7 @@ namespace PryingEyes
             music = Clamp01(PlayerPrefs.GetFloat(KeyMusic, 1f));
             brightness = Clamp01(PlayerPrefs.GetFloat(KeyBrightness, 0.5f));
             sensitivity = Valid(PlayerPrefs.GetFloat(KeySensitivity, 1f), 0.25f, 3f, 1f);
-            fov = Valid(PlayerPrefs.GetFloat(KeyFov, 75f), 60f, 105f, 75f);
+            fov = Valid(PlayerPrefs.GetFloat(KeyFov, ViewField.DefaultVertical), ViewField.MinVertical, ViewField.MaxVertical, ViewField.DefaultVertical);
             motion = Clamp01(PlayerPrefs.GetFloat(KeyMotion, 1f));
             coopHud = Valid(PlayerPrefs.GetFloat(KeyCoopHud, 1f), CoopHudMin, CoopHudMax, 1f);
             thirdPerson = PlayerPrefs.GetInt(KeyThirdPerson, 0) == 1;
@@ -83,7 +93,7 @@ namespace PryingEyes
         public static void SetEffects(float v) { Load(); effects = Clamp01(v); PlayerPrefs.SetFloat(KeyEffects, effects); Apply(); }
         public static void SetMusic(float v) { Load(); music = Clamp01(v); PlayerPrefs.SetFloat(KeyMusic, music); Apply(); }
         public static void SetSensitivity(float v) { Load(); sensitivity = Valid(v, 0.25f, 3f, 1f); PlayerPrefs.SetFloat(KeySensitivity, sensitivity); }
-        public static void SetFov(float v) { Load(); fov = Valid(v, 60f, 105f, 75f); PlayerPrefs.SetFloat(KeyFov, fov); }
+        public static void SetFov(float v) { Load(); fov = Valid(v, ViewField.MinVertical, ViewField.MaxVertical, ViewField.DefaultVertical); PlayerPrefs.SetFloat(KeyFov, fov); }
         public static void SetMotion(float v) { Load(); motion = Clamp01(v); PlayerPrefs.SetFloat(KeyMotion, motion); }
         public static void SetThirdPerson(bool on) { Load(); thirdPerson = on; PlayerPrefs.SetInt(KeyThirdPerson, on ? 1 : 0); }
         public static void SetThirdDistance(float value)

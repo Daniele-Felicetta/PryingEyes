@@ -125,7 +125,7 @@ namespace PryingEyes
         // ---- ripristino: ogni scheda del menu riporta i suoi valori ai default (luminosita' e simili restano di GameSettings.cs)
         public static void ResetImage()
         {
-            SetBrightness(0.5f); SetFov(75f);
+            SetBrightness(0.5f); SetFov(ViewField.DefaultVertical);
             SetRenderScale(100); SetMsaa(4); SetShadowQuality(2);
             SetGrain(1f); SetVignette(1f); SetBloom(1f);
         }

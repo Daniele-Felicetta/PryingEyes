@@ -125,11 +125,15 @@ namespace PryingEyes
 
         void Fov()
         {
-            Check("campo visivo: nelle finestre strette e nei quadranti resta quello scelto", Mathf.Approximately(SplitScreen.FovFor(75f, 0.9f), 75f) && Mathf.Approximately(SplitScreen.FovFor(75f, 2.39f), 75f));
-            float v = SplitScreen.FovFor(75f, 4.8f);
-            float h = 2f * Mathf.Atan(Mathf.Tan(v * 0.5f * Mathf.Deg2Rad) * 4.8f) * Mathf.Rad2Deg;
-            Check($"campo visivo: in una finestra larga 4,8 volte si accorcia ({v:F1} gradi verticali, {h:F1} orizzontali, tetto {SplitScreen.MaxHorizontalFov})",
-                v < 60f && Mathf.Abs(h - SplitScreen.MaxHorizontalFov) < 0.5f);
+            float chosen = ViewField.DefaultVertical;
+            Check("campo visivo: nelle finestre strette e nei quadranti resta quello scelto", Mathf.Approximately(ViewField.Standing(chosen, 0.9f), chosen) && Mathf.Approximately(ViewField.Standing(chosen, 16f / 9f), chosen));
+            float v = ViewField.Standing(chosen, 2.39f);
+            float h = ViewField.Across(v, 2.39f);
+            Check($"campo visivo: in una finestra larga 2,39 volte si accorcia ({v:F1} gradi verticali, {h:F1} orizzontali, tetto {ViewField.MaxAcross})",
+                v < chosen && Mathf.Abs(h - ViewField.MaxAcross) < 0.5f);
+            v = ViewField.Standing(chosen, 4.8f);
+            Check($"campo visivo: in una finestra larga 4,8 volte (il terzo in basso di tre giocatori su 3440x1440) l'altezza non scende sotto {ViewField.MinVertical} gradi ({v:F1} verticali, {ViewField.Across(v, 4.8f):F1} orizzontali)",
+                Mathf.Abs(v - ViewField.MinVertical) < 0.01f);
         }
 
         void Mapping()

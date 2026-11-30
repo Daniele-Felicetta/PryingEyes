@@ -12,7 +12,7 @@ namespace PryingEyes
     /// Non c'e' rete: i nemici, i piani e i premi sono quelli del gioco da solo, con piu' bersagli (Targets, come in cooperativa).
     ///
     /// Comandi: ogni giocatore puo' usare un controller (PadControls: XInput, uno slot per posto). Il giocatore 1 ha anche tastiera e mouse.
-    /// Questa classe tiene solo le regole pure: la disposizione delle porzioni, l'assegnazione dei controller e l'angolo di campo.
+    /// Questa classe tiene solo le regole pure: la disposizione delle porzioni e l'assegnazione dei controller (l'angolo di campo e' di ViewField).
     /// Con piu' di un monitor collegato i giocatori si dividono fra i monitor (SplitScreen.Monitors.cs: quanti ce ne sono e quanti se ne usano;
     /// qui, PlayersOn / DisplayOf / ViewOn, chi sta su quale).
     /// Documentazione: docs/multiplayer/split-screen.md.</summary>
@@ -21,8 +21,6 @@ namespace PryingEyes
         public const int MinPlayers = 2, MaxPlayers = 4;
         /// <summary>Quanti monitor si usano al massimo insieme: uno per giocatore.</summary>
         public const int MaxMonitors = 4;
-        /// <summary>Oltre questo campo visivo orizzontale (gradi) la visuale si deforma troppo: nelle porzioni larghe si riduce quello verticale.</summary>
-        public const float MaxHorizontalFov = 125f;
 
         // ---- argomenti (letti una volta, al primo uso)
         static string[] argv;
@@ -148,16 +146,6 @@ namespace PryingEyes
                 if (result[p] >= 0) used[result[p]] = true;
             }
             return result;
-        }
-
-        /// <summary>L'angolo di campo verticale da usare in una porzione larga 'aspect' volte la sua altezza: quello scelto dal giocatore, tranne
-        /// quando darebbe piu' di MaxHorizontalFov gradi in orizzontale (porzioni molto larghe), e allora si accorcia.</summary>
-        public static float FovFor(float verticalFov, float aspect, float maxHorizontal = MaxHorizontalFov)
-        {
-            if (aspect <= 0.01f) return verticalFov;
-            float h = 2f * Mathf.Atan(Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad) * aspect) * Mathf.Rad2Deg;
-            if (h <= maxHorizontal) return verticalFov;
-            return 2f * Mathf.Atan(Mathf.Tan(maxHorizontal * 0.5f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
         }
 
         // ------------------------------------------------------------------ avvio e fine

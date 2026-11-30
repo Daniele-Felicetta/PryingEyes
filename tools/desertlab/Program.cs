@@ -57,6 +57,7 @@ static class Program
         subject = "landing"; Landing();
         subject = "parkour"; Parkour();
         subject = "swim"; Swim();
+        subject = "view"; View();
         Console.WriteLine(ok ? "ALL PASS" : "FAILED");
         if (report >= 0)
             File.WriteAllText(args[report + 1], JsonSerializer.Serialize(new { schemaVersion = 1, operation = "desert.rules", ok, findings }, new JsonSerializerOptions { WriteIndented = true }));
@@ -259,6 +260,67 @@ static class Program
         float cycles = 4000 * 0.0123f;
         Check("SWIM_EACH_ARM_SPLASHES_ONCE_PER_CYCLE", Math.Abs(counted[0] - cycles) <= 1.01f && Math.Abs(counted[1] - cycles) <= 1.01f,
             $"{counted[0]} and {counted[1]} entries in {cycles:F1} cycles");
+    }
+
+    // The field of view (Rules/View/ViewField.cs): the picture may not be wider than a ceiling across, whatever the shape of the screen.
+    static void View()
+    {
+        const float wide = 3440f / 1440f, hd = 16f / 9f;      // the monitor this was found on, and the usual one
+        float[] shapes = { 0.89f, 1f, 4f / 3f, 1.6f, hd, 2f, wide, 32f / 9f };
+        float oldWide = ViewField.Across(75f, wide), oldHd = ViewField.Across(75f, hd);
+        Check("VIEW_ACROSS_OF_KNOWN_PICTURES", Math.Abs(oldHd - 107.5f) < 0.1f && Math.Abs(oldWide - 122.8f) < 0.1f && Math.Abs(ViewField.Across(60f, 1f) - 60f) < 1e-3f,
+            $"the old default of 75 degrees top to bottom is {oldHd:F1} across on 16:9 and {oldWide:F1} on 3440x1440; on a square picture the two angles are the same");
+        bool roundTrip = true;
+        foreach (float v in new[] { 45f, 60f, 70f, 75f, 90f }) foreach (float a in shapes) roundTrip &= Math.Abs(ViewField.FromAcross(ViewField.Across(v, a), a) - v) < 1e-3f;
+        Check("VIEW_ACROSS_AND_BACK", roundTrip, "FromAcross undoes Across for five angles on eight shapes of picture");
+        Check("VIEW_THE_DEFAULT_FITS_A_USUAL_MONITOR", ViewField.Standing(ViewField.DefaultVertical, hd) == ViewField.DefaultVertical && ViewField.Standing(ViewField.DefaultVertical, 1.6f) == ViewField.DefaultVertical
+            && ViewField.Standing(ViewField.DefaultVertical, 0.89f) == ViewField.DefaultVertical && ViewField.Across(ViewField.DefaultVertical, hd) < ViewField.MaxAcross,
+            $"{ViewField.DefaultVertical} degrees top to bottom are {ViewField.Across(ViewField.DefaultVertical, hd):F1} across on 16:9 (ceiling {ViewField.MaxAcross}): nothing is cut on 16:9, 16:10 or a window narrower than tall");
+        float atWide = ViewField.Standing(ViewField.DefaultVertical, wide);
+        Check("VIEW_THE_ULTRAWIDE_IS_HELD_AT_THE_CEILING", Math.Abs(ViewField.Across(atWide, wide) - ViewField.MaxAcross) < 0.05f && atWide < ViewField.DefaultVertical && atWide >= ViewField.MinVertical,
+            $"on 3440x1440 the default is {atWide:F1} top to bottom and {ViewField.Across(atWide, wide):F1} across, not {ViewField.Across(ViewField.DefaultVertical, wide):F1}");
+        bool held = true, grows = true;
+        foreach (float a in shapes)
+        {
+            float before = 0f;
+            for (float v = ViewField.MinVertical; v <= ViewField.MaxVertical + 1e-3f; v += 0.5f)
+            {
+                float s = ViewField.Standing(v, a);
+                held &= s <= v + 1e-4f && (ViewField.Across(s, a) <= ViewField.MaxAcross + 0.01f || s <= ViewField.MinVertical + 1e-3f);
+                grows &= s >= before - 1e-4f;
+                before = s;
+            }
+        }
+        Check("VIEW_NO_CHOICE_GOES_OVER_THE_CEILING", held, $"every angle of the setting on eight shapes of picture is at most {ViewField.MaxAcross} across (or at the {ViewField.MinVertical} degrees that the ceiling never cuts below)");
+        Check("VIEW_A_LARGER_CHOICE_NEVER_SHOWS_LESS", grows && ViewField.Standing(45f, hd) < ViewField.Standing(60f, hd) && ViewField.Standing(60f, hd) < ViewField.Standing(70f, hd),
+            "the setting only ever opens the view, up to the ceiling");
+        float narrow = ViewField.Standing(ViewField.DefaultVertical, 4.8f);
+        Check("VIEW_A_VERY_WIDE_WINDOW_KEEPS_A_USABLE_HEIGHT", narrow == ViewField.MinVertical && ViewField.Across(narrow, 4.8f) > ViewField.MaxAcross,
+            $"a window 4.8 times wider than tall (the bottom third of a 3440x1440 screen shared by three) is {narrow:F0} degrees top to bottom and {ViewField.Across(narrow, 4.8f):F0} across, not a slit");
+        Check("VIEW_MOVING_OPENS_THE_VIEW_BUT_HAS_ITS_OWN_CEILING", Math.Abs(ViewField.Moving(70f, 7f, hd) - 77f) < 1e-3f && ViewField.Moving(70f, 0f, hd) == 70f && Math.Abs(ViewField.Moving(70f, -5f, hd) - 65f) < 1e-3f
+            && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) > ViewField.MaxAcross && ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide) <= ViewField.MaxAcrossMoving,
+            $"a sprint (7 degrees) is {ViewField.Across(ViewField.Moving(70f, 7f, hd), hd):F1} across on 16:9 and {ViewField.Across(ViewField.Moving(atWide, 7f, wide), wide):F1} on 3440x1440; nothing opens by 0 and a kick that closes closes");
+        bool movingHeld = true;
+        foreach (float a in shapes) for (float open = 0f; open <= 40f; open += 1f) movingHeld &= ViewField.Across(ViewField.Moving(ViewField.Standing(ViewField.DefaultVertical, a), open, a), a) <= ViewField.MaxAcrossMoving + 0.01f
+            || ViewField.Moving(ViewField.Standing(ViewField.DefaultVertical, a), open, a) <= ViewField.MinVertical + 1e-3f;
+        Check("VIEW_NOTHING_OPENS_THE_VIEW_PAST_ITS_CEILING", movingHeld, $"from 0 to 40 degrees of opening on eight shapes of picture the view stays under {ViewField.MaxAcrossMoving} across");
+        float ride = ViewField.Across(ViewField.Moving(atWide, ViewField.RideOpening, wide), wide);
+        Check("VIEW_THE_BIKE_AT_TOP_SPEED_IS_NOT_A_FISHEYE", ride <= ViewField.MaxAcrossMoving + 0.01f && ViewField.RideOpening < 17f && ViewField.Across(75f + 17f, wide) > 130f,
+            $"on 3440x1440 the bike at top speed was {ViewField.Across(75f + 17f, wide):F0} across (75 + 17 degrees) and is {ride:F0} now");
+        bool aimNeverOpens = true, aimZooms = true;
+        foreach (float a in shapes) foreach (float w in new[] { 48f, 56f, 62f, 64f }) for (float chosen = ViewField.MinVertical; chosen <= ViewField.MaxVertical; chosen += 5f)
+        {
+            float s = ViewField.Standing(chosen, a), aimed = ViewField.Aimed(w, chosen, s);
+            aimNeverOpens &= aimed <= s + 1e-3f;
+            if (w < s - 0.1f) aimZooms &= aimed < s;
+        }
+        Check("VIEW_AIMING_NEVER_OPENS_THE_VIEW", aimNeverOpens && aimZooms, "for four weapon angles, nine choices and eight shapes of picture, the aimed view is never wider than the standing one, and narrower when the weapon is");
+        float s70 = ViewField.Standing(70f, wide), aimedWide = ViewField.Aimed(62f, 70f, s70);
+        double zoomWide = Math.Tan(s70 * 0.5 * Math.PI / 180) / Math.Tan(aimedWide * 0.5 * Math.PI / 180), zoomHd = Math.Tan(70f * 0.5 * Math.PI / 180) / Math.Tan(62f * 0.5 * Math.PI / 180);
+        Check("VIEW_AIMING_KEEPS_ITS_ZOOM_WHEN_THE_CEILING_CUT_THE_VIEW", ViewField.Aimed(62f, 70f, 70f) == 62f && Math.Abs(zoomWide - zoomHd) < 1e-3,
+            $"a weapon of 62 degrees zooms {zoomHd:F3} times from the standing view on 16:9 and {zoomWide:F3} on 3440x1440 ({aimedWide:F1} degrees top to bottom there)");
+        Check("VIEW_A_PICTURE_OF_NO_KNOWN_SHAPE_IS_LEFT_ALONE", ViewField.Held(70f, 0f, 105f) == 70f && ViewField.Held(70f, float.NaN, 105f) == 70f && ViewField.Held(70f, float.PositiveInfinity, 105f) == 70f
+            && ViewField.Held(70f, -2f, 105f) == 70f, "an aspect of zero, below zero, infinite or not a number gives back the angle it was given");
     }
 
     static void Grapple()

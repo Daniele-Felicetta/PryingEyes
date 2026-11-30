@@ -537,11 +537,15 @@ namespace PryingEyes
             if (Mantling || slide || slideView > 0.01f) ClampTraversalEye();
 
             Camera c = cam.GetComponent<Camera>();
-            float baseFov = SplitScreen.Active ? SplitScreen.FovFor(GameSettings.Fov, Seats.ViewAspect(Seats.Current, c.aspect)) : GameSettings.Fov;     // nelle finestre larghe dello split screen il campo orizzontale non esagera (su piu' monitor: l'aspetto della porzione sul SUO monitor)
+            // the chosen field of view, held under the ceiling across the picture (ViewField: nothing changes on 16:9, a very wide monitor gets a shorter angle top to bottom); in a window of
+            // the split screen the shape is the one of its part on ITS monitor
+            float viewAspect = SplitScreen.Active ? Seats.ViewAspect(Seats.Current, c.aspect) : c.aspect;
+            float baseFov = ViewField.Standing(GameSettings.Fov, viewAspect);
             float grappleFov = grappleMovement ? Mathf.InverseLerp(3f, 20f, vel.magnitude) * 5f : 0f;
             float moveFov = 7f * Mathf.Max(IsSprinting ? 1f : 0f, slideFov);
-            float targetFov = baseFov + (moveFov + 5f * WingAmount + grappleFov + fovKick) * motion
-                - weapon.ads * (baseFov - wd.adsFov);
+            // a sprint, a slide, the wings, the grapple and the kicks open the view a few degrees, up to a ceiling of their own; aiming never opens it and keeps the zoom of the weapon
+            float targetFov = ViewField.Moving(baseFov, (moveFov + 5f * WingAmount + grappleFov + fovKick) * motion, viewAspect)
+                - weapon.ads * (baseFov - ViewField.Aimed(wd.adsFov, GameSettings.Fov, baseFov));
             fovKick *= Mathf.Max(0f, 1f - 6f * dt);
             c.fieldOfView += (targetFov - c.fieldOfView) * Mathf.Min(1f, 10f * dt);
 

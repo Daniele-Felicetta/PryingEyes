@@ -456,8 +456,9 @@ namespace PryingEyes
             // ---- camera sull'occhio del pilota
             Camera c = cam.GetComponent<Camera>();
             float motion = GameSettings.Motion;
-            float baseFov = SplitScreen.Active ? SplitScreen.FovFor(GameSettings.Fov, Seats.ViewAspect(Seats.Current, c.aspect)) : GameSettings.Fov;
-            float targetFov = baseFov + (17f * Mathf.Clamp01(hs / def.boost) + fovKick) * motion;
+            float viewAspect = SplitScreen.Active ? Seats.ViewAspect(Seats.Current, c.aspect) : c.aspect;
+            float baseFov = ViewField.Standing(GameSettings.Fov, viewAspect);
+            float targetFov = ViewField.Moving(baseFov, (ViewField.RideOpening * Mathf.Clamp01(hs / def.boost) + fovKick) * motion, viewAspect);
             fovKick *= Mathf.Max(0f, 1f - 6f * dt);
             c.fieldOfView += (targetFov - c.fieldOfView) * Mathf.Min(1f, 8f * dt);
             rideDip = Mathf.MoveTowards(rideDip, 0f, 0.7f * dt);
