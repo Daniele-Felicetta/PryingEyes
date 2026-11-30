@@ -66,6 +66,12 @@ namespace PryingEyes.Deserto
                 if (bn != null) banners.Add(bn.transform.parent.gameObject);
                 foreach (var w in DesertBanner.OnTowerWalls(root.transform.parent, site)) banners.Add(w.transform.parent.gameObject);
             }
+            else if (top && site.IsDungeon && !bannersDone && pc.to >= plan.rooms.Count)
+            {
+                bannersDone = true;          // lo stendardo nero di un dungeon (non vinto): si vede da lontano, come quello rosso di una torre
+                var bn = DesertBanner.OnDungeon(root.transform.parent, site);
+                if (bn != null) banners.Add(bn.transform.parent.gameObject);
+            }
             if (mb.Empty) return true;
             var mesh = mb.ToMesh($"Lontano_{site.cx}_{site.cz}_{pc.unit}_{pc.from}", out var mats, false);
             mesh.UploadMeshData(true);

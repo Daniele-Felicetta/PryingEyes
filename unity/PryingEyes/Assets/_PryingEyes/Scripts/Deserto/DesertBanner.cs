@@ -35,7 +35,7 @@ namespace PryingEyes.Deserto
 
         /// <summary>Costruisce uno stendardo con il piede in 'at' (coordinate del padre); il telo guarda verso 'facing' (un versore sul piano) e l'onda parte da 'phase'. 'scale' lo ingrandisce
         /// tutto (una torre ne vuole uno grande, per vederlo da lontano); 'solid' gli da' i collider (non servono sul tetto di una torre).</summary>
-        public static DesertBanner Place(Transform parent, Vector3 at, Vector3 facing, float phase, float scale = 1f, bool solid = true)
+        public static DesertBanner Place(Transform parent, Vector3 at, Vector3 facing, float phase, float scale = 1f, bool solid = true, bool dark = false)
         {
             ShrineKit.Mats();
             var root = new GameObject("Stendardo").transform;
@@ -60,7 +60,7 @@ namespace PryingEyes.Deserto
             b.slot = Mathf.FloorToInt(phase * 10f) % 3;
             b.Build();
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Cloth();
+            r.sharedMaterial = dark ? DarkCloth() : Cloth();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             go.AddComponent<MeshFilter>().sharedMesh = b.mesh;
             b.Animate(0f, default);
@@ -92,6 +92,31 @@ namespace PryingEyes.Deserto
             var face = new Vector3(-best.CenterX, 0f, -best.CenterZ);
             face = face.sqrMagnitude < 1f ? Vector3.back : face.normalized;
             return Place(parent, new Vector3(best.CenterX, site.LevelY(top) + best.wallH + 0.14f, best.CenterZ), face, ((site.cx * 7 + site.cz * 13) & 15) * 0.4f, 2.0f, false);
+        }
+
+        /// <summary>Lo stendardo di un dungeon: lo stesso albero di quello di una torre, doppio e sul tetto piano piu' grande dell'edificio, ma con il telo nero: da lontano un dungeon non si confonde
+        /// con una torre (rossa) e si vede dove sta. Come quello della torre appartiene alla pelle di chi sta lontano e non ha collider. Se l'edificio non ha un tetto piano e' un albero a terra,
+        /// accanto all'angolo dell'impronta piu' vicino alla cattedrale (da dove arriva chi gioca). Null se il dungeon e' vinto (il cancello e' aperto e vuoto: non c'e' piu' niente da segnare).</summary>
+        public static DesertBanner OnDungeon(Transform parent, Site site)
+        {
+            if (!site.IsDungeon || site.plan == null || DesertMode.IsWon(site)) return null;
+            Room best = null; int area = 0;
+            foreach (var r in site.plan.rooms)
+            {
+                if (!FlatRoof(r)) continue;
+                if (r.W * r.D > area) { area = r.W * r.D; best = r; }
+            }
+            float phase = ((site.cx * 7 + site.cz * 13) & 15) * 0.4f;
+            if (best != null)
+            {
+                var face = new Vector3(-best.CenterX, 0f, -best.CenterZ);
+                face = face.sqrMagnitude < 1f ? Vector3.back : face.normalized;
+                return Place(parent, new Vector3(best.CenterX, site.padY + best.wallH + 0.14f, best.CenterZ), face, phase, 2.0f, false, true);
+            }
+            float ax = Mathf.Abs(site.fx0) < Mathf.Abs(site.fx1) ? site.fx0 : site.fx1, az = Mathf.Abs(site.fz0) < Mathf.Abs(site.fz1) ? site.fz0 : site.fz1;
+            var toward = new Vector3(-ax, 0f, -az);
+            toward = toward.sqrMagnitude < 1f ? Vector3.back : toward.normalized;
+            return Place(parent, new Vector3(ax, site.padY, az) + toward * 3f, toward, phase, 1.6f, false, true);
         }
 
         // ------------------------------------------------------------------ gli stendardi di muro
@@ -273,6 +298,16 @@ namespace PryingEyes.Deserto
             m.SetFloat("_Smoothness", 0.10f);
             m.SetFloat("_Metallic", 0f);
             return cloth = m;
+        }
+
+        static Material darkCloth;
+        /// <summary>Il telo dei dungeon: lo stesso disegno (l'occhio d'oro su rosso scuro) ma smorzato fino al quasi nero e al bronzo.</summary>
+        static Material DarkCloth()
+        {
+            if (darkCloth != null) return darkCloth;
+            var m = new Material(Cloth()) { name = "StendardoDungeon" };
+            m.SetColor("_BaseColor", new Color(0.46f, 0.50f, 1.0f));
+            return darkCloth = m;
         }
 
         static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }

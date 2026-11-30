@@ -13,6 +13,20 @@ namespace PryingEyes.Deserto
     /// si torna sulla scalinata della cattedrale, col deserto rifatto, e il dungeon resta da fare.</summary>
     public sealed partial class DesertTest
     {
+        /// <summary>Lo stendardo nero di un dungeon, se sta sulla sua impronta o a pochi metri (senza un tetto piano e' un albero a terra accanto all'angolo).</summary>
+        static DesertBanner DarkBannerOf(Site s)
+        {
+            foreach (var b in FindObjectsByType<DesertBanner>(FindObjectsSortMode.None))
+            {
+                if (b == null || b.OnWall) continue;
+                var mr = b.GetComponent<MeshRenderer>();
+                if (mr == null || mr.sharedMaterial == null || mr.sharedMaterial.name != "StendardoDungeon") continue;
+                var q = b.transform.position;
+                if (q.x >= s.fx0 - 8f && q.x <= s.fx1 + 8f && q.z >= s.fz0 - 8f && q.z <= s.fz1 + 8f) return b;
+            }
+            return null;
+        }
+
         static DungeonGate GateOf(Site s)
         {
             foreach (var g in FindObjectsByType<DungeonGate>(FindObjectsSortMode.None)) if (g != null && g.site == s) return g;
@@ -41,9 +55,35 @@ namespace PryingEyes.Deserto
             }
         }
 
+        /// <summary>Con -desertshots: il dungeon come lo vede chi arriva, dalla scalinata (a 230 m) e da 100 m, con il suo stendardo nero sul tetto.</summary>
+        IEnumerator FarPhotos(Site s)
+        {
+            if (!shots) yield break;
+            var pl = Pl;
+            yield return WaitFor(() => DarkBannerOf(s) != null, 25f);          // la pelle di chi sta lontano si fa a poco a poco
+            var bn = DarkBannerOf(s);
+            Vector3 aim = bn != null ? bn.transform.position + Vector3.up * 3f : new Vector3(s.CentreX, DesertWorld.Height(s.CentreX, s.CentreZ) + 8f, s.CentreZ);
+            Vector3 toward = new Vector3(18f - s.CentreX, 0f, 2.2f - s.CentreZ).normalized;      // dalla parte della cattedrale: da li' arriva chi gioca
+            foreach (float far in new[] { 230f, 100f })
+            {
+                if (far > 200f) pl.Teleport(new Vector3(18f, 0.06f, 2.2f));
+                else yield return GoTo(s.CentreX + toward.x * far, s.CentreZ + toward.z * far);
+                PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
+                yield return new WaitForSeconds(1.2f);
+                Face(aim);
+                yield return new WaitForSeconds(0.4f);
+                Face(aim);
+                yield return null;
+                Shot($"dungeon_stendardo_{(int)far}m");
+                yield return null; yield return null;
+            }
+        }
+
         IEnumerator DungeonPhase()
         {
             var fd = Fd; var gm = Gm; var pl = Pl;
+            // con -autotest chi non tiene lo sguardo (holdLook) gira verso la guardia piu' vicina o su se' stesso: il Face di UseWithF non resterebbe e F non sceglierebbe il cancello
+            PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
             var s = DesertWorld.FirstDungeon();
             Check("c'e' un dungeon in vista della scalinata", s != null && s.IsDungeon && s.plan != null, s == null ? "manca" : s.ToString());
             if (s == null || s.plan == null) yield break;
@@ -53,6 +93,19 @@ namespace PryingEyes.Deserto
             DesertMode.DungeonsWon.Remove(key);
             int seed0 = DesertMode.Seed, taken0 = DesertMode.Taken.Count;
             float clock0 = DesertMode.Clock.day * 24f + DesertMode.Clock.hour;
+
+            // ---- farsi trovare, dalla scalinata: la prima riga nomina il dungeon (anche se la cappella e' piu' vicina), la seconda dice da che parte sta e come si riconosce sulla mappa
+            pl.Teleport(new Vector3(18f, 0.06f, 2.2f));
+            string objStart = "";
+            yield return WaitFor(() => { objStart = Fd.DesertObjective(); return objStart.Contains("dungeon a "); }, 6f);      // la riga dei luoghi si rinfresca ogni secondo e mezzo
+            int nl = objStart.IndexOf('\n');
+            Check("dalla scalinata la prima riga dell'obiettivo nomina il dungeon e da che parte sta", nl > 0 && objStart.Substring(0, nl).Contains("dungeon a "), objStart.Replace("\n", " / "));
+            Check("quella riga sta nella larghezza della scritta", nl > 0 && nl <= 110, nl + " caratteri");
+            Check("la seconda riga dice dove sta il primo dungeon e come si riconosce sulla mappa", nl > 0 && objStart.Substring(nl).Contains("sud-sud-ovest un dungeon") && objStart.Substring(nl).Contains("arco rosso"), objStart.Replace("\n", " / "));
+            int second = nl > 0 ? System.Text.RegularExpressions.Regex.Replace(objStart.Substring(nl + 1), "<[^>]+>", "").Length : 999;
+            Check("anche la seconda riga sta nella scritta (la fotografia la vide tagliata a 115 caratteri)", second <= 112, second + " caratteri");
+
+            if (shots) yield return FarPhotos(s);
 
             // ---- il cancello
             yield return GoTo(s.CentreX, s.fz0 - 10f);
@@ -69,6 +122,12 @@ namespace PryingEyes.Deserto
             }
             Check("il cancello sta in una sala dell'edificio, larga abbastanza", inRoom != null && inRoom.wallH >= 2.8f, inRoom == null ? gate.transform.position.ToString("F1") : $"sala {inRoom.id} {inRoom.kind}, muri {inRoom.wallH:F1} m");
             Check("il cancello avverte di cosa e' (il ramo e il boss)", gate.Prompt != null && gate.Prompt.StartsWith("IL CANCELLO DEL DUNGEON") && gate.Prompt.Contains(Rami.Tutti[branch].bossTitolo), gate.Prompt ?? "senza scritta");
+            // lo stendardo nero sul tetto (lo mette la pelle di chi sta lontano) e, dentro l'edificio, la riga che dice dov'e' il cancello
+            Check("sull'edificio c'e' lo stendardo nero dei dungeon", DarkBannerOf(s) != null, "nessuno stendardo nero sull'impronta");
+            pl.Teleport(gate.outPos);
+            string inside = "";
+            yield return WaitFor(() => { inside = Dd != null ? Dd.WhereText() : ""; return inside.Contains("il cancello è "); }, 6f);
+            Check("dentro l'edificio la riga in alto dice dov'e' il cancello", inside.Contains("il cancello è "), inside);
             int bank0 = Bank(), score0 = gm.score;
             yield return GatePhotos(gate, "chiuso");
             yield return UseWithF(gate, "il cancello (la prima volta)", gate.outPos.y);
@@ -79,6 +138,9 @@ namespace PryingEyes.Deserto
             // ---- dentro: il gioco standard, senza il deserto
             int first = Rami.Piano(branch, 1);
             Check("si e' nel dungeon, al primo livello del ramo", fd.InDungeon && fd.DungeonSite == s && fd.floor == first && !fd.InHub, $"piano {fd.floor}, atteso {first}");
+            fd.RefreshObjectiveNow();
+            string dobj = gm.hud != null ? gm.hud.DesertObjectiveShown : "";
+            Check("la riga dell'obiettivo dice che si e' in un dungeon e a che livello", dobj.StartsWith("DUNGEON 1/3"), dobj);
             Check("il deserto e' messo da parte: ne' sabbia, ne' cielo, ne' regista, ne' navmesh a tasselli", DesertMode.Suspended && !DesertMode.Active && DesertMode.Alive && fd.Desert == null && DesertTerrain.I == null && DesertSky.I == null && DesertDirector.I == null && DesertNav.BuiltTiles == 0,
                 $"sospeso {DesertMode.Suspended}, attivo {DesertMode.Active}, regista {fd.Desert != null}, sabbia {DesertTerrain.I != null}, cielo {DesertSky.I != null}, tasselli {DesertNav.BuiltTiles}");
             Check("il livello e' quello dei piani: pianta a stanze, ascensore d'arrivo e portone d'uscita, ondate", fd.cur != null && fd.cur.plan != null && !fd.cur.plan.hub && fd.cur.arrival != null && fd.cur.exit != null && RoundDirector.I != null, fd.cur == null ? "nessun piano" : fd.cur.plan.name);

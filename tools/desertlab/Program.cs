@@ -447,6 +447,16 @@ static class Program
         Check("MAP_CHAPEL_SHOWS", Dark(a) >= 25, Dark(a) + " ink pixels where the welcome chapel stands");
         PaintAt(DesertMapGen.TileOf(tower.CentreX), DesertMapGen.TileOf(tower.CentreZ), a);
         Check("MAP_TOWER_SHOWS", Dark(a) >= 40, Dark(a) + " ink pixels where the landmark tower stands");
+        // a dungeon is the only red on the paper: an arch with its bars, 11 x 11 pixels (the first one is always near the stairs)
+        var dungeon = DesertWorld.FirstDungeon();
+        PaintAt(DesertMapGen.TileOf(dungeon.CentreX), DesertMapGen.TileOf(dungeon.CentreZ), a);
+        int red = 0;
+        for (int k = 0; k < a.Length; k += 4) if (a[k] > 130 && a[k + 1] < 50 && a[k + 2] < 50) red++;
+        Check("MAP_DUNGEON_IS_RED", red >= 30, red + " red pixels in the tile of the first dungeon (the whole glyph is 85, and a tile can hold only part of it)");
+        PaintAt(DesertMapGen.TileOf(tower.CentreX), DesertMapGen.TileOf(tower.CentreZ), a);
+        int towerRed = 0;
+        for (int k = 0; k < a.Length; k += 4) if (a[k] > 130 && a[k + 1] < 50 && a[k + 2] < 50) towerRed++;
+        Check("MAP_ONLY_DUNGEONS_ARE_RED", towerRed == 0, towerRed + " red pixels where the landmark tower stands (a tower is ink, never red)");
         // the sand away from everything: no ink at all, only paper and contour lines
         PaintAt(40, 40, a);
         Check("MAP_BARE_SAND_HAS_NO_INK", Dark(a) == 0 || list.Count > 0, "far sand: " + Dark(a) + " ink pixels, " + list.Count + " sites near");

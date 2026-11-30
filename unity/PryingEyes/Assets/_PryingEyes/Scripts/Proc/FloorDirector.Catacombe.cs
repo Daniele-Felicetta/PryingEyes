@@ -379,7 +379,7 @@ namespace PryingEyes.Proc
             else goal = $"{RoundDirector.WavesForExit} ondate per il cancello";
             string back = Catacombe.Hub ? (CanReturnNow ? "  ·  Puoi risalire dalla scala d'ingresso" : "") : "";
             string power = Power.Panel != null && !Power.On ? "  ·  Trova il quadro elettrico" : "";
-            string where = dungeon != null ? "DUNGEON  ·  " : "";           // da qui non si esce finche' il boss non e' caduto
+            string where = dungeon != null ? $"DUNGEON {Rami.LivelloDi(floor)}/{Rami.LivelliPerRamo}  ·  " : "";           // da qui non si esce finche' il boss non e' caduto: a che punto si e'
             return where + status + "  ·  " + goal + back + power;
         }
     }
