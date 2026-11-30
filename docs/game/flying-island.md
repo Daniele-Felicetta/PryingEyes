@@ -15,7 +15,7 @@ what happens to the garage and to the dungeons, how the lift and the slide work)
 1. **The start.** You wake on the churchyard of the cathedral, at 07:00, as always, but the cathedral stands on a rock that hangs **170 m over the sand** (it was 208 m until 30 November): the tallest tower is 76 m, the tallest butte 95 m,
    and the point of the rock is 124 m over the flat sand at the start and always more than 15 m over everything along the whole way. Nobody pulls it: **the island does not move** until the first man is hired.
    There are no stairs: the plinth and the twelve steps of the cathedral on the sand are not built (they come back with `-noisola`, and in co-op over the network, see below).
-2. **The bell** (a timber gallows on the forecourt, F) **hires a man.** A **board** hangs on the gallows, on the side one comes from, with a lantern over it that is lit at night: it says what the bell is for ("hire the men who pull the island: it does not move by itself,
+2. **The bell** (a timber gallows on the forecourt, F) **hires a man.** A **board** stands beside the gallows, a few steps to the west and facing north (the side one comes from, walking down from the cathedral), with a lantern over it that is lit at night: it says what the bell is for ("hire the men who pull the island: it does not move by itself,
    the more men pull the ropes the faster it goes"), and its last lines are alive: how many men pull, how fast the island goes, how far it has gone, what the next man costs. The first one costs 400 points and 6 wood and 4 iron; each one after that costs more.
    The line that F shows says what the next man costs against what you have, what is missing and where it comes from (points are won by killing; the materials fall from the enemies and are sold by the market of the churchyard), or what the island will do with him.
    The objective line at the top says the same in a sentence. A hired man walks out ahead of the island, on the sand, and pulls it with **his own rope**, tied to a cleat on the south edge of the rock (twelve cleats, six on each side of the climbing rope).
@@ -164,7 +164,7 @@ On 30 November 2026, on the build of the branch, seed 1000, without a window (`-
 
 | What | How | Result |
 | --- | --- | --- |
-| The island: the start, the board and the prompts of the bell, the rope both ways, the men and their prices, the speeds, the lever, a work built while it goes, the Library | `-desertonly isola` | 77 of 77 |
+| The island: the start, the board and the prompts of the bell, the rope both ways, the men and their prices, the speeds, the lever, a work built while it goes, the Library | `-desertonly isola` | 77 of 77 (78 with the photographs) |
 | The climb as the climber sees it: jumps of the camera, how much of the view the rope takes, with the island still and at 4.4 m/s | `-desertonly corda` | 21 of 21 (twice) |
 | The hangar, the runway, the edge, the plane, a rider carried by the island, Use at speed refused | `-desertonly hangar` | 35 of 35 |
 | The lift: the three calls, down with a bike, the ramp, up again, the safety | `-desertonly ascensore` | 44 of 44 |
@@ -184,6 +184,7 @@ What the runs found on the way, and what was done:
 
 - **The first slide test sent a rider at the wall after Use at speed, at eight angles, and five of the eight leaps went over a barrier of 4.5 m.** The leap is refused up there instead (a barrier that stops it would be 10 m high): see the decisions.
 - **The check of the sideways speed of the eye on the rope counted the last tenth of a second of the grab as hanging** (1.7 to 2.15 m/s at 3 m under the pulley, over the limit of 2 in one run in three, with no jump of the camera: the longest step was 2.4 cm). A window of 50 ms now belongs to one state, and hanging is measured at 0.5 m/s at most.
+- **The first photograph of the board, hung on the gallows, showed the bell in front of it**, hiding part of the text (the bell is three quarters of a metre across and hangs a hand's breadth in front of the board). The board now stands on its own beside the gallows.
 - **The split-screen test looked for the words of the old objective line** and teleported the seats to the height of the sand for the photographs of the bikes, under an island that is 170 m up: both are changed, and the objective line, with four seats, is checked for the first time on the island.
 
 ### Not verified
@@ -196,4 +197,4 @@ What the runs found on the way, and what was done:
 - **Three seats** on the island (four were run on 30 November, by the step of the works: all four on foot, born on the churchyard, and the island taking them with it), and the island moving with a seat riding a bike or on a rope; the test has the seats on foot. The lift and the slide are looked after for every seat (`LiftPlayers`), but only one player was on them in the tests.
 - **Co-op over the network** has no island (it keeps the cathedral on the sand), and so does `-noisola`: see the decisions above.
 - **The paper map and the wiki** may still draw the cathedral where it used to stand on the sand and the garage where the shed stood; the minimap, the Select map and the golden arrow follow the island and the foot of the rope.
-- The photographs were looked at as stills: the sway of the rope, the dust motes over the deck, the cables of the lift and the chute coming out were not watched in motion.
+- The photographs (the rope, the hangar and the runway on 30 November; the board, the lift and the slide on 1 December) were looked at as stills: the sway of the rope, the dust motes over the deck, the cables of the lift and the chute coming out were not watched in motion.

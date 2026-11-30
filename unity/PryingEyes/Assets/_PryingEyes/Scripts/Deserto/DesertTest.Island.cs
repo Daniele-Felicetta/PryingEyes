@@ -269,6 +269,17 @@ namespace PryingEyes.Deserto
                 yield return Snap("isola_08_la_campana_e_la_leva", 10.0f, isl.WorldOf(new Vector3(18f, 1.8f, DesertIslandBody.HirePosition.z)), 1.5f);
                 yield return PutAtBell(isl);
                 yield return Snap("isola_08b_la_campana_da_vicino", 10.0f, isl.WorldOf(DesertIslandBody.HirePosition + new Vector3(0f, 2.7f, 0f)), 1.5f);
+                // the board stands west of the gallows and faces north, the side one comes from: from a few steps north of it, as a player who walks down from the cathedral sees it
+                Pl.Teleport(OnIsland(DesertIslandBody.HirePosition.x + DesertIslandBody.BoardX, DesertIslandBody.HirePosition.z + 4.2f));
+                yield return null;
+                yield return WaitFor(() => Pl.GetComponent<CharacterController>().isGrounded, 3f);
+                yield return Snap("isola_08c_il_cartello_della_campana", 10.0f, isl.WorldOf(DesertIslandBody.HirePosition + new Vector3(DesertIslandBody.BoardX, 1.9f, 0.05f)), 1.5f);
+                // and the way it is seen when one comes to the bell: the gallows and the board together
+                Pl.Teleport(OnIsland(DesertIslandBody.HirePosition.x + DesertIslandBody.BoardX * 0.5f, DesertIslandBody.HirePosition.z + 7f));
+                yield return null;
+                yield return WaitFor(() => Pl.GetComponent<CharacterController>().isGrounded, 3f);
+                yield return Snap("isola_08d_la_campana_e_il_cartello", 10.0f, isl.WorldOf(DesertIslandBody.HirePosition + new Vector3(DesertIslandBody.BoardX * 0.5f, 1.9f, 0f)), 1.5f);
+                yield return PutAtBell(isl);
             }
             gm.score = 100;
             int bank0 = Bank();

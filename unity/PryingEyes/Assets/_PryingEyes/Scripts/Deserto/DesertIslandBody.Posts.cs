@@ -11,6 +11,8 @@ namespace PryingEyes.Deserto
     {
         /// <summary>Where the bell and the lever stand (island frame, on the deck).</summary>
         public static readonly Vector3 HirePosition = new Vector3(11.5f, 0f, -27f), HaltPosition = new Vector3(24.5f, 0f, -27f);
+        /// <summary>Where the board of the bell stands, west of the gallows (x in the frame of the gallows, m): its frame is a metre clear of the west post, so that one can walk between them.</summary>
+        public const float BoardX = -3.9f;
 
         IslandPost hirePost, haltPost, ropePost;
         Transform bellPivot, leverPivot;
@@ -74,18 +76,21 @@ namespace PryingEyes.Deserto
             m.Box(new Vector3(0f, 1.05f, 0.9f), new Vector3(1.16f, 0.1f, 0.74f), PierDark);
             m.surf = IslandMesh.Organic;
             m.Box(new Vector3(0f, 1.14f, 0.9f), new Vector3(0.52f, 0.08f, 0.4f), new Color(0.78f, 0.72f, 0.56f));
-            // the board: it is what tells a newcomer that the island does not move by itself and what the bell is for. It hangs on the north side of the gallows (the side one comes from),
-            // with a lantern over it that is lit at night, and its lower lines are live (how many men pull, how fast, what the next one costs): HireBoardText
+            // the board: it is what tells a newcomer that the island does not move by itself and what the bell is for. It stands on its own, a few steps west of the gallows, facing north (the side one comes from):
+            // hung on the gallows it came out behind the bell, which is three quarters of a metre across and hangs in front of it (the first photograph, 1 December). A lantern hangs over it and is lit at night,
+            // and its lower lines are live (how many men pull, how fast, what the next one costs): HireBoardText
             m.surf = IslandMesh.Organic;
-            m.Box(new Vector3(0f, 2.18f, 0.17f), new Vector3(2.8f, 1.5f, 0.07f), new Color(0.17f, 0.11f, 0.07f));
-            m.Box(new Vector3(0f, 2.18f, 0.145f), new Vector3(2.9f, 1.6f, 0.03f), Timber);
+            for (int s = -1; s <= 1; s += 2) m.Box(new Vector3(BoardX + 1.32f * s, 1.65f, -0.1f), new Vector3(0.2f, 3.3f, 0.2f), Timber);
+            m.Beam(new Vector3(BoardX - 1.5f, 3.2f, -0.1f), new Vector3(BoardX + 1.5f, 3.2f, -0.1f), 0.22f, 0.22f, Timber);
+            m.Box(new Vector3(BoardX, 1.9f, 0f), new Vector3(2.8f, 1.5f, 0.07f), new Color(0.17f, 0.11f, 0.07f));
+            m.Box(new Vector3(BoardX, 1.9f, -0.03f), new Vector3(2.9f, 1.6f, 0.03f), Timber);
             m.surf = IslandMesh.Smooth;
             m.emit = 0.46f;
-            m.Box(new Vector3(0f, 3.28f, 0f), new Vector3(0.3f, 0.34f, 0.3f), Lamp);
+            m.Box(new Vector3(BoardX, 2.95f, 0.05f), new Vector3(0.3f, 0.34f, 0.3f), Lamp);
             m.emit = 0f;
-            m.Box(new Vector3(0f, 3.14f, 0f), new Vector3(0.05f, 0.14f, 0.05f), Iron);
+            m.Box(new Vector3(BoardX, 3.14f, 0.05f), new Vector3(0.05f, 0.14f, 0.05f), Iron);
             AttachMesh(hire.transform, m.ToMesh("Isola: campana"), ShadowCastingMode.On);
-            hireBoard = DesertGarageSite.WorldText(hire.transform, "Cartello degli uomini", new Vector3(0f, 2.18f, 0.215f), Quaternion.Euler(0f, 180f, 0f), new Vector2(2.7f, 1.4f), HireBoardText(), 30, new Color(0.95f, 0.86f, 0.62f));
+            hireBoard = DesertGarageSite.WorldText(hire.transform, "Cartello degli uomini", new Vector3(BoardX, 1.9f, 0.045f), Quaternion.Euler(0f, 180f, 0f), new Vector2(2.7f, 1.4f), HireBoardText(), 30, new Color(0.95f, 0.86f, 0.62f));
             hireBoard.alignment = TextAnchor.MiddleLeft;
             hireBoard.fontStyle = FontStyle.Normal;
             hireBoard.supportRichText = true;
@@ -98,6 +103,10 @@ namespace PryingEyes.Deserto
                 post.SetParent(hire.transform, false);
                 var bc = post.gameObject.AddComponent<BoxCollider>();
                 bc.center = new Vector3(1.25f * s, 1.55f, 0f); bc.size = new Vector3(0.24f, 3.1f, 0.24f);
+                var boardPost = new GameObject("Montante del cartello").transform;
+                boardPost.SetParent(hire.transform, false);
+                var bbc = boardPost.gameObject.AddComponent<BoxCollider>();
+                bbc.center = new Vector3(BoardX + 1.32f * s, 1.65f, -0.1f); bbc.size = new Vector3(0.2f, 3.3f, 0.2f);
             }
             bellPivot = new GameObject("Campana").transform;
             bellPivot.SetParent(hire.transform, false);
