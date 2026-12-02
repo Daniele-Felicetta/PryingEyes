@@ -53,7 +53,9 @@ namespace PryingEyes
 
         // la prima pagina dice la partita che si sta giocando: nel deserto (anche dentro un dungeon) non ci sono piani ne' ascensori
         static string HelpTitle(bool desert) => desert ? "Il deserto" : "La Torre";
-        static string HelpGoalText(bool desert) => desert ? "Esplora le terre attorno alla cattedrale: scala le torri, scendi nelle catacombe, vinci i dungeon e abbatti i boss."
+        static string HelpGoalText(bool desert, bool island = false) => island      // la cattedrale vola: dire come ci si torna
+                ? "La cattedrale vola: si scende e si risale con la corda. Scala le torri, scendi nelle catacombe, vinci i dungeon e abbatti i boss."
+            : desert ? "Esplora le terre attorno alla cattedrale: scala le torri, scendi nelle catacombe, vinci i dungeon e abbatti i boss."
             : Cattedrale.Catacombe.Attive ? "Sopravvivi alle ondate. Dopo tre ondate il cancello si apre e puoi scendere."
             : "Sopravvivi alle ondate. Dopo tre ondate puoi raggiungere l’ascensore e scendere.";
         static string HelpResourcesText(bool desert) => "ESPLORA E SCEGLI\n" + (desert

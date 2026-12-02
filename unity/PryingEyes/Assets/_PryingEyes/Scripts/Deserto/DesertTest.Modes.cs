@@ -202,6 +202,8 @@ namespace PryingEyes.Deserto
             foreach (var text in help.GetComponentsInChildren<Text>(false)) page.Append(text.text).Append('\n');
             string guide = page.ToString();
             Check("coerenza: 'Come si gioca' nel deserto parla di dungeon e non di ascensori", guide.Contains("Il deserto") && guide.Contains("I DUNGEON") && guide.Contains("rinunciano") && !guide.Contains("ascensore") && !guide.Contains("La Torre"), guide.Replace('\n', '|'));
+            bool island = DesertIslandBody.Active;
+            Check("coerenza: 'Come si gioca' dice della corda se la cattedrale vola, e solo allora", guide.Contains("con la corda") == island, $"isola {island}: {guide.Replace('\n', '|')}");
             string sheet = MenuField<Text>(menu, "padHelp")?.text ?? "";
             Check("coerenza: sulla sabbia il foglio dei tasti della pausa dice che Back apre il menu di Select", sheet.Contains("Back menu Select"), sheet.Replace('\n', '|'));
             yield return new WaitForSecondsRealtime(0.4f);      // il pannello entra in dissolvenza (MenuPanelFade) e il tempo del gioco e' fermo

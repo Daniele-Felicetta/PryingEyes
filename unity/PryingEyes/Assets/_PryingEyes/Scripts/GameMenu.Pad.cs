@@ -130,8 +130,8 @@ namespace PryingEyes
         void RefreshHints()
         {
             bool pad = PadControls.Preferred, split = SplitScreen.Active;
-            bool desert = Deserto.DesertMode.Alive, surface = Deserto.DesertMode.OnSurface;
-            string key = (pad ? "pad" : "tastiera") + (split ? "+split" : "") + (surface ? "+sabbia" : desert ? "+dungeon" : "");
+            bool desert = Deserto.DesertMode.Alive, surface = Deserto.DesertMode.OnSurface, island = desert && Deserto.DesertIslandBody.Active;
+            string key = (pad ? "pad" : "tastiera") + (split ? "+split" : "") + (surface ? "+sabbia" : desert ? "+dungeon" : "") + (island ? "+isola" : "");
             if (shownHints == key) return;
             shownHints = key;
             footer.text = pad ? FooterPad : FooterKeys;
@@ -144,7 +144,7 @@ namespace PryingEyes
                 padHelp.text = surface ? PadSheet.Replace("Back mappa", "Back menu Select") : PadSheet;      // sulla sabbia Back apre il menu di Select
             }
             helpTitle.text = HelpTitle(desert);
-            helpGoal.text = HelpGoalText(desert);
+            helpGoal.text = HelpGoalText(desert, island);
             helpMove.text = HelpMoveText(pad, surface);
             helpRound.text = HelpRoundText(pad, desert);
             helpResources.text = HelpResourcesText(desert);
