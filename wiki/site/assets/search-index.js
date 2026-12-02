@@ -928,7 +928,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Earlier versions",
-"s": "The three versions before the Unity game: a Three.js prototype that runs in the browser, an Unreal Engine 5 prototype with a playable first-person room, and the first Unity hall that stays in the project outside the build.",
+"s": "The three versions before the Unity game: a Three.js prototype that ran in the browser, an Unreal Engine 5 prototype with a playable first-person room, and the first Unity hall that stays in the project outside the build.",
 "u": "projects/legacy-versions.html",
 "c": "project",
 "k": "Projects and history",
@@ -961,15 +961,6 @@ window.WIKI_SEARCH = [
 "k": "Projects and history",
 "m": "none",
 "p": "projects/unity-game.md"
-},
-{
-"t": "Unreal prototype",
-"s": "A feasibility test, not a port: one generated room of the Unity game rebuilt in Unreal Engine 5.8 from the command line, with no Blueprints, and photographed in both engines to compare the look and the frame times.",
-"u": "projects/unreal-prototype.html",
-"c": "project",
-"k": "Projects and history",
-"m": "none",
-"p": "projects/unreal-prototype.md"
 },
 {
 "t": "Survival redesign",

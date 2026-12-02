@@ -1,6 +1,22 @@
 # Earlier versions: Three.js prototype, Unreal Engine 5 prototype and the first Unity hall
 
-These are not the main game. The main game is the Unity project in `unity/PryingEyes` (see [README.md](../../README.md) and [../game/tower.md](../game/tower.md)). The Three.js and Unreal Engine 5 prototypes are kept in the repository for reference only: they are not maintained, and their descriptions may no longer match the code or the editor state. The first Unity version, a single hall, was replaced by the Tower; its section at the end records what it introduced.
+These are not the main game. The main game is the Unity project in `unity/PryingEyes` (see [README.md](../../README.md) and [../game/tower.md](../game/tower.md)). Nothing described here is maintained, and the descriptions may no longer match the code or the editor state. The first Unity version, a single hall, was replaced by the Tower; its section at the end records what it introduced.
+
+## Reading the removed code
+
+On 2026-12-02 the code of the Three.js prototype and of the later Unreal Engine 5.8 feasibility test left the tree. Commit `41cc3d29` of `preview` still has all of it:
+
+| What | Paths at `41cc3d29` |
+|---|---|
+| Three.js prototype | `index.html`, `style.css`, `js/` |
+| Unreal Engine 5.8 feasibility test | `unreal/`, `tools/unreal/`, `unity/PryingEyes/Assets/_PryingEyes/Editor/UnrealExport.cs` and `PEEquirect.shader` (with their `.meta` files), the page `41cc3d29:docs/engineering/unreal-prototype.md` |
+
+To read one file, or to bring a path back into a checkout (it comes back staged: do not commit it):
+
+```powershell
+git show 41cc3d29:js/main.js
+git checkout 41cc3d29 -- unreal
+```
 
 ## Three.js prototype
 
@@ -8,7 +24,7 @@ First-person FPS draft. Models, audio and effects are procedural; PBR photo text
 
 ### Running
 
-ES Modules require HTTP (not `file://`). From the repository root:
+The prototype left the tree: bring it back first (`git checkout 41cc3d29 -- index.html style.css js`, see above). ES Modules require HTTP (not `file://`). From the repository root:
 
 ```powershell
 python -m http.server 8000
@@ -70,7 +86,7 @@ Then click **ENTRA NELLA SIMULAZIONE** (ENTER THE SIMULATION). The click is need
 
 ### Files
 
-Verified against the repository: all the files listed below exist.
+The files as they were at `41cc3d29`:
 
 - `index.html`: markup, HUD, menu and importmap (`three@0.160.0` from unpkg; the map also maps `three/addons/` to the unpkg `examples/jsm/` folder)
 - `style.css`: HUD and menu styles
@@ -118,6 +134,10 @@ Full loop verified in PIE with logs (`LogBlueprintUserMessages`):
 - **BP_Impact**: 0.12 s emissive flash on every impact point (walls and enemies)
 - balance and tests: `TestAutoFire`, `TestAutoWalk` and `TestYawRate` on the Director for a full playtest without input (fire, reload, walk, rotation from inside the game, logs `POS` / `ONDATA` / `UCCISO`); enemy sweep disabled (no clipping into walls)
 - verified: spawn, chase, attack, fire, kill, score, respawn, wave progression to ONDATA 12, no runtime errors; versioned DSL sources in `hotel_build/gameplay/*.lisp`, replay with `phaseG1.ps1`
+
+## Unreal Engine 5.8 feasibility test (November 2026)
+
+A later and different test, not a port: one generated room of the Unity game was exported from the editor and rebuilt in Unreal Engine 5.8 from the command line (C++ and Python, no Blueprints), and photographed in both engines from the same camera. On that one room Unreal with Lumen took 4.65 ms and the Unity batch render 7.76 ms: two numbers from one view, not a ratio. The maintainer dropped the Unreal port on 2026-11-16. Its code and its page (steps, results, traps: `git show 41cc3d29:docs/engineering/unreal-prototype.md`) left the tree on 2026-12-02; [Reading the removed code](#reading-the-removed-code) says where they are.
 
 ## First Unity version: the hall
 

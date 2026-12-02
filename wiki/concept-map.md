@@ -51,7 +51,6 @@ flowchart LR
   saves["Characters and saves"]
   game["The Unity game"]
   city["City prototype"]
-  unreal["Unreal prototype"]
   redesign["Survival redesign"]
   pipe_engine["Studio engine"]
   pipe_check["Check suite"]
@@ -105,7 +104,6 @@ flowchart LR
   game -- "plays" --> standard_mode
   game -- "plays" --> desert_mode
   city -- "lives in" --> game
-  unreal -- "rebuilds one room of" --> game
   redesign -- "produced" --> wave_cycle
   pipe_models -- "feeds" --> game
   pipe_engine -- "builds" --> city

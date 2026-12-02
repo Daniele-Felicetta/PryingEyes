@@ -50,7 +50,6 @@
     "projects/quality-audit",
     "projects/trailer",
     "projects/unity-game",
-    "projects/unreal-prototype",
     "projects/zombies-redesign",
     "regions/dunes",
     "resources/reliquie",
@@ -574,7 +573,6 @@
     "projects/quality-audit",
     "projects/trailer",
     "projects/unity-game",
-    "projects/unreal-prototype",
     "projects/zombies-redesign",
     "props/arr-armadio",
     "props/arr-comodino",
@@ -3975,7 +3973,7 @@
    "kind": "project",
    "class": "project",
    "mode": "none",
-   "summary": "The three versions before the Unity game: a Three.js prototype that runs in the browser, an Unreal Engine 5 prototype with a playable first-person room, and the first Unity hall that stays in the project outside the build.",
+   "summary": "The three versions before the Unity game: a Three.js prototype that ran in the browser, an Unreal Engine 5 prototype with a playable first-person room, and the first Unity hall that stays in the project outside the build.",
    "image": "wiki/img/projects/legacy-versions.webp",
    "sources": [
     "docs/history/legacy-versions.md"
@@ -3983,13 +3981,11 @@
    "tests": "",
    "links": [
     "projects/unity-game",
-    "projects/unreal-prototype",
     "projects/zombies-redesign"
    ],
    "linked_from": [
     "README",
     "catalog",
-    "projects/unreal-prototype",
     "projects/zombies-redesign"
    ]
   },
@@ -4073,31 +4069,7 @@
     "projects/city-prototype",
     "projects/legacy-versions",
     "projects/quality-audit",
-    "projects/trailer",
-    "projects/unreal-prototype"
-   ]
-  },
-  {
-   "id": "projects/unreal-prototype",
-   "path": "wiki/projects/unreal-prototype.md",
-   "title": "Unreal prototype",
-   "kind": "project",
-   "class": "project",
-   "mode": "none",
-   "summary": "A feasibility test, not a port: one generated room of the Unity game rebuilt in Unreal Engine 5.8 from the command line, with no Blueprints, and photographed in both engines to compare the look and the frame times.",
-   "image": "wiki/img/projects/unreal-prototype.webp",
-   "sources": [
-    "docs/engineering/unreal-prototype.md"
-   ],
-   "tests": "",
-   "links": [
-    "projects/legacy-versions",
-    "projects/unity-game"
-   ],
-   "linked_from": [
-    "README",
-    "catalog",
-    "projects/legacy-versions"
+    "projects/trailer"
    ]
   },
   {
@@ -9074,11 +9046,6 @@
    "page": "projects/city-prototype.md"
   },
   {
-   "id": "unreal",
-   "label": "Unreal prototype",
-   "page": "projects/unreal-prototype.md"
-  },
-  {
    "id": "redesign",
    "label": "Survival redesign",
    "page": "projects/zombies-redesign.md"
@@ -9344,11 +9311,6 @@
    "from": "city",
    "to": "game",
    "label": "lives in"
-  },
-  {
-   "from": "unreal",
-   "to": "game",
-   "label": "rebuilds one room of"
   },
   {
    "from": "redesign",
