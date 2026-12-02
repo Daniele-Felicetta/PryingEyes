@@ -344,7 +344,7 @@ change them from the command line for tuning without a rebuild.
 
 `Scripts/Braccia/`: `HandPose.cs`, `HandRig.cs`, `GripPoses.cs`, `GripHand.cs`, `HandMirror.cs`, `OffHand.cs` (and `WeaponSurface`),
 `ReloadAnims.cs`. `Scripts/ArmRig.cs`, `Scripts/Weapon.ReloadHands.cs`, `Scripts/Weapon.WorkHand.cs`.
-`Scripts/Magia/`: `Grimoire.cs`, `MagicState.cs`, `MagicCaster.cs` (input, effects, the `Magic` facade), `OffHandAnims.cs`, `MagicFx.cs`
+`Rules/Magic/`: `Grimoire.cs`, `MagicState.cs` (the rules, without the engine; `tools/magiclab` checks them, [../engineering/testing.md](../engineering/testing.md) section 2.4). `Scripts/Magia/`: `MagicCaster.cs` (input, effects, the `Magic` facade), `OffHandAnims.cs`, `MagicFx.cs`
 (effects, `Fireball`, `EnemyStatus`), `WeaponAura.cs` (the weapon's skin and its particles), `SigilFx.cs` (muzzle, tracer and impact of
 a sealed shot), `Resources/Shaders/WeaponInfusion.shader`, `MagicVfx.cs` and `VfxTextures.cs` (particles, lightning, circles, textures),
 `Resources/Shaders/MagicParticle.shader`, `SoundMagia.cs`, `HUD.Magia.cs`, `GrimoireIcons.cs`, `GrimoirePage.cs`,

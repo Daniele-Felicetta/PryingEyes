@@ -4,7 +4,7 @@ kind: grimoire
 mode: standard
 summary: The Book of the Arsenal is the 19-node magic book for the weapons: twelve outer nodes that work on every weapon, six inner nodes that are seals traced on the weapon, and the supreme node, Arma Maledetta.
 image: img/grimoires/arsenal.webp
-sources: docs/game/arms-and-magic.md, docs/game/tower.md, unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/Grimoire.cs
+sources: docs/game/arms-and-magic.md, docs/game/tower.md, unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/Grimoire.cs
 ---
 
 # The Book of the Arsenal
