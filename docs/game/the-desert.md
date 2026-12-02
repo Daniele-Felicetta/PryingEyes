@@ -174,6 +174,7 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
 | Weapons | all, in the armoury, at **twice** the price | only grade I (II in a boss hall), free, a few |
 | Perk books, consecration | yes (works to build with resources) | no |
 | Points, ammunition, medikits, essence | no | yes |
+| Power-ups from kills ([the standard ones](tower.md)) | no | yes, at most four a day (the standard game counts them by floor) |
 | Resources, trophies | the store, the market, the works | the bosses' trophies go to the store; enemies' drops go to the store |
 | Enemies | none | patrols, guards, bosses |
 
@@ -657,7 +658,8 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 
 **How it plays.**
 
-- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard.
+- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard
+  ([the same one as in the standard game](feel-and-reflections.md); up here it says the day and the hour and counts the dungeons won and the bosses down).
   In the catacombs, M and a tap of Back open the floor map, and holding Tab shows the scoreboard.
   **Close it** with Esc, M, Tab, Backspace, right click, **B** or Select again.
 - **Six pages in a navigation bar**, in this order: **1 Mappa**, **2 Libri**, **3 Magie**, **4 Bozzo Moto Store**, **5 Telecamera**, **6 Cheat**. LB and RB (written `Q LB` and `E RB` at the two ends of the bar), Q and E, PgUp and

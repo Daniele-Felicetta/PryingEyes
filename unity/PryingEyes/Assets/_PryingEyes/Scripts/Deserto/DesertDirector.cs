@@ -180,7 +180,16 @@ namespace PryingEyes.Deserto
             if (lootT <= 0f) { lootT = 0.8f; OutdoorLoot(p); }
             LibraryTick(p);
             CleanTick();
-            if (DesertMode.Clock.day != day) { day = DesertMode.Clock.day; if (day > 0) Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Il sole sorge ancora sulla sabbia. I luoghi sono come li hai lasciati.")); }
+            if (DesertMode.Clock.day != day) NewDay();
+        }
+
+        /// <summary>Un giorno nuovo (e il primo fotogramma di un regista): l'annuncio, dal secondo giorno, e il tetto dei potenziamenti che si
+        /// riapre. Nel deserto il giorno fa le veci del piano nuovo: senza, dopo quattro potenziamenti non ne sarebbe caduto piu' nessuno.</summary>
+        void NewDay()
+        {
+            day = DesertMode.Clock.day;
+            Drops.ResetCap();
+            if (day > 0) Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Il sole sorge ancora sulla sabbia. I luoghi sono come li hai lasciati."));
         }
 
         // ------------------------------------------------------------------ il bordo del mondo

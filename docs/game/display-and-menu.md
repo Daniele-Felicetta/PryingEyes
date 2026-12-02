@@ -133,8 +133,9 @@ checks: [controller.md](controller.md).
 comandi** opens it on the page of the device in use. Under the quote *Voi guardate. Lui vi vede.* the main menu shows a **CONSIGLIO**: one of
 13 sentences about the game, changed every 8 seconds with a half-second fade (still when the visual motion is at zero), in its controller
 wording when a controller is the device in use (`Tips`, `TipFor` in `GameMenu.Design.cs`; every sentence restates something the game says
-elsewhere: the guide, the scoreboard, the systems' comments). The pause screen has a line under *In pausa* with the wave, floor, points,
-kills and playing time, the same figures as the scoreboard (`PauseStatsText`).
+elsewhere: the guide, the scoreboard, the systems' comments). The pause screen has a line under *In pausa* with where you are, said as on the
+scoreboard (`HUD.PlaceLine`: the wave and the floor, *La cattedrale*, or in the desert the day and the hour), then points, kills and playing time
+(`PauseStatsText`).
 
 **Wiki**, after **Come si gioca** in the main menu, opens the wiki of the game in the browser (`WikiLink.cs`). A built player has its own copy: `Editor/WikiBundle.cs` copies `wiki/site` and `wiki/img` after each build into `PryingEyes_Data\StreamingAssets\wiki`. Where there is no copy the entry is greyed out. In the editor it opens the wiki of the repository.
 

@@ -224,7 +224,7 @@ Velo is not offered in the wave cycle, so `H` is effectively candle-cycle only.
 - **Offerta** (offering): for 30 s points are doubled.
 - **Campana** (bell): kills everyone in the round and everyone within 22 m, +400 points. But the toll is heard across the whole floor (alarm, 55 m), and the survivors come looking for you. In the candle cycle it is a double-edged weapon.
 
-They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor, drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
+They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor (in [the desert](the-desert.md), where the floor never changes, four per day), drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
 
 **Processione dei Lumi** (every fifth round or wave). Only **Veglie** spawn, 60% more than normal, up to four more alive at the same time. At the end a Reliquiario always drops where the last one died (`Drops.lastKillPos`). In the wave cycle the procession is the same: Veglie only.
 

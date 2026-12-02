@@ -14,10 +14,10 @@ namespace PryingEyes
     ///  - Campana: uccide chi e' nel round e chi e' entro 22 m, +400 punti; ma il rintocco si sente per tutto il piano (Alarm, 55 m):
     ///    chi sopravvive viene a cercarti. Nel gioco furtivo e' un'arma a doppio taglio.
     /// Cadono dall'uccisione di un nemico (4,5% a colpo, il doppio col coltello e il quadruplo con la presa alle spalle), al massimo
-    /// quattro per piano, nell'ordine di un mazzo mescolato (prima i quattro, poi di nuovo): nessuno passa un'ora senza vedere una
-    /// Campana o l'altra cosa. Restano a terra 30 s (lampeggiano gli ultimi 8) e si prendono passandoci vicino. La Notte delle
-    /// Falene lascia sempre un Reliquiario (RoundDirector). Stato dei timer qui; il pickup e' DropPickup.cs; i timer nell'HUD
-    /// sono in HUD.Punti.cs.</summary>
+    /// quattro per piano (nel deserto, dove il piano non cambia mai, quattro al giorno), nell'ordine di un mazzo mescolato (prima i
+    /// quattro, poi di nuovo): nessuno passa un'ora senza vedere una Campana o l'altra cosa. Restano a terra 30 s (lampeggiano
+    /// gli ultimi 8) e si prendono passandoci vicino. La Notte delle Falene lascia sempre un Reliquiario (RoundDirector). Stato dei
+    /// timer qui; il pickup e' DropPickup.cs; i timer nell'HUD sono in HUD.Punti.cs.</summary>
     public static class Drops
     {
         public const float Duration = 30f;               // secondi di Sguardo e di Offerta
@@ -242,8 +242,11 @@ namespace PryingEyes
         {
             foreach (var p in live.ToArray()) if (p != null) Object.Destroy(p.gameObject);
             live.Clear();
-            onFloor = 0;
+            ResetCap();
         }
+
+        /// <summary>Il tetto dei quattro si riapre: a ogni piano nuovo e, nel deserto, a ogni giorno (DesertDirector). Quelli a terra restano.</summary>
+        public static void ResetCap() => onFloor = 0;
 
         /// <summary>Il giocatore e' morto: i timer si spengono (i potenziamenti a terra restano).</summary>
         public static void OnPlayerDied()
