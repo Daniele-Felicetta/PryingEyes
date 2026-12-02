@@ -2,7 +2,7 @@
 title: Guard room (Guardia)
 kind: room-role
 mode: standard
-summary: A room with a steel door frame where one or two guards patrol until they notice you; in the candle cycle that is a matter of stealth.
+summary: A room with a steel door frame where one or two guards patrolled until they noticed you, in the removed candle cycle; in the wave cycle nobody waits there.
 image: img/rooms/guard-room.webp
 sources: docs/game/tower.md
 ---
@@ -11,15 +11,15 @@ sources: docs/game/tower.md
 
 ![The guard room on the room grid of a floor](../img/rooms/guard-room.webp)
 
-The guard room has a steel door frame. One or two guards patrol it, and they patrol only their own room until they notice you.
+The guard room has a steel door frame. In the candle cycle, removed in December 2026, one or two guards patrolled it, and only their own room until they noticed you. In the wave cycle the floor is empty until the first wave, so what is left of the room is its door frame and its place on the grid.
 
-## What it holds
+## What it held
 
-- **One or two guards**, the floor's usual types. Until they notice you they stay in the room.
-- **[Stealth](../systems/stealth.md).** In the candle cycle the guards notice you by light, noise and the distance from which you are seen, and the knife can take
-  them down from behind. The wave cycle has no stealth: there is no alert and no takedown, and the guards are the ordinary enemies of
-  the floor.
-- **On the first floor** the rooms attached to the start are empty, so the guard rooms are never the first thing you meet.
+- **One or two guards**, the floor's usual types. Until they noticed you they stayed in the room.
+- **[Stealth](../systems/stealth.md).** The guards noticed you by light, noise and the distance from which you were seen, and the knife could take
+  them down from behind. The wave cycle has no stealth: there is no alert and no takedown, and the enemies are the ordinary ones of
+  the waves.
+- **On the first floor** the rooms attached to the start were empty, so the guard rooms were never the first thing you met.
 
 ## Standard and desert
 
@@ -29,5 +29,4 @@ hunt together. See [the desert](../modes/desert.md).
 ## Related
 
 - [The start room](start-room.md): the room the guards are kept away from on the first floor.
-- [The candle cycle](../cycles/candle-cycle.md): the legacy cycle that has the stealth.
 - [Monk](../enemies/monk.md): the enemy that the themed guards of the theatre and the sanatorium are built on.

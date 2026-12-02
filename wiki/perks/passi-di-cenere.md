@@ -24,12 +24,12 @@ Passi di cenere (*ash steps*) is one of the eight perks. Your footsteps are hear
 
 ## Standard and desert
 
-- **Standard.** Enemies listen for footsteps on the catacomb floors, so the perk counts there.
+- **Standard.** Enemies listened for footsteps in the candle cycle, which was removed in December 2026. The wave cycle does not offer the perk, and no enemy listens.
 - **Desert.** The desert has no stealth: its walkers wake by distance and by being hit, not by noise (the desert doc). The perk applies to
   the sound you make, but the desert doc does not say that it changes the wake-up.
 
 ## Related
 
 - [Perks](../systems/perks.md): the eight perks and the four slots.
-- [Stealth](../systems/stealth.md): the listening and seeing enemies of the standard floors.
+- [Stealth](../systems/stealth.md): the removed rules by which enemies listened and saw.
 - [The desert](../modes/desert.md): where enemies wake by distance.

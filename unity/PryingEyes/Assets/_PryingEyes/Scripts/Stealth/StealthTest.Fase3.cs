@@ -92,6 +92,7 @@ namespace PryingEyes
             var torch = Torch.I;
             if (torch != null) { torch.charge = 1f; if (shots && !torch.on) torch.Toggle(); }
             void SetScore(int n) { gm.AddPoints(n - gm.score); }
+            Power.ForceOn();            // the tower of the wave cycle starts without power, and books, altar and traps need it (the suite never goes through the panel)
 
             // ----- 1) posizionamento
             Log("--- posizionamento");

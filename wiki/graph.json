@@ -19,7 +19,6 @@
     "catalog",
     "concept-map",
     "creatures/lizard",
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "enemies/cardinale",
     "enemies/conte",
@@ -486,7 +485,6 @@
     "creatures/scarab",
     "creatures/scorpion",
     "creatures/vulture",
-    "cycles/candle-cycle",
     "cycles/day-night",
     "cycles/sandstorm",
     "cycles/wave-cycle",
@@ -903,44 +901,6 @@
    ]
   },
   {
-   "id": "cycles/candle-cycle",
-   "path": "wiki/cycles/candle-cycle.md",
-   "title": "The candle cycle",
-   "kind": "cycle",
-   "class": "system",
-   "mode": "standard",
-   "summary": "The legacy cycle of the tower, still there with the -candles flag; each floor has candles to light, and lighting them calls enemies, so stealth decides the run.",
-   "image": "wiki/img/cycles/candle-cycle.webp",
-   "sources": [
-    "docs/game/tower.md",
-    "docs/game/power.md",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/FloorDirector.cs",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/Stealth.cs"
-   ],
-   "tests": "",
-   "links": [
-    "cycles/wave-cycle",
-    "systems/floor-power",
-    "systems/points-and-oboli",
-    "systems/stealth"
-   ],
-   "linked_from": [
-    "README",
-    "catalog",
-    "cycles/wave-cycle",
-    "glossary",
-    "perks/velo",
-    "projects/zombies-redesign",
-    "rooms/arena",
-    "rooms/guard-room",
-    "rooms/secret-room",
-    "standard-vs-desert",
-    "systems/stealth",
-    "trials/coltello",
-    "trials/testa"
-   ]
-  },
-  {
    "id": "cycles/day-night",
    "path": "wiki/cycles/day-night.md",
    "title": "Day and night",
@@ -1022,19 +982,18 @@
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
     "cycles/day-night",
     "cycles/sandstorm",
     "enemies/cardinale",
     "systems/floor-power",
     "systems/perks",
     "systems/points-and-oboli",
+    "systems/stealth",
     "trials/testa"
    ],
    "linked_from": [
     "README",
     "catalog",
-    "cycles/candle-cycle",
     "enemies/appestato",
     "enemies/cardinale",
     "enemies/flagellante",
@@ -1047,11 +1006,13 @@
     "levels/first-level",
     "modes/standard",
     "packages/survival",
+    "perks/velo",
     "projects/city-prototype",
     "projects/zombies-redesign",
     "rooms/arena",
     "rooms/boss-room",
     "rooms/library-room",
+    "rooms/secret-room",
     "standard-vs-desert",
     "systems/floor-power",
     "systems/medals",
@@ -1773,7 +1734,7 @@
    "kind": "gate",
    "class": "structure",
    "mode": "standard",
-   "summary": "The steel shutter of the Tower: it closes the lifts of the wave-cycle floors until three waves are cleared, and it seals a candle round in the candle cycle.",
+   "summary": "The steel shutter of the Tower: it closes the lifts of the wave-cycle floors until three waves are cleared; it also sealed a candle round, in the candle cycle that was removed.",
    "image": "wiki/img/gates/shutter.webp",
    "sources": [
     "docs/game/tower.md"
@@ -1813,7 +1774,6 @@
     "camps/campfire",
     "concept-map",
     "creatures/lizard",
-    "cycles/candle-cycle",
     "cycles/day-night",
     "cycles/sandstorm",
     "cycles/wave-cycle",
@@ -3023,7 +2983,8 @@
     "catalog",
     "rooms/library-room",
     "standard-vs-desert",
-    "systems/perks"
+    "systems/perks",
+    "systems/stealth"
    ]
   },
   {
@@ -3091,7 +3052,7 @@
    "kind": "perk",
    "class": "object",
    "mode": "both",
-   "summary": "Sete di sangue (blood thirst) is a perk that heals 25 points for every knife kill and 40 for every takedown.",
+   "summary": "Sete di sangue (blood thirst) is a perk that heals 25 points for every knife kill; it healed 40 for a takedown, which went with the removed candle cycle.",
    "image": "wiki/img/perks/sete-di-sangue.webp",
    "sources": [
     "docs/game/tower.md",
@@ -3120,7 +3081,7 @@
    "kind": "perk",
    "class": "object",
    "mode": "standard",
-   "summary": "Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle.",
+   "summary": "Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle, the only cycle left.",
    "image": "wiki/img/perks/velo.webp",
    "sources": [
     "docs/game/tower.md",
@@ -3129,7 +3090,7 @@
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
+    "cycles/wave-cycle",
     "systems/perks",
     "systems/stealth"
    ],
@@ -3138,6 +3099,7 @@
     "rooms/library-room",
     "standard-vs-desert",
     "systems/perks",
+    "systems/stealth",
     "works/biblioteca-dei-voti",
     "works/la-vetrata-del-conte"
    ]
@@ -4087,7 +4049,6 @@
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "projects/legacy-versions",
     "projects/quality-audit",
@@ -5117,14 +5078,13 @@
    "kind": "room-role",
    "class": "structure",
    "mode": "standard",
-   "summary": "The room with a fire-coloured door frame and a candle: in the candle cycle, lighting the candle seals the room and starts a round; in the wave cycle the arena is decoration.",
+   "summary": "The room with a fire-coloured door frame and a candle: in the removed candle cycle, lighting the candle sealed the room and started a round; in the wave cycle the arena is decoration.",
    "image": "wiki/img/rooms/arena.webp",
    "sources": [
     "docs/game/tower.md"
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "gates/shutter",
     "modes/desert"
@@ -5171,14 +5131,13 @@
    "kind": "room-role",
    "class": "structure",
    "mode": "standard",
-   "summary": "A room with a steel door frame where one or two guards patrol until they notice you; in the candle cycle that is a matter of stealth.",
+   "summary": "A room with a steel door frame where one or two guards patrolled until they noticed you, in the removed candle cycle; in the wave cycle nobody waits there.",
    "image": "wiki/img/rooms/guard-room.webp",
    "sources": [
     "docs/game/tower.md"
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
     "enemies/monk",
     "modes/desert",
     "rooms/start-room",
@@ -5226,7 +5185,7 @@
    "kind": "room-role",
    "class": "structure",
    "mode": "standard",
-   "summary": "The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it holds the Consacrazione altar; the candle cycle only.",
+   "summary": "The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it held the Consacrazione altar; it existed only in the removed candle cycle.",
    "image": "wiki/img/rooms/secret-room.webp",
    "sources": [
     "docs/game/tower.md",
@@ -5235,7 +5194,7 @@
    "tests": "",
    "links": [
     "collectibles/glass-eye",
-    "cycles/candle-cycle",
+    "cycles/wave-cycle",
     "gates/low-passage",
     "grimoires/witchcraft",
     "modes/desert",
@@ -5903,7 +5862,6 @@
     "creatures/scarab",
     "creatures/scorpion",
     "creatures/vulture",
-    "cycles/candle-cycle",
     "cycles/day-night",
     "cycles/sandstorm",
     "cycles/wave-cycle",
@@ -6483,7 +6441,6 @@
    ],
    "linked_from": [
     "catalog",
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "glossary",
     "props/arr-lampada",
@@ -6497,7 +6454,7 @@
    "kind": "system",
    "class": "system",
    "mode": "both",
-   "summary": "The knife, called Misericordia, is the G key; its stab is loud, while in the candle cycle a takedown from behind is silent and pays 130 points.",
+   "summary": "The knife, called Misericordia, is the G key: a close-range stab that deals 120 damage and pays 130 points for a kill; the silent takedown from behind went with the removed candle cycle.",
    "image": "wiki/img/systems/knife.webp",
    "sources": [
     "docs/game/tower.md",
@@ -6693,7 +6650,6 @@
     "README",
     "blessings/decima",
     "catalog",
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "glossary",
     "modes/standard",
@@ -6825,26 +6781,28 @@
    "kind": "system",
    "class": "system",
    "mode": "standard",
-   "summary": "Stealth is the rule set of the candle cycle, where monks, abbots and eyes patrol and search, the lights dim as you go down, and a knife takedown from behind is silent.",
+   "summary": "Stealth was the rule set of the removed candle cycle, where enemies noticed you by light and noise; no cycle of the game has it now, and what is left under its name is the torch, the ping and the exit arrow.",
    "image": "wiki/img/systems/stealth.webp",
    "sources": [
     "docs/game/tower.md",
     "docs/game/the-desert.md",
     "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/Stealth.cs",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Knife.cs"
+    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/Torch.cs",
+    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/Guide.cs"
    ],
    "tests": "",
    "links": [
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "enemies/abbot",
     "enemies/monk",
+    "perks/passi-di-cenere",
+    "perks/velo",
     "systems/knife"
    ],
    "linked_from": [
     "README",
     "catalog",
-    "cycles/candle-cycle",
+    "cycles/wave-cycle",
     "glossary",
     "modes/standard",
     "perks/occhio-della-torre",
@@ -7057,7 +7015,6 @@
    ],
    "tests": "-equiptest",
    "links": [
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "perks/sete-di-sangue",
     "systems/knife",
@@ -7172,7 +7129,6 @@
    ],
    "tests": "-equiptest",
    "links": [
-    "cycles/candle-cycle",
     "cycles/wave-cycle",
     "power-ups/offerta",
     "power-ups/reliquiario",
@@ -8912,17 +8868,12 @@
   },
   {
    "id": "wave_cycle",
-   "label": "Wave cycle (default)",
+   "label": "Wave cycle",
    "page": "cycles/wave-cycle.md"
   },
   {
-   "id": "candle_cycle",
-   "label": "Candle cycle (-candles)",
-   "page": "cycles/candle-cycle.md"
-  },
-  {
    "id": "stealth",
-   "label": "Stealth",
+   "label": "Stealth (removed)",
    "page": "systems/stealth.md"
   },
   {
@@ -9148,19 +9099,9 @@
    "label": "plays by"
   },
   {
-   "from": "standard_mode",
-   "to": "candle_cycle",
-   "label": "legacy option"
-  },
-  {
-   "from": "candle_cycle",
+   "from": "wave_cycle",
    "to": "stealth",
-   "label": "has"
-  },
-  {
-   "from": "stealth",
-   "to": "walkers",
-   "label": "governs"
+   "label": "replaced the rules of"
   },
   {
    "from": "wave_cycle",

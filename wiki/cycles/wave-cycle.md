@@ -12,7 +12,7 @@ sources: docs/game/tower.md, docs/game/power.md, docs/game/feel-and-reflections.
 
 ![Card: the wave cycle, waves that start on their own](../img/cycles/wave-cycle.webp)
 
-The wave cycle is the default way of playing the tower. It works like Call of Duty: Zombies: there are no candles to light and no stealth. There is no alert, no detection tied to light, no ghost bonus and no takedown. The knife is only a close-range hit.
+The wave cycle is the way of playing the tower; since December 2026 it is the only one, because the candle cycle that came before it was removed. It works like Call of Duty: Zombies: there are no candles to light and no stealth. There is no alert, no detection tied to light, no ghost bonus and no takedown. The knife is only a close-range hit.
 
 ## How a wave runs
 
@@ -41,7 +41,7 @@ Rooms are sealed behind doors that you open with points. The first area costs 50
 
 ## Related
 
-- [The candle cycle](candle-cycle.md): the cycle this one replaced as the default.
+- [Stealth](../systems/stealth.md): the rules of the cycle this one replaced, and what is left of them.
 - [Floor power](../systems/floor-power.md): the floors start with emergency lighting.
 - [Points and oboli](../systems/points-and-oboli.md): the rewards and the costs.
 - [Perks](../systems/perks.md): the libraries of the wave cycle.

@@ -32,5 +32,5 @@ makes headshots hit harder.
 ## Related
 
 - [Perks](../systems/perks.md): the eight perks and the four slots.
-- [Stealth](../systems/stealth.md): the eyes that show the enemies' awareness.
+- [Stealth](../systems/stealth.md): the removed rules that gave the enemies an awareness to show.
 - [Medals](../systems/medals.md): the headshot and kill feats.

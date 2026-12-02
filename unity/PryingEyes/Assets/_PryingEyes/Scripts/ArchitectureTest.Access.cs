@@ -8,7 +8,7 @@ namespace PryingEyes
 {
     public sealed partial class ArchitectureTest
     {
-        // -zombies -architecturetest -architectureaccess: prova fisica della prima porta a pagamento.
+        // -architecturetest -architectureaccess: prova fisica della prima porta a pagamento.
         IEnumerator RunAccess()
         {
             float deadline = Time.realtimeSinceStartup + 60;

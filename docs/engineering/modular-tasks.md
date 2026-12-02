@@ -663,3 +663,47 @@ and what was checked that day is worth keeping.
   the lab needed a test of its own (the mutations) and several names settled (the colours, the clamp, the reader, every draw, the view). What worked less well: the suites that guard the gun are noisy on preview itself, so "the same checks in the same order" could be shown and
   "the same result" could only be "not shown to differ"; step 2 had no "before" of its own (it used the "after" of step 1, measured 41 minutes earlier), so when a suite flakes put both sides in one window, with enough runs; and the window script lives in the notes of the sessions,
   not in the repository, so its faults (a launch that opened a console on the maintainer's screen, a suite that left four tracked files modified) were found by using it. All were fixed in the script and none reached a branch.
+
+### T24. Remove the candle cycle and stealth
+
+- **Why**: the maintainer asked on 13 November 2026 to remove the candles to light and the stealth mechanics
+  ([the survival redesign](../history/zombies-redesign.md)); the conversion to waves only switched them off and kept the code alive for its own
+  tests. On 27 November 2026 they decided that the old cycle is dead and badly made, and that its removal comes before T19 and T14, which would
+  polish code about to be deleted. The city prototype (with `Production.Survival` and `Production.Layout`) and the wardrobe stay.
+- **Needs**: **editor**, **build**; a free graphics card for `refshot`.
+- **Depends on**: nothing. T19 comes after it.
+- **Touches**: `Proc/SurvivalMode.cs`, `Proc/RoundDirector*.cs`, `Proc/FloorDirector*.cs`, `Scripts/Stealth/`, the suites that ran on the old
+  cycle, the manifest, `tools/coop/`, `tools/check_navigation.py`, the pages and the wiki.
+- **Steps**: one draft pull request for each slice, in this order; each leaves the game building and the surviving suites green. Nothing but removal.
+  1. Close the door and move the tests: the legacy flags and `-zombies` go; the suites that checked something alive run on the wave cycle, with the
+     checks about the removed things cut out; `roundtest` and the co-op scenario `b_ali` go, with the tools and pages that named the flags.
+  2. The candle cycle: the candles to light, the Fantasma bonus, the old round director and its zone shutters, the old floor population, the
+     candle messages' senders and handlers (their numbers stay).
+  3. Stealth: sensing, hearing, noise, the grab from behind, the awareness interface, `Enemy.debugNoSense`. The class and the folder `Stealth`
+     keep their names (they also hold the torch, the batteries and the ping).
+  4. The perks Velo and Passi di cenere, with a migration of the run save (`pryingeyes.run` v2, rule 14, no refund).
+  5. The wing plan (the generator code behind `-oldplan`); the fingerprint of the floor generator does not change.
+  6. Optional: the grid of the old cycle (`SurvivalLayout=false`) and its 24 rows of the fingerprint.
+  7. Optional, and not now: the dead pieces of the wire; the only change of the co-op protocol.
+- **Done when**: the game the maintainer plays behaves as before; the surviving suites give the same names, order and verdicts before and after on
+  builds of the same base (a re-pointed suite changes only the checks that were about the removed cycle, listed in the pull request) and the smoke
+  walk passes; no suite that checked something alive is lost; the census numbers (`sizes`, `flags`, `tests`, statics) are in each pull request.
+- **Not in scope**: the wave cycle, the paid areas and their shutters, `Rules/Plan/RoomAccessState.cs`, the city prototype, `unity/LayoutDemo`, the
+  wardrobe (`gu_*`, `-guardaroba`), the knife's close strike (only the grab from behind is dead).
+- **Outcome, slice 1** (2 December 2026, this pull request): the door is closed. `SurvivalMode` lost `LegacyFlags`, its command-line reader and
+  `-zombies`; `Enabled` is `GameManager.proc`. The flags `-candles`, `-legacycycle`, `-oldplan`, `-roundtest`, `-roundshots` and `-zombies` are
+  gone, with `check_navigation.py --legacy`/`--oldplan` and `run_split.ps1 -Candles`; so are the suites `roundtest` and `coop-b-ali` and the test
+  code that only the old cycle reached (the candle and round steps of `CoopTest` and its late join, the sight and takedown checks, the old Provoke
+  branch of `SeatsTest`). `6c8baf45` is the last commit where the old cycle can be run. Re-pointed to the wave cycle, with the checks about removed
+  things cut out or replaced: `stealthtest` (12 to 10), `knifetest` (35 to 9), `droptest` (26 to 19; the procession is played by `survivaltest`),
+  `gridtest` (26 to 15: the guards and the secret room do not exist in the wave layout; crawling through a low passage is checked by `magiatest`),
+  `temitest` (11, the whistle and the call by waking the enemy), `booktest` (75, the power switched on), `refshot` (5, on a nave of the grid
+  plan), `architecturesupply` (22 to 12: the supply of the areas open at the start, with every paid door closed, in place of the supply of
+  each old arena; `-supplybudget` samples the first wave). The other suites of the comparison give the same
+  names in the same order on builds of `preview` at `6c8baf45` and of the slice, and the smoke walk passes on both. Census: `Assembly-CSharp` 123,552
+  to 122,690 lines, tests 30,051 to 29,211, flags 332 to 326 (read by the player 305 to 299), reads of the command line 118 to 116, mutable statics
+  434 to 433. The estimate for this slice was about 1,500 lines: it removed about 860, because re-pointing kept more than counted.
+  **Where the code did not match the brief:** the Primario's call has no trigger in the game (a wave enemy is born hunting and never takes the step
+  that calls), so it is kept as code and tested by waking the enemy; the Maschera's whistle is live in the desert. `refshot`'s four checks are
+  covered nowhere else, so it was re-pointed rather than dropped; on seed 1000 floor 1 the plan has no presbytery, so it takes four of its six
+  photographs (the committed ones under `hotel_build/` are left alone).

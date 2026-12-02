@@ -22,11 +22,8 @@ You start a run with **500 points**. Points buy doors, perks, weapons and power-
 | A kill | 60 |
 | A lethal headshot | 100 (the lethal hit pays 60 to the body or 100 to the head, not the 10 of the hit as well) |
 | A knife kill | 130 |
-| A lit candle (candle cycle) | 60 |
-| A round (candle cycle) | 100 plus 20 per round |
-| A wave cleared (wave cycle) | 100 plus 20 per wave, for everyone |
+| A wave cleared | 100 plus 20 per wave, for everyone |
 | [Campana](../power-ups/campana.md) power-up | 400, with no points for the kills it causes |
-| Ghost bonus (candle cycle) | 200 |
 
 - **Doors.** The first area costs 500 points. Each further area costs 250 more per step of distance from the start beyond the first, up to 1,500.
 
@@ -38,7 +35,7 @@ You start a run with **500 points**. Points buy doors, perks, weapons and power-
 
 ## Standard and desert
 
-- **Standard.** Points in both cycles, with the rows of the table above. Oboli exist in the catacombs of the standard game.
+- **Standard.** Points in the wave cycle, with the rows of the table above (the rows of the removed candle cycle, a lit candle, a round and the ghost bonus, are gone). Oboli exist in the catacombs of the standard game.
 - **Desert.** Points are the gold coins found in rooms and out in the open, and the desert's armoury costs twice the standard price. The desert note never mentions oboli or the poor box.
 
 ## Related

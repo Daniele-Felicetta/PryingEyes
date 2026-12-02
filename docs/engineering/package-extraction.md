@@ -81,7 +81,9 @@ The game has its own version of both rules of `Production.Survival`: paid areas 
 the start, lifts that open with their room, a snapshot for the co-op) and the pace of a wave is in `Proc/RoundDirector.Survival.cs`. The
 package and the game can therefore drift apart, and the package is proven by a demo, not by play.
 
-This is not a reason to rewrite either side now. It sets two triggers:
+**Both packages are kept** (decided by the maintainer on 27 November 2026): they hold reusable things, and the city prototype that uses
+them stays as it is, whatever the game does; T24, which removes the candle cycle and stealth, touches neither. This is not a reason to
+rewrite either side now. It sets two triggers:
 
 - **the next change to paid areas**, in the game or in the city, first asks whether `RoomAccessState` can become an adapter over
   `AreaAccess` (what is missing in the package: a price that can change after construction, areas that open together, a snapshot);

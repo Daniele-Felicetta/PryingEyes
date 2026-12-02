@@ -72,6 +72,7 @@ are in [modular-tasks.md](modular-tasks.md).
 | T21 | The tables of testing.md from the manifest | 4 | T05, T06 | | todo, on its trigger |
 | T22 | The track rules as a package | 4 | T08 | editor, full build | done (#78) |
 | T23 | The weapon rules in the weapons package | 4 | T08, T22 | editor, build | done (#81) |
+| T24 | Remove the candle cycle and stealth | 4 | | editor, build | todo: slice 1 of 5 in its pull request; slices 2 to 5, and two optional ones, are in the [card](modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) |
 
 T08 is done except for two suites. `DisplayTest` and `PresentationTest` still define their own `Check` ("no test defines `Check`" holds for every other test): they change the registry of the game's
 settings, so they cannot be proved before and after without touching it (rule 6 of `AGENTS.md`), and they wait for T14 or for the maintainer's word. `GameManager.cs` names one test flag, `-guntest`,
@@ -116,7 +117,8 @@ moves one.
 | Task or move | Do it when |
 | --- | --- |
 | T18, audio | the next audio feature, or the first audio defect that a check without the editor would have caught |
-| T19, command line | after T08, when no pull request that touches many game files is open |
+| T19, command line | after T08 and T24 (which removes code that T19 would otherwise rewrite), when no pull request that touches many game files is open |
+| T24, remove the candle cycle and stealth | the maintainer decided it on 27 November 2026, no other event is needed; it goes before T19 and T14 |
 | T21, generated tables | the manifest has been used by T06 and its fields have stayed true through a few merges |
 | Paid areas or wave pacing on the package ([package-extraction.md](package-extraction.md#packages-the-game-does-not-use)) | the next change to either rule |
 | T22, the track rules as a package | T08 is done: the maintainer decided it on 25 November 2026, no other event is needed |
@@ -135,8 +137,9 @@ The plan stops at these; an agent does not take them:
 3. **The multiplayer draft** (`Assets/_PryingEyes/Multiplayer/`): decided on 25 November 2026, retire it, and T20 did (the four files the game used moved
    to `Scripts/Coop/`, three of them to `Rules/Admission/` with T15; the rest stays in git at `36e0a3a`).
 4. **A named game assembly**: T16 ends with a recommendation; going ahead (T17) is a choice.
-5. **`Production.Survival` and `Production.Layout`**: converge the game onto them at the next change, or say plainly that they serve
-   the city prototype ([package-extraction.md](package-extraction.md#packages-the-game-does-not-use)).
+5. **`Production.Survival` and `Production.Layout`**: decided on 27 November 2026: keep them, they hold reusable things. The city
+   prototype that uses them stays too (T24 does not touch it). When to converge the game onto them is still the two triggers of
+   [package-extraction.md](package-extraction.md#packages-the-game-does-not-use).
 6. **Two packages before a second consumer**: decided on 25 November 2026, the track rules (T22) and the weapon rules (T23) become packages,
    as an exception to rung 2 of the ladder; what that accepts, and what keeps its cost low, is in
    [package-extraction.md](package-extraction.md#the-two-exceptions). Stopping either one after its first step is also the maintainer's call.

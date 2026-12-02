@@ -15,7 +15,8 @@ namespace PryingEyes.Proc
     /// diventano Room, le porte Opening, e si aggiungono ascensori, finestre e un paio di passaggi bassi.</summary>
     public static partial class PlanGen
     {
-        /// <summary>Quale generatore usa Generate: la griglia (default) o le ali d'albergo e di chiesa di prima (il flag -oldplan del gioco).</summary>
+        /// <summary>Quale generatore usa Generate: la griglia (default) o le ali d'albergo e di chiesa di prima, che nel gioco non sceglie piu' nessun flag (T24): le usa solo
+        /// il laboratorio planlab (parola old).</summary>
         public static bool UseGrid = true;
         /// <summary>Pianta del nuovo ciclo a ondate: meno aree, più grandi, senza stanza segreta a passaggio basso.
         /// Attivata dal nuovo ciclo quando sarà integrato; il laboratorio la verifica con il comando survival.</summary>

@@ -9,12 +9,11 @@ using PryingEyes.Proc.MapArt;
 
 namespace PryingEyes
 {
-    /// <summary>Prova della fase 4 (pianta a griglia: stanze grandi con un ruolo, arene, negozio, biblioteca, stanza segreta, guardiano
-    /// dell'uscita), con lo schema delle altre:
-    ///   PryingEyes.exe -batchmode [-nographics] -autotest -stealthtest -gridtest -seed N -floor N    esito in hotel_build/furtivo/griglia.txt
-    /// Uscita 0 ok, 1 fallito, 2 piano non a griglia. Controlla i ruoli e le porte, le cornici colorate, la navmesh (tutto si raggiunge a
-    /// piedi tranne la stanza segreta), i santuari nei loro ruoli, le armi sul muro, le colonne delle arene, le guardie (restano nella
-    /// loro stanza) e il guardiano, e fa passare il giocatore a carponi nel passaggio basso della stanza segreta.</summary>
+    /// <summary>The suite of phase 4 (the grid plan: big rooms with a role, arenas, shop, library, secret room), like the others:
+    ///   PryingEyes.exe -batchmode [-nographics] -autotest -stealthtest -gridtest -seed N -floor N    result in hotel_build/furtivo/griglia.txt
+    /// Exit 0 ok, 1 failed, 2 the floor is not a grid. It checks the roles and the doors, the coloured frames, the navmesh (everything is reached on foot but the
+    /// secret room), the shrines in their roles, the weapons on the wall, the columns of the arenas, the map, and it has the player crawl through the low passage of the
+    /// secret room. The guards that stayed in their room and the guardian of the exit were the old cycle's: the wave cycle puts nobody on the floor before the first wave.</summary>
     public partial class StealthTest
     {
         IEnumerator CheckGrid()
@@ -36,8 +35,8 @@ namespace PryingEyes
             Log($"ruoli: partenza {Count(RoomType.Partenza)}, boss {Count(RoomType.Boss)}, negozio {Count(RoomType.Negozio)}, biblioteca {Count(RoomType.Biblioteca)}, " +
                 $"segreta {Count(RoomType.Segreta)}, arene {Count(RoomType.Candela)}, guardia {Count(RoomType.Guardia)}");
             Check("una partenza, un boss, un negozio, una biblioteca", Count(RoomType.Partenza) == 1 && Count(RoomType.Boss) == 1 && Count(RoomType.Negozio) == 1 && Count(RoomType.Biblioteca) == 1);
-            Check("le arene sono tante quante le candele e almeno due", Count(RoomType.Candela) == fd.cur.candles.Count && Count(RoomType.Candela) == plan.objectives.Count && Count(RoomType.Candela) >= 2,
-                $"arene {Count(RoomType.Candela)}, candele {fd.cur.candles.Count}, obiettivi {plan.objectives.Count}");
+            Check("le arene sono tante quanti gli obiettivi del piano e almeno due", Count(RoomType.Candela) == plan.objectives.Count && Count(RoomType.Candela) >= 2,
+                $"arene {Count(RoomType.Candela)}, obiettivi {plan.objectives.Count}");
             bool doorsOk = true; string worst = "";
             foreach (var r in plan.rooms)
             {
@@ -115,55 +114,6 @@ namespace PryingEyes
                 if (cols < 1) columns = false;
             }
             Check("ogni arena ha almeno una colonna", columns);
-
-            // ----- 7) guardie e guardiano
-            Log("--- guardie");
-            var guards = new List<Enemy>(); Enemy boss = null;
-            bool wrongRoom = false; string wrong = "";
-            foreach (var e in Enemy.All)
-            {
-                if (e == null) continue;
-                var rr = fd.cur.RoomAt(e.transform.position);
-                if (e.hasHome) guards.Add(e);
-                if (e.hasHome && rr != null && rr.type == RoomType.Boss && e.maxHp >= 600f) boss = e;
-                else if (rr == null || rr.type != RoomType.Guardia) { wrongRoom = true; wrong += (rr != null ? rr.type.ToString() : "fuori") + " "; }
-            }
-            Log($"nemici {Enemy.All.Count}, con una stanza di casa {guards.Count}");
-            Check("c'e' un guardiano pesante e robusto nella stanza del boss", boss != null, boss != null ? $"{boss.type} {boss.maxHp:F0} punti vita" : "assente");
-            Check("gli altri nascono tutti in stanze di guardia", !wrongRoom, wrong);
-            Check("tutti i nemici del piano hanno una stanza di casa", guards.Count == Enemy.All.Count, $"{guards.Count}/{Enemy.All.Count}");
-
-            // le guardie restano nella loro stanza: il piano gira a velocita' 6 per due minuti, il giocatore e' fermo in ascensore e i nemici non sentono nulla
-            Enemy.debugNoSense = true;
-            var homeRoom = new Dictionary<Enemy, Room>();
-            var lastPos = new Dictionary<Enemy, Vector3>();
-            var walked = new Dictionary<Enemy, float>();
-            var outside = new Dictionary<Enemy, float>();
-            foreach (var g in guards) { homeRoom[g] = fd.cur.RoomAt(g.transform.position); lastPos[g] = g.transform.position; walked[g] = 0f; outside[g] = 0f; }
-            Time.timeScale = 6f;
-            for (float t = 0f; t < 120f; t += Time.deltaTime)
-            {
-                yield return null;
-                foreach (var g in guards)
-                {
-                    if (g == null || g.IsDead) continue;
-                    Vector3 p = g.transform.position;
-                    walked[g] += Vector3.Distance(p, lastPos[g]);
-                    lastPos[g] = p;
-                    var r = homeRoom[g];
-                    if (r == null) continue;
-                    float dx = Mathf.Max(r.x0 * 0.1f - p.x, 0f, p.x - r.x1 * 0.1f), dz = Mathf.Max(r.z0 * 0.1f - p.z, 0f, p.z - r.z1 * 0.1f);
-                    outside[g] = Mathf.Max(outside[g], Mathf.Sqrt(dx * dx + dz * dz));
-                }
-            }
-            Time.timeScale = 1f;
-            float maxOut = 0f, maxWalk = 0f; int stuck = 0;
-            foreach (var g in guards) { maxOut = Mathf.Max(maxOut, outside[g]); maxWalk = Mathf.Max(maxWalk, walked[g]); if (walked[g] < 3f && !Enemy.IsFlying(g.type)) stuck++; }
-            Log($"dopo due minuti (a velocita' 6): sconfinamento massimo {maxOut:F1} m, cammino massimo {maxWalk:F0} m, fermi {stuck} su {guards.Count}");
-            Check("le guardie non escono dalla loro stanza", maxOut < 1.5f, $"{maxOut:F1} m fuori");
-            Check("le guardie pattugliano davvero (non sono bloccate)", guards.Count == 0 || stuck <= guards.Count / 3, $"fermi {stuck}/{guards.Count}");
-            Enemy.debugNoSense = false;
-            Enemy.ClearAll();
 
             // ----- 8) la stanza segreta: a carponi si entra, in piedi no, i nemici non ci arrivano
             Log("--- stanza segreta");

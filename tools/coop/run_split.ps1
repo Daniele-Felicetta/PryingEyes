@@ -7,7 +7,6 @@
 #   .\tools\coop\run_split.ps1 -Players 3              senza finestra (batchmode, niente GPU): circa 30 secondi
 #   .\tools\coop\run_split.ps1 -Players 4 -Graphics    con la finestra (1280x720, a finestra) e le foto dello schermo in unity_logs\seats
 #                                                      (usa la GPU e occupa lo schermo per circa un minuto: non lanciarlo mentre si gioca)
-#   .\tools\coop\run_split.ps1 -Players 2 -Candles     col vecchio ciclo a candele: prova anche Provoke e la vista dei nemici
 #   .\tools\coop\run_split.ps1 -Players 3 -NoMenu      la partita parte senza menu (-autotest): salta la pausa
 #   .\tools\coop\run_split.ps1 -Players 2 -Desert      il deserto a schermo condiviso (0.9.1, Scripts/Deserto/SplitDesertTest.cs): cielo, sabbia, luoghi, bottino,
 #                                                      obiettivo e minimappa per posto, il posto 2 a due chilometri dal primo; senza menu (-autotest). Con -Graphics
@@ -28,7 +27,6 @@ param(
     [ValidateRange(2, 4)][int]$Players = 3,
     [ValidateRange(1, 4)][int]$Monitors = 1,
     [switch]$Graphics,
-    [switch]$Candles,
     [switch]$NoMenu,
     [switch]$Desert,
     [int]$TimeoutSec = 240,
@@ -48,7 +46,6 @@ Remove-Item $log -ErrorAction SilentlyContinue
 $argv = @('-seed', '1000', '-floor', '1', '-seatstest', '-splitscreen', "$Players", '-logFile', "`"$log`"")
 if ($Desert) { $argv = @('-seed', '1000', '-splitdesertotest', '-splitscreen', "$Players", '-deserto', '-catacombe', '-autotest', '-nofire', '-logFile', "`"$log`"") }      # il deserto non ha piani: niente -floor, e parte senza menu
 elseif ($NoMenu) { $argv += @('-autotest', '-nofire', '-noenemies') } else { $argv += @('-menureview', '-nowaves') }
-if ($Candles) { $argv += '-candles' }
 if ($Extra.Count -gt 0) { $argv += $Extra }
 if ($Monitors -gt 1) { $argv += @('-splitmonitors', "$Monitors") }
 if ($Graphics) { $argv += @('-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-seatsshots') }
@@ -67,7 +64,7 @@ $timedOut = $false
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     $p = Start-Process -FilePath $exe -ArgumentList $argv -WorkingDirectory $repo -PassThru -WindowStyle $(if ($Graphics) { 'Normal' } else { 'Hidden' })
-    "partito (pid $($p.Id)): $Players giocatori, $(if ($Graphics) { 'con la finestra' } else { 'senza grafica' }), $(if ($NoMenu -or $Desert) { 'senza menu' } else { 'dal menu' })$(if ($Desert) { ', nel deserto' })$(if ($Candles) { ', ciclo a candele' })$(if ($Monitors -gt 1) { ", $Monitors monitor" })"
+    "partito (pid $($p.Id)): $Players giocatori, $(if ($Graphics) { 'con la finestra' } else { 'senza grafica' }), $(if ($NoMenu -or $Desert) { 'senza menu' } else { 'dal menu' })$(if ($Desert) { ', nel deserto' })$(if ($Monitors -gt 1) { ", $Monitors monitor" })"
     # su piu' monitor con la finestra vera: a ogni "foto-richiesta: NOME" del gioco si fotografano i monitor dal sistema (NOME-monitor1.png,
     # NOME-monitor2.png ...) e si crea NOME.done, che il gioco aspetta
     $capture = $Graphics -and $Monitors -gt 1

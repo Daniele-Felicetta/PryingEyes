@@ -26,10 +26,10 @@ si gioca tra macchine diverse.
    l'ultimo indirizzo resta nelle preferenze del gioco. Non si usa mai il nome dell'utente di Windows.
 
 **Cosa si condivide.** Un solo albergo per tutti: i nemici (li simula l'ospite, gli altri ne vedono i pupazzi),
-le candele accese, le serrande e i round, l'uscita e la discesa (si scende tutti insieme), le gocce a terra (un
+le aree comprate, le serrande e le ondate, l'uscita e la discesa (si scende tutti insieme), le gocce a terra (un
 potenziamento raccolto vale per tutti). Ognuno ha **per conto suo** punti, armi, perk, libri, scrigno e altare, muri
-d'armi, pile e torcia. Una candela da' i suoi 60 punti (e munizioni, e il bonus Fantasma) a chi l'accende; il premio di
-un round va a tutti; un'uccisione paga solo chi ha sparato. Un round si annulla solo se muoiono tutti.
+d'armi, pile e torcia. Il premio di un'ondata va a tutti; un'uccisione paga solo chi ha sparato. Un'ondata si annulla
+solo se muoiono tutti. (Le candele da accendere, i round a serrande e il bonus Fantasma del vecchio ciclo sono stati tolti a dicembre 2026.)
 I compagni si vedono come sopravvissuti (Custode, Dottoressa, Reporter, Cacciatrice, con corpo, gambe che camminano e arma in mano, vedi [characters.md](../game/characters.md): dal 0.8.0 uno per slot, dal 0.9 quello del personaggio che ognuno ha scelto, mai due uguali), con la loro torcia e il nome sopra la testa (col livello, se supera 1); i nemici cacciano il piu' vicino.
 In pausa il gioco non si ferma (gli altri continuano): la pausa blocca solo i tuoi comandi.
 
@@ -209,7 +209,7 @@ le preferenze (sono condivise con la copia del gioco dell'utente).
 | `-cooppics` | l'ospitato accende la torcia e guarda in basso; l'ospite controlla che il fascio scenda e, se ha la grafica (`run_coop.ps1 -HostGraphics`), fotografa il compagno di lato, da vicino e da dietro (cartella `-coopout`; senza, `persistentDataPath/coop`; con `run_coop.ps1 -HostGraphics` e' `foto` dentro la cartella dei log, cioe' `unity_logs/coop/foto` del checkout); dalla 0.7.2 anche il pannello dei compagni nell'HUD dell'ospite: col compagno in piedi (`coop_hud.png`), a terra (`coop_hud_a_terra.png`) e ingrandito al 160% (`coop_hud_160.png`), poi lo rialza |
 
 Con `-cooptest` le ondate partono ferme (`SurvivalMode.HoldWaves`; il copione le libera con `SurvivalMode.Hold`): le avvia il copione, perche' i passi che contano punti e nemici uno per uno non devono
-trovarsele in mezzo. Il ciclo a candele si prova con `-candles` su tutti i processi (la pianta ad ali, `-oldplan`, lo implica).
+trovarsele in mezzo. Il ciclo a candele non c'e' piu' (tolto a dicembre 2026, compito T24): tutte le prove di cooperativa girano col ciclo a ondate.
 
 Lo script `tools/coop/run_coop.ps1` avvia l'ospite e gli ospitati dalla build di verifica (`Builds/Audit`, non quella da cui gioca l'utente; senza grafica; una porta UDP libera per ogni prova, stampata sulla prima riga, che `-Port N` fissa; un log per processo in
 `unity_logs/coop` del checkout, quindi due checkout possono provare insieme), li aspetta, stampa le righe che contano ed esce con 0 solo se tutti hanno superato:
@@ -219,9 +219,9 @@ Lo script `tools/coop/run_coop.ps1` avvia l'ospite e gli ospitati dalla build di
 .\tools\coop\run_coop.ps1 -Clients 2 -HostArgs '-cooptest','-coopplayers','3','-seed','1000' -ClientArgs '-cooptest','-coopplayers','3'
 ```
 
-`tools/coop/run_all.ps1` le fa girare tutte in fila (griglia, ali, entrata tardiva, uscita pulita, processo ucciso, uscita
-dell'ospite, tre e quattro giocatori, aspetti e livelli dei personaggi, il deserto; circa 12 minuti per i primi otto e meno di un minuto per il deserto) e dice quali sono fallite. Aggiungere `-oldplan` a entrambi i
-processi prova anche la pianta ad ali. La build di prova si fa con `BuildPlayer.Torre -buildOut` come
+`tools/coop/run_all.ps1` le fa girare tutte in fila (griglia, entrata tardiva, uscita pulita, processo ucciso, uscita
+dell'ospite, tre e quattro giocatori, aspetti e livelli dei personaggi, il deserto; circa 10 minuti per i primi sette e meno di un minuto per il deserto) e dice quali sono fallite. Lo scenario delle ali
+(pianta ad ali e ciclo a candele) e' stato tolto con quel ciclo. La build di prova si fa con `BuildPlayer.Torre -buildOut` come
 per le altre prove (vedi `docs/engineering/building-and-shipping.md`); lo script non parte se una copia di quell'exe e' gia' aperta.
 
 **Esiti del 12 novembre 2026** (sul protocollo `pe-coop-15`, prima delle revisioni 16-25: da ripetere), su una build **completa** (FishNet si registra da solo, senza ritocchi), tutti i processi sulla

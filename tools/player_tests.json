@@ -745,17 +745,6 @@
       "page": "docs/engineering/testing.md"
     },
     {
-      "name": "roundtest",
-      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/StealthTest.cs",
-      "args": ["-batchmode", "-nographics", "-autotest", "-stealthtest", "-roundtest", "-seed", "1000", "-floor", "1"],
-      "mode": "tower",
-      "timeout": 240,
-      "needs": ["runtime"],
-      "hazards": [],
-      "photos": {"args": ["-roundshots"], "needs": ["gpu"], "folder": "hotel_build/furtivo"},
-      "page": "docs/engineering/testing.md"
-    },
-    {
       "name": "knifetest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/StealthTest.cs",
       "args": ["-batchmode", "-nographics", "-autotest", "-stealthtest", "-knifetest", "-seed", "1000", "-floor", "1"],
@@ -846,7 +835,7 @@
     {
       "name": "refshot",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Stealth/StealthTest.cs",
-      "args": ["-batchmode", "-autotest", "-stealthtest", "-refshot", "-oldplan", "-seed", "1000"],
+      "args": ["-batchmode", "-autotest", "-stealthtest", "-refshot", "-seed", "1000"],
       "mode": "tower",
       "timeout": 180,
       "needs": ["runtime", "gpu"],
@@ -861,16 +850,6 @@
       "needs": ["runtime"],
       "hazards": [],
       "runner": {"script": "tools/coop/run_all.ps1", "parameters": {"Only": "a"}},
-      "page": "docs/multiplayer/README.md"
-    },
-    {
-      "name": "coop-b-ali",
-      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Coop/CoopTest.cs",
-      "mode": "tower",
-      "timeout": 420,
-      "needs": ["runtime"],
-      "hazards": [],
-      "runner": {"script": "tools/coop/run_all.ps1", "parameters": {"Only": "b"}},
       "page": "docs/multiplayer/README.md"
     },
     {

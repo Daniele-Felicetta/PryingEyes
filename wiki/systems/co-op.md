@@ -23,11 +23,11 @@ Online co-op lets up to four players play the same tower or desert across the in
 
 ## What is shared
 
-One tower for everyone. The host simulates the enemies, and the guests see them. The candles, the shutters and the rounds are shared, and so are the exit and the descent: everyone goes down together. A power-up picked up counts for all.
+One tower for everyone. The host simulates the enemies, and the guests see them. The areas bought, the shutters and the waves are shared, and so are the exit and the descent: everyone goes down together. A power-up picked up counts for all.
 
 ## What is each player's own
 
-Points, weapons, perks, the perk books, the mystery chest and the altar, the weapon walls, batteries and torch. A candle gives its 60 points, with its ammunition and the ghost bonus, to whoever lights it. A round's reward goes to everyone, a kill pays only the player who shot, and a round is cancelled only when everyone dies.
+Points, weapons, perks, the perk books, the mystery chest and the altar, the weapon walls, batteries and torch. A wave's reward goes to everyone, a kill pays only the player who shot, and a wave is cancelled only when everyone dies.
 
 Each other player appears as one of the four survivors, with a body, a torch in hand and a name over the head. From 0.9 it is the character each player chose. The pause does not stop the others.
 

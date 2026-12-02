@@ -15,9 +15,9 @@ namespace PryingEyes
     ///   PryingEyes.exe -batchmode -nographics -autotest -cooptest -coophost -cooplocal -seed N -floor 1
     ///   PryingEyes.exe -batchmode -nographics -autotest -cooptest -coopjoin 127.0.0.1
     /// Passi: 0 piano e compagno in vista; 1 nemici del piano = pupazzi; 2 un nemico nato sull'ospite compare e si muove; 3 colpi e uccisione
-    /// dell'ospitato (punti a chi spara); 4 un nemico dell'ospite ferisce l'ospitato; 5 candela accesa dall'ospitato; 6 round (serrande,
-    /// nemici, premio per tutti); 7 goccia presa dall'ospitato (effetto per tutti); 8 uscita e discesa insieme (stessa firma del piano).
-    /// Altri copioni: -cooplate (entrata a round in corso), -coopleave / -coopcrash (un ospitato se ne va, pulito o ucciso), -coophostleave (se ne va
+    /// dell'ospitato (punti a chi spara); 4 un nemico dell'ospite ferisce l'ospitato; poi un'area comprata dall'ospitato e le ondate (V5-V7,
+    /// CoopTest.Survival.cs); una goccia presa dall'ospitato (effetto per tutti); uscita e discesa insieme (stessa firma del piano).
+    /// Altri copioni: -cooplate (entrata a ondata in corso), -coopleave / -coopcrash (un ospitato se ne va, pulito o ucciso), -coophostleave (se ne va
     /// l'ospite), -cooppics (foto del compagno, solo con la grafica), -coopplayers N (N giocatori in tutto), -cooplook ID -cooplevel N (il personaggio
     /// che ogni processo dichiara: la prova "aspetti", vedi CheckCharacters).</summary>
     public sealed partial class CoopTest : PlayerTest
@@ -336,19 +336,6 @@ namespace PryingEyes
             return best;
         }
 
-        static void PlaceAt(Candelabro c)
-        {
-            Vector3 cp = c.transform.position;
-            var room = FloorDirector.I.cur.RoomAt(cp);
-            Vector3 toCenter = room != null ? new Vector3(room.CenterX - cp.x, 0f, room.CenterZ - cp.z) : Vector3.zero;
-            Vector3 pos = NavPoint(cp + (toCenter.sqrMagnitude > 0.5f ? toCenter.normalized : Vector3.right) * 1.3f);
-            Vector3 look = cp - pos;
-            var pl = GameManager.I.player;
-            pl.Teleport(pos);
-            pl.yaw = Mathf.Atan2(look.x, look.z);
-            pl.pitch = 0f;
-        }
-
         /// <summary>Il giocatore di questa macchina non muore ne' si gira da solo (solo la prova decide).</summary>
         static void Safe(bool on = true)
         {
@@ -363,30 +350,8 @@ namespace PryingEyes
             while (!cond() && Time.time - t0 < timeout) yield return null;
         }
 
-        /// <summary>Uccide (con colpi a distanza, dai pupazzi come dai nemici veri) i nemici del round che da 'minAge' secondi sono in vista,
-        /// finche' il round non finisce o scade 'timeout'. Lascia in fightKills quanti colpi mortali ha dato.</summary>
+        /// <summary>Quanti colpi mortali ha dato l'ultimo combattimento (FightWave, nelle ondate: CoopTest.Survival.cs).</summary>
         int fightKills;
-        IEnumerator Fight(RoundDirector rd, float minAge, float timeout)
-        {
-            var seen = new Dictionary<Enemy, float>();
-            var claimed = new Dictionary<Enemy, float>();
-            fightKills = 0;
-            float t0 = Time.time;
-            while ((SurvivalMode.Enabled ? rd.Fighting : rd.Sealed) && Time.time - t0 < timeout)
-            {
-                foreach (var e in new List<Enemy>(Enemy.All))
-                {
-                    if (e == null || e.IsDead || !e.relentless) continue;
-                    if (!seen.TryGetValue(e, out float t1)) { seen[e] = Time.time; continue; }
-                    if (Time.time - t1 < minAge) continue;
-                    if (claimed.TryGetValue(e, out float tc) && Time.time - tc < 1.5f) continue;
-                    claimed[e] = Time.time;
-                    e.Damage(100000f, e.AimPoint, false, true, DamageSource.Gun);
-                    fightKills++;
-                }
-                yield return new WaitForSeconds(0.3f);
-            }
-        }
 
         static bool HasArg(string a) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), a) >= 0;
         static readonly bool Late = HasArg("-cooplate"), Leave = HasArg("-coopleave"), Crash = HasArg("-coopcrash"), HostLeave = HasArg("-coophostleave"), Pics = HasArg("-cooppics");
@@ -399,16 +364,13 @@ namespace PryingEyes
             while (Coop.Game == null && Time.time - tSession < 30f) yield return null;
             if (Coop.Game == null) { Check("la sessione cooperativa e' avviata", false, "30 s senza -coophost ne' -coopjoin"); yield break; }
             Application.logMessageReceived += OnLog;
-            // col ciclo a ondate (predefinito) le candele non ci sono: al posto di candela e round (S5, S6) si compra un'area e si giocano tre ondate
-            bool survival = SurvivalMode.Enabled;
             System.Func<IEnumerator>[] steps =
                 DesertRun ? (Leave || Crash ? new System.Func<IEnumerator>[] { D0, D1, D2, D8 } : Pics ? new System.Func<IEnumerator>[] { D0, D1, D2, D3, D4, D5, D6, D7 } : CathedralRun ? new System.Func<IEnumerator>[] { D0, D1, D11, D12 } : MotoRun ? new System.Func<IEnumerator>[] { D0, D1, D9, D10 } : new System.Func<IEnumerator>[] { D0, D1, D2, D3, D4, D5, D6 }) :
                 Leave || Crash ? new System.Func<IEnumerator>[] { S0, S1, E2 } :
                 HostLeave ? new System.Func<IEnumerator>[] { S0, S1, H2 } :
                 Pics ? new System.Func<IEnumerator>[] { S0, S1, P0, P1 } :
-                Late ? (survival ? new System.Func<IEnumerator>[] { L0s, L1s, L2s } : new System.Func<IEnumerator>[] { L0, L1, L2 }) :
-                survival ? new System.Func<IEnumerator>[] { S0, S1, S2, S3, M3, A3, S4, S4Flight, R4, R5, V5, V6, S7, V7, S8 } :
-                new System.Func<IEnumerator>[] { S0, S1, S2, S3, M3, A3, S4, S4Flight, R4, R5, S5, S6, S7, S8 };
+                Late ? new System.Func<IEnumerator>[] { L0s, L1s, L2s } :
+                new System.Func<IEnumerator>[] { S0, S1, S2, S3, M3, A3, S4, S4Flight, R4, R5, V5, V6, S7, V7, S8 };
             var it = Scenario(steps);
             while (true)
             {
@@ -932,95 +894,6 @@ namespace PryingEyes
             }
         }
 
-        // 5 ------------------------------------------------------------------ candela accesa dall'ospitato
-        IEnumerator S5()
-        {
-            Safe();
-            var fd = FloorDirector.I;
-            var rd = RoundDirector.I;
-            var gm = GameManager.I;
-            int idx = fd.cur.candles.FindIndex(c => c != null && c.objective && !c.lit && (rd == null || !rd.HasZone(c)));
-            if (idx < 0) { Log("info: nessuna candela senza zona su questo piano, passo saltato"); yield break; }
-            var cand = fd.cur.candles[idx];
-            int s0 = gm.score;
-            if (Coop.IsHost)
-            {
-                // l'ospite torna dal compagno e aspetta che accenda la candela
-                yield return Until(() => cand.lit, 25f);
-                Check("la candela accesa dal compagno e' accesa anche sull'ospite, a suo nome", cand.lit && cand.litBy == 1, $"litBy {cand.litBy}");
-                yield return new WaitForSeconds(1.5f);
-                Check("il premio della candela non e' dell'ospite", gm.score == s0, $"{gm.score - s0:+0;-0;0} punti");
-            }
-            else if (!Primary)
-            {
-                // gli altri ospitati: la candela del compagno si accende anche da me, ma il premio non e' mio
-                yield return Until(() => cand.lit, 25f);
-                Check("la candela accesa dal compagno e' accesa anche qui, a suo nome", cand.lit && cand.litBy == 1, $"litBy {cand.litBy}");
-                yield return new WaitForSeconds(1.5f);
-                Check("il premio della candela non e' mio", gm.score == s0, $"{gm.score - s0:+0;-0;0} punti");
-            }
-            else
-            {
-                PlaceAt(cand);
-                yield return new WaitForSeconds(1.5f);
-                cand.Use();                                         // dall'ospitato: la chiede, decide l'ospite
-                yield return Until(() => cand.lit, 10f);
-                Check("la candela si accende (la chiedo all'ospite, lui la accende e me lo dice)", cand.lit && cand.litBy == Coop.Slot, $"lit {cand.lit}, litBy {cand.litBy}");
-                yield return new WaitForSeconds(1.5f);
-                Check("il premio della candela e' mio (60 punti e piu')", gm.score - s0 >= 60, $"+{gm.score - s0} punti");
-            }
-        }
-
-        // 6 ------------------------------------------------------------------ un round: serrande, nemici, premio per tutti
-        IEnumerator S6()
-        {
-            Safe();
-            var fd = FloorDirector.I;
-            var rd = RoundDirector.I;
-            var gm = GameManager.I;
-            int zi = rd == null ? -1 : fd.cur.candles.FindIndex(c => c != null && c.objective && !c.lit && rd.HasZone(c));
-            if (zi < 0) { Log("info: nessuna candela con zona sigillabile su questo piano, passo saltato"); yield break; }
-            var zc = fd.cur.candles[zi];
-            var reg = rd.RegionOf(zc);
-
-            // via tutti i nemici dall'ospite (anche quelli richiamati dalla candela di prima): spariscono anche sugli ospitati
-            if (Coop.IsHost)
-            {
-                foreach (var e in new List<Enemy>(Enemy.All)) if (e != null) Enemy.Remove(e);
-                yield return new WaitForSeconds(1.5f);
-                SendEnemies();
-            }
-            else yield return ExpectEnemies("tolti tutti i nemici dall'ospite, spariscono anche i pupazzi", 10f);
-
-            PlaceAt(zc);                                            // tutti e due dentro la zona, accanto alla candela
-            yield return new WaitForSeconds(1.5f);
-            int round0 = RoundDirector.Round, s0 = gm.score;        // prima della sincronia: dopo, l'ospitato puo' gia' averla accesa
-            yield return Barrier();
-            if (aborted) yield break;
-
-            if (!Coop.IsHost && Primary) zc.Use();                  // la accende l'ospitato: parte il round dell'ospite
-            yield return Until(() => rd.Sealed, 12f);
-            Check("il round parte su entrambi (serrande calate)", rd.Sealed, $"round {RoundDirector.Round}");
-            if (!rd.Sealed) yield break;
-            roundNo = RoundDirector.Round;
-            Check("stesso numero di round su entrambi", RoundDirector.Round == round0 + 1, $"round {RoundDirector.Round} (prima {round0})");
-            yield return new WaitForSeconds(2.5f);
-            bool down = true;
-            foreach (var s in rd.Shutters) if (!s.IsDown) down = false;
-            Check("serrande calate su tutte le aperture della zona", rd.Shutters.Count == reg.cuts.Count && down, $"{rd.Shutters.Count}/{reg.cuts.Count}");
-
-            // si combatte: l'ospitato uccide i pupazzi (colpi a distanza), l'ospite solo quelli che restano troppo
-            float t0 = Time.time;
-            yield return Fight(rd, Coop.IsHost ? 14f : 0.8f, 150f);
-            Check("il round finisce da solo, serrande su, su entrambi", !rd.Sealed && rd.Shutters.Count == 0, $"{Time.time - t0:F0} s, colpi mortali dati qui {fightKills}");
-            yield return new WaitForSeconds(2f);
-            int reward = RoundRules.Reward(roundNo);
-            // il premio del round e' di tutti; la candela (60 punti) e le uccisioni solo di chi le ha fatte (l'ospitato)
-            int expectMin = Coop.IsHost || !Primary ? reward : reward + 60;
-            Check("il premio del round e' di tutti, quello della candela di chi l'ha accesa", gm.score - s0 >= expectMin, $"+{gm.score - s0} punti (premio {reward})");
-            Check("la candela e' accesa su entrambi, a nome dell'ospitato", zc.lit && zc.litBy == 1, $"lit {zc.lit}, litBy {zc.litBy}");
-        }
-
         // 7 ------------------------------------------------------------------ una goccia presa dall'ospitato vale per tutti
         IEnumerator S7()
         {
@@ -1048,66 +921,6 @@ namespace PryingEyes
             }
         }
 
-        // L ------------------------------------------------------------------ -cooplate: il compagno entra quando il round e' gia' in corso
-        IEnumerator L0()
-        {
-            var g = G;
-            var fd = FloorDirector.I;
-            var rd = RoundDirector.I;
-            if (Coop.IsHost)
-            {
-                yield return Until(() => g.FloorBuilt && !fd.transitioning, 90f);
-                Safe();
-                Drops.disabled = true;
-                yield return new WaitForSeconds(1f);
-                int zi = rd == null ? -1 : fd.cur.candles.FindIndex(c => c != null && c.objective && !c.lit && rd.HasZone(c));
-                if (zi < 0) { Log("nessuna candela con zona sigillabile su questo piano: prova non applicabile"); aborted = true; yield break; }
-                var zc = fd.cur.candles[zi];
-                PlaceAt(zc);
-                yield return new WaitForSeconds(1f);
-                zc.Use();
-                yield return Until(() => rd.Sealed, 6f);
-                Check("il round parte con l'ospite da solo", rd.Sealed, $"round {RoundDirector.Round}");
-                yield return Until(PeerShown, 90f);
-                Check("il compagno entra a round in corso", PeerShown() && rd.Sealed, $"round sigillato {rd.Sealed}");
-            }
-            else
-            {
-                yield return Until(() => g.FloorBuilt && g.Started && PeerShown() && !fd.transitioning, 90f);
-                Check("entrato: piano costruito e ospite in vista", g.FloorBuilt && PeerShown());
-                Safe();
-            }
-        }
-
-        IEnumerator L1()
-        {
-            var rd = RoundDirector.I;
-            Safe();
-            if (Coop.IsHost)
-            {
-                yield return new WaitForSeconds(3f);
-                SendEnemies();
-                yield break;
-            }
-            yield return Until(() => rd.Sealed, 10f);
-            Check("arrivato a round in corso: le serrande sono calate", rd.Sealed, $"round {RoundDirector.Round}");
-            yield return new WaitForSeconds(2.5f);
-            bool down = rd.Shutters.Count > 0;
-            foreach (var s in rd.Shutters) if (!s.IsDown) down = false;
-            Check("tutte le serrande sono gia' giu'", down, rd.Shutters.Count + " serrande");
-            Check("il numero del round e' quello dell'ospite (il primo)", RoundDirector.Round == 1, "round " + RoundDirector.Round);
-            yield return ExpectEnemies("i nemici del round in corso sono qui come pupazzi uguali", 10f);
-        }
-
-        IEnumerator L2()
-        {
-            var rd = RoundDirector.I;
-            Safe();
-            float t0 = Time.time;
-            yield return Fight(rd, Coop.IsHost ? 14f : 0.8f, 150f);
-            Check("il round finisce da solo, serrande su, anche per chi e' entrato dopo", !rd.Sealed && rd.Shutters.Count == 0, $"{Time.time - t0:F0} s, colpi mortali {fightKills}");
-        }
-
         // E ------------------------------------------------------------------ -coopleave / -coopcrash: l'ospitato se ne va, l'ospite prosegue da solo
         IEnumerator E2()
         {
@@ -1121,8 +934,6 @@ namespace PryingEyes
                 yield break;
             }
             var g = G;
-            var fd = FloorDirector.I;
-            var rd = RoundDirector.I;
             yield return Until(() => g.Players.Count == 0, 40f);
             Check("il compagno se ne e' andato: il suo pupazzo non c'e' piu' sull'ospite", g.Players.Count == 0, g.Players.Count + " giocatori");
             yield return new WaitForSeconds(0.3f);                  // Destroy lavora a fine fotogramma: il bersaglio esce dall'elenco subito dopo
@@ -1137,16 +948,7 @@ namespace PryingEyes
             float d1 = chaser != null && !chaser.IsDead ? Flat(chaser.transform.position - pl.transform.position) : 0f;
             Check("un nemico caccia l'ospite da solo (si avvicina)", chaser != null && d1 < d0 - 1.5f, $"da {d0:F1} a {d1:F1} m");
             if (chaser != null) Enemy.Remove(chaser);
-            if (SurvivalMode.Enabled) { yield return SoloWave(); yield break; }       // col ciclo a ondate: un'ondata intera da soli
-            int zi = rd == null ? -1 : fd.cur.candles.FindIndex(c => c != null && c.objective && !c.lit && rd.HasZone(c));
-            if (zi < 0) { Log("info: nessuna candela con zona sigillabile: round saltato"); yield break; }
-            PlaceAt(fd.cur.candles[zi]);
-            yield return new WaitForSeconds(1f);
-            fd.cur.candles[zi].Use();
-            yield return Until(() => rd.Sealed, 6f);
-            Check("il round parte da solo dopo l'uscita del compagno", rd.Sealed);
-            yield return Fight(rd, 1f, 120f);
-            Check("e finisce", !rd.Sealed, $"colpi mortali {fightKills}");
+            yield return SoloWave();       // da solo: un'ondata intera
         }
 
         // H ------------------------------------------------------------------ -coophostleave: l'ospite se ne va, l'ospitato prosegue da solo
@@ -1201,7 +1003,7 @@ namespace PryingEyes
             }
             yield return new WaitForSeconds(3f);
             Check("a destinazione i compagni sono vicini", Flat(PeerPos() - GameManager.I.player.transform.position) < 4f, $"{Flat(PeerPos() - GameManager.I.player.transform.position):F1} m");
-            if (SurvivalMode.Enabled) CheckFreshFloor();
+            CheckFreshFloor();
             if (Coop.IsHost) SendEnemies();
             else yield return ExpectEnemies("i pupazzi del piano nuovo coincidono con i nemici dell'ospite", 12f);
         }

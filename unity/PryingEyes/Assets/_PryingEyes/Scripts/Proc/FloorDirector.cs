@@ -102,7 +102,6 @@ namespace PryingEyes.Proc
                 return;
             }
             Seats.EachOrOnce(_ => StealthRig.Install());      // torcia, ping, freccia, cuore di ogni giocatore (Scripts/Stealth)
-            if (HasArg("-oldplan")) PlanGen.UseGrid = false;      // le ali d'albergo e di chiesa di prima, al posto della pianta a griglia
             runSeed = seed != 0 ? seed : ArgInt("-seed", Random.Range(1, 1 << 28));
             floor = 0;
             deaths = 0;

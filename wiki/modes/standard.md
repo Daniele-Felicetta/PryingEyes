@@ -12,7 +12,7 @@ sources: docs/game/tower.md, docs/game/cathedral-and-catacombs.md, docs/game/pow
 
 ![Montage of the standard game: the floors of the tower, with the shotgun in hand](../img/modes/standard.webp)
 
-Standard mode is the game the project was built around. You start in a cathedral that you rebuild with the points and the resources you bring back from the catacombs. Under it, the catacombs are floors in four branches, each with its own boss behind a gate. The enemies come at you in waves (the default) or, in the legacy candle cycle, you sneak past them.
+Standard mode is the game the project was built around. You start in a cathedral that you rebuild with the points and the resources you bring back from the catacombs. Under it, the catacombs are floors in four branches, each with its own boss behind a gate. The enemies come at you in waves. (The candle cycle, in which you sneaked past them, was removed in December 2026.)
 
 ## The cathedral
 
@@ -29,7 +29,7 @@ The [catacombs](../zones/catacombs.md) are the way down. Each branch is three le
 
 Beyond them is the [Abyss](../zones/abyss.md), the fifth gate, opened by the Rosone. The gates close the stone landings: a [portcullis](../gates/portcullis.md) rises when the way is open, and the [shutters](../gates/shutter.md) close the lifts of the wave floors until three waves are cleared.
 
-The floors are full of [monks](../enemies/monk.md), [flagellanti](../enemies/flagellante.md), [statues](../enemies/statua.md), [appestati](../enemies/appestato.md) and [veglie](../enemies/veglia.md). The [medusa](../enemies/medusa.md) flies over the lower floors. The [stealth](../systems/stealth.md) rules decide how they notice you, but only in the candle cycle.
+The floors are full of [monks](../enemies/monk.md), [flagellanti](../enemies/flagellante.md), [statues](../enemies/statua.md), [appestati](../enemies/appestato.md) and [veglie](../enemies/veglia.md). The [medusa](../enemies/medusa.md) flies over the lower floors. There is no [stealth](../systems/stealth.md): they come for you from the moment they are born.
 
 ## Waves, trials and the procession
 
@@ -41,7 +41,7 @@ Points buy doors, perks, weapons and power-ups (see [points and oboli](../system
 
 ## Standard and desert
 
-- **Standard.** This mode: the cathedral, the catacombs, the waves and the trials. Its candle cycle is still there behind the `-candles` flag.
+- **Standard.** This mode: the cathedral, the catacombs, the waves and the trials. Its old candle cycle is gone.
 - **Desert.** The other mode is one open world of sand, with no waves, no catacombs and no stealth. Its towers and catacombs are [stacks](../stacks/tower.md) built on the sand. See [the desert](desert.md) and [standard vs desert](../standard-vs-desert.md).
 
 ## Related
