@@ -32,6 +32,7 @@ namespace PryingEyes
         /// these are offsets, not places. Where the body leaves the rope at the top is kept in the frame of the island for the same reason.</summary>
         Vector3 ropeSide, ropeFrom, ropeExitFrom;
         GrappleVisual ropeVisual;
+        AudioSource ropeWinchLoop;
         /// <summary>Where the player is reborn if he was born on the island (island frame): the island has moved by then, so the world position is made again.</summary>
         Vector3? spawnOnIsland;
 
@@ -43,6 +44,9 @@ namespace PryingEyes
         public float RopeClimbSpeed => ropeSpeed;
         /// <summary>For the tests: what the rope is doing (none, grab, hang, exit).</summary>
         public string RopeStateName => ropePhase.ToString();
+        /// <summary>For the tests: the winch is heard, and its pitch (it rises with the speed).</summary>
+        public bool RopeWinchPlaying => ropeWinchLoop != null && ropeWinchLoop.isPlaying;
+        public float RopeWinchPitch => ropeWinchLoop != null ? ropeWinchLoop.pitch : 0f;
 
         /// <summary>The island moved 'delta' this frame and this player stands on it (or is in the air over it): he goes with it. A character controller is not moved by what it stands on, so it
         /// is moved by hand, keeping its contact with the deck (a step down while it was on the ground, so that <c>isGrounded</c> stays true).</summary>
@@ -102,6 +106,7 @@ namespace PryingEyes
         {
             var isl = ropeIsland;
             if (isl == null || !DesertIslandBody.Active || !alive || Downed) { EndRope(RopeEnd.Fall); return; }
+            SoundRopeWinch(dt);
             if (ropePhase == RopePhase.ExitTop)
             {
                 ropeExitT = Mathf.Min(1f, ropeExitT + dt / RopeExitTime);
@@ -170,6 +175,11 @@ namespace PryingEyes
             ropeIsland = null;
             ropeSpeed = 0f;
             ropeVisual?.Hide();
+            if (ropeWinchLoop != null) { ropeWinchLoop.Stop(); ropeWinchLoop.volume = 0f; }
+            // letting go: the swish of the grapple's release, the feet on the sand, or the clunk of the winch coming off the jetty's pulley
+            if (how == RopeEnd.Jump) Sfx.UI(SoundBank.KnifeSwish, 0.4f, 1.26f);
+            else if (how == RopeEnd.Ground) Sfx.UI(SoundBank.Step(3), 0.9f, 0.8f);
+            else if (how == RopeEnd.Top) Sfx.UI(SoundBank.Impact(PryingEyes.Surface.Metal), 0.24f, 0.9f);
             Vector3 p = transform.position;
             if (how == RopeEnd.Ground && Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var floor, 4f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore))
                 transform.position = new Vector3(p.x, floor.point.y + 0.04f, p.z);
@@ -182,6 +192,18 @@ namespace PryingEyes
             // going up some of the speed goes with the hop, going down a little of the fall
             vel = how == RopeEnd.Jump ? new Vector3(off.x, Mathf.Clamp(3.2f + 0.3f * speed, -3f, 7.5f), off.z) : Vector3.zero;
             jumpBuf = coyote = mantleWindow = 0f;
+        }
+
+        /// <summary>The winch is heard while the player is on the rope: faster, higher and louder with the speed; held still it only hums, and it is silent while the player is swung onto the jetty.</summary>
+        void SoundRopeWinch(float dt)
+        {
+            if (ropeWinchLoop == null) ropeWinchLoop = Sfx.Loop(gameObject, SoundBank.RopeWinch, 0f, 2.5f, 40f);
+            if (ropeWinchLoop == null) return;
+            if (!ropeWinchLoop.isPlaying) { ropeWinchLoop.volume = 0f; ropeWinchLoop.Play(); }
+            float run = Mathf.Clamp01(Mathf.Abs(ropeSpeed) / GrappleReel.TopSpeed);
+            float want = ropePhase == RopePhase.ExitTop ? 0f : 0.07f + 0.55f * Mathf.Sqrt(run);
+            ropeWinchLoop.volume = Mathf.MoveTowards(ropeWinchLoop.volume, want * GameSettings.Effects, dt * 3f);
+            ropeWinchLoop.pitch = Mathf.MoveTowards(ropeWinchLoop.pitch, 0.6f + 0.65f * run, dt * 3f);
         }
 
         /// <summary>The winch of the harness clamped on the rope, with the strap to it (the grapple's own winch).</summary>

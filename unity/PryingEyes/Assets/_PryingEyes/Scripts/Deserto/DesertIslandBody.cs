@@ -16,6 +16,8 @@ namespace PryingEyes.Deserto
     ///  - <c>DesertIslandBody.Under.cs</c>: the roots and the lanterns that hang under the rock;
     ///  - <c>DesertIslandBody.Rope.cs</c>: the climbing rope (its length, its sway, the points where it is taken and left);
     ///  - <c>DesertIslandBody.Men.cs</c>: the men on the sand with their ropes;
+    ///  - <c>DesertIslandBody.Sound.cs</c>: what is heard of the island on the move (the rock, the ropes, the men) and the keeping of its loops;
+    ///  - <c>DesertIslandBody.People.cs</c>: the players about the island, how near they are, and how it speaks to them;
     ///  - <c>DesertIslandBody.Posts.cs</c>: what the player uses (<c>IslandPost</c>: the hiring bell, the brake lever, the two ends of the rope).
     ///
     /// <b>How the cathedral is carried.</b> The cathedral's code builds in plan coordinates (the plan's x and z are the world's), so it is built at the origin, as always, and then
@@ -100,6 +102,7 @@ namespace PryingEyes.Deserto
         public static DesertIslandBody Create(int worldSeed)
         {
             if (I != null) Destroy(I.gameObject);
+            SoundBank.WarmIsland();
             var go = new GameObject("Isola volante");
             go.transform.position = PositionAt(0f);
             var rb = go.AddComponent<Rigidbody>();
@@ -152,6 +155,9 @@ namespace PryingEyes.Deserto
             gameObject.SetActive(true);
             if (crew != null) crew.gameObject.SetActive(true);
             if (slideRoot != null) slideRoot.gameObject.SetActive(true);
+            // putting an object aside stops its sounds, and bringing it back does not start them again: every loop of the island (the rumble of the
+            // rock, the motors of the lift and of the slide, silent while nothing moves) is started again here
+            RestartLoops();
             docked = false;            // the cathedral was thrown away with the dungeon: GoToHub makes a new one
             hub = null;
         }
@@ -223,6 +229,7 @@ namespace PryingEyes.Deserto
             TickLift(dt);
             TickSlide(dt);
             TickUnder(dt);
+            TickSound(dt);
             KeepSandClear();
         }
 
@@ -240,14 +247,13 @@ namespace PryingEyes.Deserto
 
         void CarryEveryone()
         {
-            var seats = Seats.All;
-            if (seats.Count == 0) { Carry(GameManager.I != null ? GameManager.I.player : null); return; }
-            for (int i = 0; i < seats.Count; i++) Carry(seats[i].player);
+            var ps = Everyone();
+            for (int i = 0; i < ps.Count; i++) Carry(ps[i]);
         }
 
         void Carry(PlayerController p)
         {
-            if (p == null || !p.alive || p.OnRope || !Carries(p.transform.position + delta)) return;      // it was on the island before the step (the island has moved by 'delta' since)
+            if (!p.alive || p.OnRope || !Carries(p.transform.position + delta)) return;      // it was on the island before the step (the island has moved by 'delta' since)
             // a rider is carried with his wheels on the deck (and a plane that is rolling on it); a plane in the air has left the island, and nothing carries it
             if (p.Riding && !p.RideGrounded) return;
             p.CarryBy(delta);
@@ -312,6 +318,10 @@ namespace PryingEyes.Deserto
 
         public enum HireResult { Hired, Full, NoPoints, NoMaterials }
 
+        public static string NoMaterialsLine(string missing) => "Mancano " + missing + ": i nemici li lasciano cadere e il mercato del sagrato li vende.";
+        /// <summary>What the brake lever says when it is pulled with nobody at the ropes.</summary>
+        public const string NoMenToStop = "Non c'è nessuno da fermare: assolda un uomo alla campana sul molo.";
+
         /// <summary>The man is hired if the player (the seat that is running) has the points and the materials; both are paid. 'what' says what is lacking.</summary>
         public HireResult TryHire(out string what)
         {
@@ -322,7 +332,7 @@ namespace PryingEyes.Deserto
             var bundle = Materials(cost);
             if (gm == null) return HireResult.NoPoints;
             if (gm.score < cost.points) { what = $"Servono {cost.points} punti (ne hai {gm.score}): si guadagnano uccidendo i nemici."; return HireResult.NoPoints; }
-            if (!Fabbrica.Banca.Has(bundle)) { what = "Mancano " + Risorse.Testo(Fabbrica.Banca.Missing(bundle)) + ": i nemici li lasciano cadere e il mercato del sagrato li vende."; return HireResult.NoMaterials; }
+            if (!Fabbrica.Banca.Has(bundle)) { what = NoMaterialsLine(Risorse.Testo(Fabbrica.Banca.Missing(bundle))); return HireResult.NoMaterials; }
             Fabbrica.Banca.TryPay(bundle);
             gm.AddPoints(-cost.points);
             AddMan();

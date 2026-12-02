@@ -19,7 +19,7 @@ namespace PryingEyes.Deserto
         static DesertIslandBody Isl => DesertIslandBody.I;
 
         /// <summary>The phases that are written for the flying island (the older ones run with <c>-noisola</c>, the cathedral on the sand): the island, the rope, the lift, the slide, the hangar, and the dungeons, which know the island.</summary>
-        static bool WantsIsland() => Explicit("isola") || Explicit("dungeon") || Explicit("corda") || Explicit("hangar") || Explicit("ascensore") || Explicit("scivolo") || Explicit("vedute");
+        static bool WantsIsland() => Explicit("isola") || Explicit("dungeon") || Explicit("corda") || Explicit("hangar") || Explicit("ascensore") || Explicit("scivolo") || Explicit("vedute") || Explicit("isolacosti");
 
         /// <summary>A place of the island frame, 6 cm over the deck or the church floor, in the world as the island is now.</summary>
         static Vector3 OnIsland(float x, float z) => Isl.WorldOf(new Vector3(x, 0.06f, z));
@@ -128,6 +128,7 @@ namespace PryingEyes.Deserto
             var cc = pl.GetComponent<CharacterController>();
             float deckY = isl.Position.y + 0.06f;
             Time.timeScale = 1f;
+            IslandSounds();
 
             // ---------------------------------------------------------------- the start
             var tower = DesertWorld.Landmark();
@@ -141,7 +142,11 @@ namespace PryingEyes.Deserto
             var rope = FindOne<IslandPost>(x => x.kind == IslandPost.Kind.Rope);
             Check("isola: ci sono la campana, la leva e la presa della corda", bell != null && lever != null && rope != null, $"campana {bell != null}, leva {lever != null}, corda {rope != null}");
             yield return new WaitForSeconds(2.5f);
-            Check("isola: senza uomini l'isola resta ferma dov'e'", (isl.Position - still).sqrMagnitude < 1e-6f && isl.Path == 0f && lever != null && lever.Prompt == null, $"si e' mossa di {(isl.Position - still).magnitude:F3} m, la leva dice '{lever?.Prompt}'");
+            Check("isola: senza uomini l'isola resta ferma dov'e'", (isl.Position - still).sqrMagnitude < 1e-6f && isl.Path == 0f, $"si e' mossa di {(isl.Position - still).magnitude:F3} m");
+            // the brake with nobody at the ropes: it says what it is and where the men are hired, and pulling it does nothing but say so
+            string idle = lever?.Prompt ?? "";
+            lever?.Use();
+            Check("isola: senza uomini la leva dice dove si assoldano, e tirarla non ferma nessuno", idle.Contains("campana") && !isl.Halted && gm.hud.CurrentToast == DesertIslandBody.NoMenToStop, $"la leva dice '{idle}', fermata {isl.Halted}, avviso '{gm.hud.CurrentToast}'");
 
             var p = pl.transform.position;
             Check("isola: si nasce sull'isola, sul sagrato, a terra", isl.Carries(p) && Mathf.Abs(p.y - deckY) < 0.6f && cc.isGrounded && Flat(isl.LocalOf(p), DesertIslandBody.SpawnLocal) < 3f, $"{p:F1}, a terra {cc.isGrounded}, sull'isola {isl.LocalOf(p):F1}");
@@ -165,6 +170,7 @@ namespace PryingEyes.Deserto
             Check("isola: nessun nemico sull'isola", hunters == 0, hunters + " nemici");
             DesertHome.Bearing(p, Vector3.forward, out float homeAt, out _);
             Check("isola: chi e' sull'isola e' a casa (la freccia di casa non serve)", homeAt < 0.5f, $"{homeAt:F1} m");
+            yield return IslandOnPaper("sull'isola, alla partenza", true);
 
             // ---------------------------------------------------------------- a work built on the island: the cathedral is made again, up there
             Fabbrica.Banca.Deposit(Bundle.Of((Risorse.Legno, 30), (Risorse.Ossa, 30), (Risorse.Sangue, 2)));
@@ -280,9 +286,11 @@ namespace PryingEyes.Deserto
             Check("isola: afferrata la corda da terra", pl.OnRope, "il giocatore non e' sulla corda");
             worst[0] = 0f;
             t0 = Time.time;
-            yield return RopeKeys(1f, () => !pl.OnRope, 120f, worst);
+            float winch = 0f;
+            yield return RopeKeys(1f, () => { if (pl.RopeWinchPlaying) winch = Mathf.Max(winch, pl.RopeWinchPitch); return !pl.OnRope; }, 120f, worst);
             float up = Time.time - t0;
             Time.timeScale = 1f;
+            Check("isola: sulla corda si sente il verricello, che sale di tono con la velocita', e tace appena la si lascia", winch > 1.05f && !pl.RopeWinchPlaying, $"tono fino a {winch:F2}, dopo {(pl.RopeWinchPlaying ? "ancora acceso" : "spento")}");
             yield return WaitFor(() => cc.isGrounded, 4f);
             p = pl.transform.position;
             Vector3 landed = isl.LocalOf(p);
@@ -350,6 +358,7 @@ namespace PryingEyes.Deserto
             float rate = (isl.Path - pathA) / (Time.time - timeA);
             Check("isola: chi sta fermo sull'isola ci resta (la porta con se', senza staccarsi dal suolo)", IslandDrift(mine, pl) < 0.2f && air <= 2, $"scarto {IslandDrift(mine, pl):F2} m, {air} fotogrammi in aria");
             Check("isola: va davvero alla velocita' dichiarata (strada fatta / tempo)", Mathf.Abs(rate - DesertIsland.TargetSpeed(1)) < 0.06f, $"{rate:F2} m/s contro {DesertIsland.TargetSpeed(1):F2}");
+            Check("isola: partendo si sente la roccia (un gemito, poi il rombo)", isl.Groans >= 1 && isl.RumblePlaying && isl.RumbleBlend > 0.15f, $"gemiti {isl.Groans}, rombo {(isl.RumblePlaying ? "acceso" : "spento")} a {isl.RumbleBlend:F2}");
             Vector3 firstMan = isl.ManPosition(0);
             Check("isola: l'uomo c'e', davanti all'isola e a terra, lontano (una figura, non un corpo)", isl.Haulers == 1 && Mathf.Abs(firstMan.y - ManStandsAt(firstMan.x, firstMan.z)) < 0.3f && firstMan.z < isl.Position.z - 100f && !isl.ManHasBody(0), $"{isl.Haulers} uomini, il primo a {firstMan:F1}");
 
@@ -379,10 +388,16 @@ namespace PryingEyes.Deserto
             float leftOff = hauler == null ? 99f : Vector3.Distance(line0.GetPosition(line0.positionCount - 2), hauler.LeftHand.position);
             Check("isola: da vicino l'uomo tira davvero: la corda gli passa sulla spalla e nelle due mani", hauler != null && hauler.Hauling && rightOff < 0.15f && leftOff < 0.15f,
                 hauler == null ? "nessun corpo" : $"mano destra a {rightOff * 100f:F0} cm dalla corda, sinistra a {leftOff * 100f:F0} cm");
+            int steps0 = isl.ManSteps;
+            yield return new WaitForSeconds(1.5f);
+            Check("isola: accanto agli uomini si sentono i loro passi sulla sabbia (non tutti insieme)", isl.ManSteps > steps0 && isl.ManSteps - steps0 <= 16, $"{isl.ManSteps - steps0} passi in 1,5 s");
             var daylight = RenderSettings.sun; uint reached = daylight == null ? 0u : (uint)daylight.GetUniversalAdditionalLightData().renderingLayers;
             Check("isola: il sole del deserto illumina il mondo e anche i corpi e l'arma in mano (restavano neri in pieno giorno)", (reached & 1u) != 0u && (reached & Weapon.ViewLayer) != 0u && (reached & SurvivorLight.BodyMask(3)) != 0u, $"strati di luce del sole {reached}");
             yield return PutAtBell(isl);
             yield return WaitFor(() => isl.Speed > DesertIsland.TargetSpeed(4) - 0.05f, 5f);
+            int creaks0 = isl.Creaks, calls0 = isl.Calls;
+            yield return new WaitForSeconds(6f);
+            Check("isola: in marcia le funi scricchiolano alle bitte e gli uomini lanciano il richiamo", isl.Creaks > creaks0 && isl.Calls > calls0 && isl.RumbleBlend > 0.5f, $"in 6 s: {isl.Creaks - creaks0} scricchiolii, {isl.Calls - calls0} richiami, rombo {isl.RumbleBlend:F2}");
             if (shots)
             {
                 Vector3 man0 = isl.ManPosition(0);
@@ -410,6 +425,9 @@ namespace PryingEyes.Deserto
             float stoppedAt = isl.Path;
             yield return new WaitForSeconds(1.5f);
             Check("isola: l'isola rallenta piano e si ferma, e resta ferma", isl.Speed == 0f && Mathf.Abs(isl.Path - stoppedAt) < 0.001f && lever.Prompt != null && lever.Prompt.Contains("LASCIA"), $"velocita' {isl.Speed:F2}, strada {isl.Path:F1} m");
+            int quietCalls = isl.Calls;
+            yield return new WaitForSeconds(4.5f);
+            Check("isola: ferma l'isola, il rombo si spegne e gli uomini non chiamano piu'", isl.RumbleBlend < 0.01f && isl.Calls == quietCalls, $"rombo {isl.RumbleBlend:F2}, richiami in 4,5 s: {isl.Calls - quietCalls}");
             yield return UseWithF(lever, "isola: la leva (lascia andare)", deckY);
             yield return new WaitForSeconds(3f);
             Check("isola: lasciata andare la leva l'isola riparte", !isl.Halted && isl.Speed > 0.3f, $"ferma {isl.Halted}, velocita' {isl.Speed:F2}");
@@ -488,7 +506,79 @@ namespace PryingEyes.Deserto
             Vector3 low = isl.RopeFoot + new Vector3(60f, 0f, 20f);
             DesertHome.Bearing(new Vector3(low.x, DesertWorld.Height(low.x, low.z), low.z), Vector3.forward, out float toRope, out _);
             Check("isola: a terra la freccia di casa indica il piede della corda", Mathf.Abs(toRope - Mathf.Sqrt(60f * 60f + 20f * 20f)) < 6f && DesertHome.Name.Contains("corda"), $"{toRope:F0} m, '{DesertHome.Name}'");
+            // from the sand, a way off: the card of the island is fainter, and it is where the island is now (it has gone a long way from where the cathedral stood)
+            isl.SetHalted(true);
+            yield return WaitFor(() => isl.Speed <= 0f, 30f);
+            yield return GoTo(isl.RopeFoot.x + 70f, isl.RopeFoot.z - 40f);
+            yield return IslandOnPaper("dalla sabbia, dopo il viaggio", false);
+            isl.SetHalted(false);
             Debug.Log($"[PryingEyes] desertotest isola: strada fatta {isl.Path:F0} m, {isl.Men} uomini, {isl.StatusText()}");
+        }
+
+        /// <summary>The island's sounds are made by code: here they are made, measured (what an ear would notice at once and a number sees) and written as WAV files, to be heard outside the game.</summary>
+        void IslandSounds()
+        {
+            var sounds = new (string name, float[] s, bool loop)[]
+            {
+                ("rombo", SoundGen.IslandRumble(), true), ("roccia", SoundGen.RockGroan(810), false), ("fune", SoundGen.RopeStrain(820), false),
+                ("richiamo", SoundGen.HaulCall(830, 3), false), ("voce", SoundGen.HaulCall(840, 1), false), ("verricello", SoundGen.RopeWinch(), true),
+            };
+            string dir = PryingEyes.Testing.TestRun.OutDir("isola_suoni"), bad = "";
+            foreach (var (name, s, loop) in sounds)
+            {
+                WriteWav(System.IO.Path.Combine(dir, name + ".wav"), s);
+                float peak = 0f;
+                double sum = 0;
+                bool broken = false;
+                foreach (var v in s) { broken |= float.IsNaN(v) || float.IsInfinity(v); peak = Mathf.Max(peak, Mathf.Abs(v)); sum += v; }
+                float dc = (float)(sum / s.Length);
+                if (broken || s.Length < SoundGen.Rate / 3 || peak > 0.95f || peak < 0.3f || Mathf.Abs(dc) > 0.01f) bad += $" [{name}: {s.Length} campioni, picco {peak:F2}, continua {dc:F3}{(broken ? ", numeri rotti" : "")}]";
+                if (!loop) continue;
+                var steps = new float[s.Length - 1];
+                for (int i = 0; i < steps.Length; i++) steps[i] = Mathf.Abs(s[i + 1] - s[i]);
+                System.Array.Sort(steps);
+                float typical = steps[(int)(steps.Length * 0.995f)], seam = Mathf.Abs(s[0] - s[s.Length - 1]);
+                if (seam > typical * 1.5f) bad += $" [{name}: giuntura {seam:F4}, passo tipico {typical:F4}]";
+            }
+            Check("isola: i suoni a codice hanno i campioni, non saturano e i due loop si chiudono senza scatti", bad.Length == 0, bad.Length == 0 ? dir : bad);
+            float low = EnergyAbove(sounds[0].s, 80f);
+            Check("isola: il rombo della roccia si sente anche da un altoparlante piccolo (oltre il 25 % dell'energia sopra gli 80 Hz)", low > 0.25f, $"sopra 80 Hz {low * 100f:F0} %");
+        }
+
+        /// <summary>The paper maps with the island, both the minimap and the Map page: the card of the island is where the island is (solid for one who is on it, fainter from the sand), the sand
+        /// where the cathedral stood has nothing of it, and home is the island, or the foot of its rope.</summary>
+        IEnumerator IslandOnPaper(string when, bool aboard)
+        {
+            var isl = Isl; var pl = Pl; var hud = Gm.hud;
+            Fd.DebugShowMap(false, true);
+            yield return WaitFor(() => hud.DesertMapShown && hud.DesertMapWanted > 0 && hud.DesertMapReady >= hud.DesertMapWanted, 40f);
+            yield return null;
+            Vector3 p = pl.transform.position;
+            Vector3 mid = isl.WorldOf(new Vector3((DesertMapGen.CardX0 + DesertMapGen.CardX1) * 0.5f, 0f, (DesertMapGen.CardZ0 + DesertMapGen.CardZ1) * 0.5f));
+            var want = new Vector2((mid.x - p.x) * HUD.DesertMapPixelsPerMetre, (mid.z - p.z) * HUD.DesertMapPixelsPerMetre);
+            float alpha = hud.DesertMapIslandAlpha;
+            Check($"isola ({when}): la minimappa mostra la sagoma dell'isola dov'e' l'isola, {(aboard ? "piena" : "velata")}", hud.DesertMapIslandShown && (hud.DesertMapIslandAt - want).magnitude < 2f && (aboard ? alpha > 0.99f : alpha > 0.5f && alpha < 0.85f),
+                $"mostrata {hud.DesertMapIslandShown} a {hud.DesertMapIslandAt:F1} (attesa {want:F1}), opacita' {alpha:F2}");
+            var foot = isl.RopeFoot;
+            var wantRope = new Vector2((foot.x - p.x) * HUD.DesertMapPixelsPerMetre, (foot.z - p.z) * HUD.DesertMapPixelsPerMetre);
+            Check($"isola ({when}): la minimappa {(aboard ? "non segna il piede della corda a chi e' gia' sull'isola" : "segna il piede della corda, la strada per risalire")}",
+                aboard ? !hud.DesertMapRopeShown : hud.DesertMapRopeShown && (hud.DesertMapRopeAt - wantRope).magnitude < 2f, $"segnata {hud.DesertMapRopeShown} a {hud.DesertMapRopeAt:F1} (attesa {wantRope:F1})");
+            if (aboard)
+            {
+                // where the cathedral stood (it is under the island at the start) the paper is plain sand
+                bool read = hud.DesertMapPaper.TryGetPixel(18f, 30f, out var c);
+                Check($"isola ({when}): sulla carta la cattedrale non e' disegnata sulla sabbia", read && !(Mathf.Abs(c.r - 214) <= 6 && Mathf.Abs(c.g - 207) <= 6 && Mathf.Abs(c.b - 189) <= 6), read ? c.ToString() : "quadrato non pronto");
+            }
+            Check($"isola ({when}): si apre la mappa del menu", hud.OpenHub(0));
+            yield return new WaitForSeconds(1.2f);
+            var page = (HUD.HubMapPage)hud.HubPages[0];
+            string all = "";
+            foreach (var t in page.root.GetComponentsInChildren<UnityEngine.UI.Text>(true)) all += t.text + "\n";
+            Check($"isola ({when}): la pagina Mappa ha la sagoma e dice {(aboard ? "che si e' sull'isola, senza il rombo di casa" : "dov'e' la corda")}",
+                page.IslandShown && !all.Contains("Cattedrale:") && (aboard ? all.Contains("Isola: ci sei sopra") && !page.HomeDiamondShown : all.Contains("Corda dell'isola:") && page.HomeDiamondShown),
+                $"sagoma {page.IslandShown}, rombo {page.HomeDiamondShown}: {all.Replace('\n', ' ').Substring(0, Mathf.Min(200, all.Length))}");
+            hud.CloseHub();
+            yield return new WaitForSeconds(0.4f);
         }
 
         /// <summary>The player on the jetty, facing the rope, a step from its line.</summary>

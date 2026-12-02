@@ -178,6 +178,7 @@ namespace PryingEyes.Deserto
             yield return Arrival(seats);
             yield return Works(seats);
             yield return IslandMoves(seats);
+            yield return LiftNews(seats);
             yield return Bikes(seats);
             yield return FarSeat(seats);
             yield return Loot(seats);
@@ -411,6 +412,45 @@ namespace PryingEyes.Deserto
                 text += $" posto {i + 1}: {d:F1} m;";
             }
             Check("l'isola si muove con tutti i posti che ci sono sopra (ognuno fa la sua strada insieme a lei)", all, text);
+        }
+
+        /// <summary>The lift works while nobody is acting: what it says must reach every player on their own screen, and the lines that depend on where a player is, the right one (until December
+        /// they went to the first player alone). Seat 2 goes under the platform on the sand, then the lift lands and goes back up.</summary>
+        IEnumerator LiftNews(Seat[] seats)
+        {
+            if (!DesertIslandBody.Active) yield break;
+            Debug.Log("[PryingEyes] splitdesertotest --- gli avvisi dell'ascensore");
+            var isl = DesertIslandBody.I;
+            var s0 = seats[0]; var s1 = seats[1];
+            string no = isl.LiftRequestDescent();
+            if (!Check("si chiama l'ascensore: l'isola si ferma per farlo scendere", no == null, no)) yield break;
+            yield return WaitFor(() => isl.LiftState == DesertLift.State.Lowering || !isl.LiftAsked, 60f);
+            if (!Check("la piattaforma scende", isl.LiftState == DesertLift.State.Lowering, $"{isl.LiftState}, posto 2: '{s1.hud.CurrentToast}'")) yield break;
+            Vector3 onIsland = Pos(s1) - isl.Position;
+            Vector3 deck = isl.LiftDeckWorld;
+            yield return Land(s1, deck.x, deck.z, 0f);
+            foreach (var s in seats) s.hud.Toast("");
+            isl.TestAlmostThere(30f);
+            yield return WaitFor(() => s1.hud.CurrentToast == DesertIslandBody.MoveAway, 8f);
+            Check("chi sta sulla sabbia sotto la piattaforma e' avvisato di spostarsi, sul suo schermo", s1.hud.CurrentToast == DesertIslandBody.MoveAway, $"'{s1.hud.CurrentToast}'");
+            Check("... e chi sta sull'isola no", s0.hud.CurrentToast != DesertIslandBody.MoveAway, $"'{s0.hud.CurrentToast}'");
+            yield return Land(s1, deck.x, deck.z + 16f, 0f);
+            isl.TestAlmostThere(1f);
+            yield return WaitFor(() => isl.LiftState == DesertLift.State.Grounded, 30f);
+            Check("quando tocca terra, chi e' sulla sabbia legge come salire e chi e' sull'isola che e' a terra",
+                isl.LiftState == DesertLift.State.Grounded && s1.hud.CurrentToast == DesertIslandBody.LandedLine(true) && s0.hud.CurrentToast == DesertIslandBody.LandedLine(false),
+                $"{isl.LiftState}; posto 1: '{s0.hud.CurrentToast}'; posto 2: '{s1.hud.CurrentToast}'");
+            s1.player.Teleport(isl.Position + onIsland);
+            yield return WaitFor(() => Grounded(s1) && isl.Carries(Pos(s1)), 15f);
+            no = isl.LiftRequestRaise();
+            yield return WaitFor(() => isl.LiftState == DesertLift.State.Raising, 15f);
+            foreach (var s in seats) s.hud.Toast("");
+            isl.TestAlmostThere(1f);
+            yield return WaitFor(() => isl.LiftState == DesertLift.State.Docked, 30f);
+            bool all = isl.LiftState == DesertLift.State.Docked;
+            string read = "";
+            foreach (var s in seats) { all &= s.hud.CurrentToast == DesertIslandBody.LiftUpLine; read += $" posto {s.index + 1}: '{s.hud.CurrentToast}';"; }
+            Check("quando e' di nuovo su, lo leggono tutti i posti", no == null && all, $"{isl.LiftState}, {no};{read}");
         }
 
         /// <summary>L'avatar (il corpo che vedono gli altri posti) di un posto.</summary>

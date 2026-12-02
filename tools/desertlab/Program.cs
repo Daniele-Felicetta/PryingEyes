@@ -28,6 +28,8 @@ static class Program
         if (map >= 0) return Map(args, map);
         int mini = Array.IndexOf(args, "--minimap");
         if (mini >= 0) return Minimap(args, mini);
+        int card = Array.IndexOf(args, "--island-card");
+        if (card >= 0 && card + 1 < args.Length) return CardPicture(args[card + 1]);
         int probe = Array.IndexOf(args, "--probe");
         if (probe >= 0) return Probe(args, probe);
         bool quick = Array.IndexOf(args, "--quick") >= 0;
@@ -1120,11 +1122,13 @@ static class Program
         DesertWorld.Reset(1000);
         int T = DesertMapGen.TilePx;
         var a = new byte[T * T * 4]; var b = new byte[T * T * 4]; var list = new List<Site>();
-        void PaintAt(int tx, int tz, byte[] into)
+        void PaintAt(int tx, int tz, byte[] into, bool cathedral = true)
         {
             DesertWorld.SitesNear((tx + 0.5f) * DesertMapGen.TileSize, (tz + 0.5f) * DesertMapGen.TileSize, DesertMapGen.SiteReach, list);
-            DesertMapGen.Paint(tx, tz, list, into);
+            DesertMapGen.Paint(tx, tz, list, into, cathedral);
         }
+        int Stone(byte[] px) { int n = 0; for (int k = 0; k < px.Length; k += 4) if (px[k + 3] == 255 && Math.Abs(px[k] - 214) <= 4 && Math.Abs(px[k + 1] - 207) <= 4 && Math.Abs(px[k + 2] - 189) <= 4) n++; return n; }
+        int Golden(byte[] px) { int n = 0; for (int k = 0; k < px.Length; k += 4) if (px[k + 3] == 255 && px[k] > 190 && px[k] > px[k + 1] + 25 && px[k + 1] > px[k + 2] + 40) n++; return n; }
         PaintAt(-3, 4, a); PaintAt(-3, 4, b);
         Check("MAP_TILE_IS_DETERMINISTIC", a.AsSpan().SequenceEqual(b), "the same tile painted twice gives the same bytes");
         bool opaque = true; int tiles = 0; var sw = Stopwatch.StartNew();
@@ -1139,8 +1143,7 @@ static class Program
         Check("MAP_TILE_COST", ms < 60.0, $"{ms:F1} ms a tile on one thread (the game paints them on workers, three at a time)");
         // the cathedral: pale stone under a cross, and the stairs in gold
         PaintAt(0, 0, a);
-        int stone = 0;
-        for (int k = 0; k < a.Length; k += 4) if (Math.Abs(a[k] - 214) <= 4 && Math.Abs(a[k + 1] - 207) <= 4 && Math.Abs(a[k + 2] - 189) <= 4) stone++;
+        int stone = Stone(a);
         Check("MAP_CATHEDRAL_IS_STONE", stone >= 150, stone + " pale stone pixels in the tile of the cathedral (a nave, aisles, tower and armoury of about 2000 m2 are 500 pixels)");
         Check("MAP_CATHEDRAL_HAS_ITS_WALLS", Dark(a) >= 100, Dark(a) + " ink pixels in the tile of the cathedral");
         PaintAt(0, -1, a);
@@ -1172,6 +1175,63 @@ static class Program
         // the sand away from everything: no ink at all, only paper and contour lines
         PaintAt(40, 40, a);
         Check("MAP_BARE_SAND_HAS_NO_INK", Dark(a) == 0 || list.Count > 0, "far sand: " + Dark(a) + " ink pixels, " + list.Count + " sites near");
+        // with the flying island nothing of the cathedral stays on the sand: no stone, no golden stairs, no golden circle around it
+        PaintAt(0, 0, a, false); PaintAt(0, -1, b, false);
+        int left = Stone(a), goldLeft = Golden(a) + Golden(b);
+        Check("MAP_NO_CATHEDRAL_ON_THE_SAND_WITH_THE_ISLAND", left < 10 && goldLeft < 5, $"{left} pale stone pixels and {goldLeft} golden ones where the cathedral stood, with the island");
+        IslandCard();
+    }
+
+    /// <summary>The card of the flying island: transparent around, the plateau with its rim and golden sanctuary, the cathedral, the jetty through the rim, the knot of the rope and the shadow.</summary>
+    static void IslandCard()
+    {
+        int w = DesertMapGen.CardW, h = DesertMapGen.CardH;
+        var a = new byte[w * h * 4]; var b = new byte[w * h * 4];
+        DesertMapGen.PaintIsland(a); DesertMapGen.PaintIsland(b);
+        Check("MAP_CARD_IS_DETERMINISTIC", a.AsSpan().SequenceEqual(b), w + " x " + h + " pixels, the same twice");
+        int At(float x, float z) => ((int)Math.Floor((z - DesertMapGen.CardZ0) / DesertMapGen.Mpp) * w + (int)Math.Floor((x - DesertMapGen.CardX0) / DesertMapGen.Mpp)) * 4;
+        string Px(int o) => $"({a[o]},{a[o + 1]},{a[o + 2]},{a[o + 3]})";
+        Check("MAP_CARD_IS_CLEAR_AROUND", a[3] == 0 && a[(w - 1) * 4 + 3] == 0 && a[(h - 1) * w * 4 + 3] == 0 && a[w * h * 4 - 1] == 0 && a[At(-35f, 40f) + 3] == 0, "the corners and the west of the island let the paper through");
+        int deck = At(-20f, 40f), rim = At(-5f, -33f);
+        Check("MAP_CARD_PLATEAU", a[deck + 3] == 255 && a[deck] > 190 && a[deck + 2] > 130 && a[rim + 3] == 255 && a[rim] < 70, "the deck is pale paper " + Px(deck) + " with an inked rim " + Px(rim));
+        int stone = 0, gold = 0, edge = 0;
+        for (int k = 0; k < a.Length; k += 4)
+        {
+            if (a[k + 3] != 255) continue;
+            if (Math.Abs(a[k] - 214) <= 4 && Math.Abs(a[k + 1] - 207) <= 4 && Math.Abs(a[k + 2] - 189) <= 4) stone++;
+            if (Math.Abs(a[k] - 237) <= 4 && Math.Abs(a[k + 1] - 189) <= 4 && Math.Abs(a[k + 2] - 77) <= 4) gold++;
+            if (a[k] < 70 && a[k + 1] < 50) edge++;
+        }
+        Check("MAP_CARD_HAS_THE_CATHEDRAL", stone >= 150 && edge >= 100, $"{stone} pale stone pixels, {edge} of ink");
+        int knot = At(DesertIsland.RopeX, DesertIsland.RopeZ);
+        Check("MAP_CARD_GOLD", gold >= 60 && Math.Abs(a[knot] - 237) <= 4 && a[knot + 3] == 255, $"{gold} golden pixels (the sanctuary's dashes and the knot of the rope), the knot {Px(knot)}");
+        bool planks(float x, float z) { int o = At(x, z); return a[o + 3] == 255 && a[o] > 95 && a[o] < 135 && a[o + 1] < 95 && a[o + 2] < 65; }
+        Check("MAP_CARD_JETTY", planks(17f, -41f) && planks(17f, -33f) && planks(19f, -45f), "planks from the rim to the knot at its end " + Px(At(17f, -41f)) + " " + Px(At(17f, -33f)) + " " + Px(At(19f, -45f)));
+        int shadow = At(84f, 40f);
+        Check("MAP_CARD_CASTS_A_SHADOW", a[shadow + 3] > 40 && a[shadow + 3] < 130, "the shadow east of the island " + Px(shadow));
+    }
+
+    /// <summary>--island-card out.ppm: the card of the flying island laid on the paper colour, north up, to look at it without Unity.</summary>
+    static int CardPicture(string path)
+    {
+        int w = DesertMapGen.CardW, h = DesertMapGen.CardH;
+        var a = new byte[w * h * 4];
+        DesertMapGen.PaintIsland(a);
+        var img = new byte[w * h * 3];
+        int[] paper = { 230, 207, 158 };
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                int s = (j * w + i) * 4, o = ((h - 1 - j) * w + i) * 3;
+                for (int c = 0; c < 3; c++) img[o + c] = (byte)((a[s + c] * a[s + 3] + paper[c] * (255 - a[s + 3])) / 255);
+            }
+        using (var f = System.IO.File.Create(path))
+        {
+            var head = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");
+            f.Write(head, 0, head.Length); f.Write(img, 0, img.Length);
+        }
+        Console.WriteLine($"{path}: {w}x{h} px");
+        return 0;
     }
 
     // ------------------------------------------------------------------ noise

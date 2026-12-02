@@ -21,14 +21,18 @@ namespace PryingEyes
             m < 1000f ? Mathf.RoundToInt(m) + " m" : (m / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " km";
 
         /// <summary>La pagina Mappa del menu di Select: la carta della minimappa (DesertMapTiles, 512 m di sabbia intorno a chi gioca, il nord in alto) in grande, con te, la cattedrale e il garage (sul bordo
-        /// se sono fuori dalla carta), le tue moto, i compagni e i nemici svegli; a destra l'ora, dove sei, quanto manca a casa, dove hai lasciato le moto e l'obiettivo. Non ha comandi suoi: e' una carta da leggere.</summary>
+        /// se sono fuori dalla carta), le tue moto, i compagni e i nemici svegli; a destra l'ora, dove sei, quanto manca a casa, dove hai lasciato le moto e l'obiettivo. Non ha comandi suoi: e' una carta da leggere.
+        /// With the flying island the cathedral is the island itself (its card over the sand, DesertIslandCard) and home, for who is on the sand, is the foot of its rope.</summary>
         public sealed class HubMapPage : HubPage
         {
             const float Side = 480f, Scale = Side / DesertMapGen.WindowSize, EnemyRange = 90f, Col = Side + 40f, ColW = HubContentW - Col;
             RectTransform win;
-            RawImage paper;
+            RawImage paper, island;
             Image youRim, you, homeRim, home, homeBox, homeBoxRim, garageRim, garage;
-            Text homeLabel, garageLabel;
+            Text homeLabel, garageLabel, homeLegend;
+            /// <summary>For the tests: the card of the flying island is on the page, and the gold diamond of home.</summary>
+            public bool IslandShown => island != null && island.gameObject.activeSelf;
+            public bool HomeDiamondShown => homeBoxRim != null && homeBoxRim.gameObject.activeSelf;
             readonly Image[] mateRims = new Image[3], mateCores = new Image[3];
             readonly List<Image> enemyRims = new List<Image>(), enemyCores = new List<Image>(), bikeRims = new List<Image>();
             Text clockText, whereText, bikeText, goalText;
@@ -60,6 +64,9 @@ namespace PryingEyes
                 var paperRt = Box(win, "Carta", Vector2.zero, new Vector2(Side, Side));
                 paper = paperRt.gameObject.AddComponent<RawImage>();
                 paper.raycastTarget = false;
+                island = h.DmMarker("Isola", win, 8f).gameObject.AddComponent<RawImage>();
+                island.raycastTarget = false;
+                island.gameObject.SetActive(false);
                 try { Proc.MapAssets.Ensure(); Img(win, "Ombra", Vector2.zero, new Vector2(Side, Side), new Color(1f, 1f, 1f, 0.85f), Proc.MapAssets.Shade()); }
                 catch (System.Exception e) { Debug.LogWarning("[PryingEyes] pagina Mappa: niente ombra sul bordo (" + e.Message + ")"); }
                 // il nord in un tondo scuro in alto, e la scala: cento metri
@@ -110,7 +117,7 @@ namespace PryingEyes
                 var circle = CircleSprite();
                 float lx = Col, ly = 420f;
                 LegendDot(parent, circle, ref lx, ly, DmRed, "Tu");
-                LegendDot(parent, null, ref lx, ly, DesertHome.Gold, "Cattedrale");
+                homeLegend = LegendDot(parent, null, ref lx, ly, DesertHome.Gold, "Cattedrale");
                 LegendDot(parent, null, ref lx, ly, DmBike, "Garage");
                 lx = Col; ly = 446f;
                 LegendDot(parent, circle, ref lx, ly, DmBike, "Moto");
@@ -125,12 +132,13 @@ namespace PryingEyes
                 HubRect(parent, "SezioneFilo", Col, y + 17f, ColW, 1f, new Color(HubBrassC.r, HubBrassC.g, HubBrassC.b, 0.25f));
             }
 
-            static void LegendDot(Transform parent, Sprite sprite, ref float x, float y, Color c, string text)
+            static Text LegendDot(Transform parent, Sprite sprite, ref float x, float y, Color c, string text)
             {
                 Img(parent, "Segno", new Vector2(x, -(y + 3f)), new Vector2(11f, 11f), c, sprite);
                 var t = HubText(parent, "SegnoNome", x + 16f, y, 110f, 18f, 13, TextAnchor.MiddleLeft, HubDimC, FontStyle.Normal);
                 t.text = text; t.supportRichText = false;
                 x += 16f + 14f + text.Length * 7.4f;
+                return t;
             }
 
             void AddBikeDot(HUD h)
@@ -177,15 +185,20 @@ namespace PryingEyes
                     tint.a = 1f;
                 }
                 paper.color = tint;
+                DesertIslandCard.Place(island, p, Scale, tint);
                 var rot = Quaternion.Euler(0f, 0f, -pl.yaw * Mathf.Rad2Deg);
                 youRim.rectTransform.localRotation = rot; you.rectTransform.localRotation = rot;
 
-                // la cattedrale: un rombo d'oro dove sta, o una freccia d'oro sul bordo che dice da che parte
+                // la cattedrale: un rombo d'oro dove sta, o una freccia d'oro sul bordo che dice da che parte. Con l'isola: il rombo e' il piede della corda, e chi sta sull'isola non ne ha bisogno
+                var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+                bool aboard = isl != null && isl.Carries(p);
+                string homeName = isl != null ? "Corda" : "Cattedrale";
+                homeLabel.text = homeName; homeLegend.text = homeName;
                 DesertHome.Centre(p, out float hx, out float hz);
                 float dx = hx - p.x, dz = hz - p.z;
                 var homeAt = new Vector2(dx * Scale, dz * Scale);
                 bool homeIn = Inside(homeAt);
-                homeBoxRim.gameObject.SetActive(homeIn); homeLabel.gameObject.SetActive(homeIn);
+                homeBoxRim.gameObject.SetActive(homeIn && !aboard); homeLabel.gameObject.SetActive(homeIn && !aboard);
                 homeRim.gameObject.SetActive(!homeIn); home.gameObject.SetActive(!homeIn);
                 if (homeIn)
                 {
@@ -293,7 +306,8 @@ namespace PryingEyes
                 sb.Append("x ").Append(Mathf.RoundToInt(p.x)).Append("   z ").Append(Mathf.RoundToInt(p.z));
                 if (p.y < groundY - 3f) sb.Append("   sottoterra");
                 sb.Append('\n');
-                sb.Append("Cattedrale: ").Append(homeDist < 12f ? "sei qui" : HubDistance(homeDist) + " a " + HubCompass(dx, dz)).Append('\n');
+                string way = homeDist < 12f ? "sei qui" : HubDistance(homeDist) + " a " + HubCompass(dx, dz);
+                sb.Append(aboard ? "Isola: ci sei sopra" : isl != null ? "Corda dell'isola: " + way : "Cattedrale: " + way).Append('\n');
                 sb.Append("Garage: ").Append(garDist < 12f ? "sei qui" : HubDistance(garDist) + " a " + HubCompass(gc.x - p.x, gc.z - p.z));
                 whereText.text = sb.ToString();
 

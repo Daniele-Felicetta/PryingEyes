@@ -23,6 +23,7 @@ namespace PryingEyes.Proc
             public Vector3 outPos;       // dove si riappare a dungeon vinto: davanti al cancello
             public float outYaw;
             public int branch;           // il ramo delle catacombe che il dungeon gioca (0..3)
+            public System.Collections.Generic.List<DesertBikes.Left> vehicles;      // the bikes and the plane left out of their bays: the desert is made anew on the way out
         }
 
         DungeonRun dungeon;
@@ -66,6 +67,7 @@ namespace PryingEyes.Proc
             var run = new DungeonRun { site = site, outPos = outPos, outYaw = outYaw, branch = DesertMode.DungeonBranch(site) };
             Debug.Log($"[PryingEyes] dungeon: si entra in {site} (ramo {run.branch} {Rami.Tutti[run.branch].nome}), {gm.score} punti, il deserto va da parte");
             dungeon = run;
+            run.vehicles = DesertBikes.Remember();
             yield return SuspendDesertCo();
             // una partita a piani nuova (le ondate e i premi ripartono), con quello che si ha: punti, perk, armi, equipaggiamento
             RoundDirector.ResetRun();
@@ -143,6 +145,7 @@ namespace PryingEyes.Proc
             var terrain = DesertTerrain.Create(pl.transform);
             DesertSky.Create(Camera.main);
             Desert = DesertDirector.Create(pl.transform, terrain);
+            if (won) DesertBikes.Restore(run.vehicles);          // dead: they are all in their bays, as at every rebirth
             yield return null;
             var def = Rami.Tutti[run.branch];
             if (won)

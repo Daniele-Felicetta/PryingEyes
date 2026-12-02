@@ -230,7 +230,7 @@ namespace PryingEyes.Deserto
         public void RecallUse(PlayerController p)
         {
             string what = Strays(p, out int n);
-            if (what == null) { Sfx.UI(SoundBank.BookNo, 0.6f); Say("I tuoi mezzi sono tutti al loro posto: non c'è niente da richiamare."); return; }
+            if (what == null) { Refuse("I tuoi mezzi sono tutti al loro posto: non c'è niente da richiamare."); return; }
             DesertBikes.ReturnHome(p);
             Sfx.At(SoundBank.Bell, WorldOf(RecallPosition + new Vector3(0f, 1.2f, 0f)), 1f, 0.85f, 4f, 60f);
             DesertGarageSite.Delivered(WorldOf(new Vector3(DesertIslandYard.HangarX0, DesertIsland.DeckY, DesertIslandYard.HangarZ0)));          // the thud and the dust of something put down in the hangar

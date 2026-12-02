@@ -34,6 +34,21 @@ namespace PryingEyes.Deserto
 
             // ---- on the plateau
             var spawn = Deck(DesertIsland.SpawnX, DesertIsland.SpawnZ);
+            // the maps with the island: the minimap (in every picture with the HUD) and the Map page of the Select menu
+            IEnumerator Paper(string name, Vector3 feet, Vector3 look)
+            {
+                pl.Teleport(feet);
+                Fd.DebugShowMap(false, true);
+                yield return WaitFor(() => Gm.hud.DesertMapWanted > 0 && Gm.hud.DesertMapReady >= Gm.hud.DesertMapWanted, 40f);
+                yield return View(name, feet, look);
+                if (!Gm.hud.OpenHub(0)) yield break;
+                yield return new WaitForSeconds(1.5f);
+                Shot("vedute_" + name + "_menu");
+                yield return null; yield return null;
+                Gm.hud.CloseHub();
+                yield return new WaitForSeconds(0.4f);
+            }
+            yield return Paper("00_cartina_isola", spawn, L(18f, 2f, -45f));
             yield return View("01_nascita_nord", spawn, L(23.5f, 6f, 30f));
             yield return View("02_nascita_sud", spawn, L(18f, 2f, -45f));
             yield return View("03_nascita_est", spawn, L(70f, 3f, 20f));
@@ -75,6 +90,7 @@ namespace PryingEyes.Deserto
             Vector3 p = isl.Position;
             Vector3 Sand(float x, float z) => new Vector3(x, DesertWorld.Height(x, z) + 0.08f, z);
             Vector3 foot = isl.RopeFoot;
+            yield return Paper("29_cartina_sabbia", Sand(foot.x + 60f, foot.z - 50f), isl.WorldOf(new Vector3(18f, -20f, DesertIsland.PlateauZ0)));
             yield return View("30_sotto_la_corda", Sand(foot.x - 3f, foot.z - 9f), isl.RopePointAt(isl.RopeLength - 25f));
             yield return View("31_da_150m", Sand(p.x + 20f, p.z - 190f), isl.WorldOf(new Vector3(23.5f, -6f, 20f)));
             yield return View("32_da_400m", Sand(p.x + 260f, p.z - 320f), isl.WorldOf(new Vector3(23.5f, -6f, 30f)));

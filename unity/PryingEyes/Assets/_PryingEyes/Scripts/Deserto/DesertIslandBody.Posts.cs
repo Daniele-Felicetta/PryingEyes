@@ -261,7 +261,8 @@ namespace PryingEyes.Deserto
                         return head + "\n" + second + "\n" + third;
                     }
                     case Kind.Halt:
-                        if (island.Men <= 0) return null;
+                        // (with nobody at the ropes the lever still says what it is: a thing that one looks at and that says nothing reads as broken)
+                        if (island.Men <= 0) return "IL FRENO DEGLI UOMINI\nNessuno tira ancora l'isola: gli uomini si assoldano alla campana sul molo";
                         return island.Halted ? "LASCIA ANDARE GLI UOMINI: L'ISOLA RIPARTE" : "FERMA GLI UOMINI: L'ISOLA SI FERMA";
                     case Kind.LiftConsole: return island.LiftConsolePrompt();
                     case Kind.LiftCall: return island.LiftCallPrompt();
@@ -298,17 +299,16 @@ namespace PryingEyes.Deserto
                                 : $"Ora sono {island.Men} uomini alle corde: l'isola va a {Num(DesertIsland.TargetSpeed(island.Men))} m/s.");
                             break;
                         case DesertIslandBody.HireResult.Full:
-                            Sfx.UI(SoundBank.BookNo, 0.6f);
-                            gm?.hud?.Toast("Alle corde non c'è più posto.");
+                            DesertIslandBody.Refuse("Alle corde non c'è più posto.");
                             break;
                         default:
-                            Sfx.UI(SoundBank.BookNo, 0.6f);
-                            gm?.hud?.Toast(what ?? "Non puoi permetterti un altro uomo.");
+                            DesertIslandBody.Refuse(what ?? "Non puoi permetterti un altro uomo.");
                             break;
                     }
                     break;
                 }
                 case Kind.Halt:
+                    if (island.Men <= 0) { DesertIslandBody.Refuse(DesertIslandBody.NoMenToStop); break; }
                     island.SetHalted(!island.Halted);
                     Sfx.UI(SoundBank.Doors, 0.6f, island.Halted ? 0.8f : 1.1f);
                     gm?.hud?.Toast(island.Halted ? "Gli uomini si fermano: l'isola rallenta e resta dov'è." : "Gli uomini riprendono a tirare.");

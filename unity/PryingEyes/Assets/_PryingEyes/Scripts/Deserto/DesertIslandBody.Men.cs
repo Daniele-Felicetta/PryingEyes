@@ -33,7 +33,7 @@ namespace PryingEyes.Deserto
             public SurvivorBody body;
             public LineRenderer rope;
             public Vector3 pos, last, vel;
-            public float yaw = 180f, stride;
+            public float yaw = 180f, stride, walked;          // walked: metres since the last step that was heard
             public bool placed;
         }
 
@@ -42,6 +42,8 @@ namespace PryingEyes.Deserto
         int generateNext;
 
         public int Haulers => haulers.Count;
+        /// <summary>The root of the men and their ropes (a body of the world, not of the island): the cost test switches it off.</summary>
+        public Transform CrewRoot => crew;
 #if !PE_DISTRIBUTION_BUILD
         /// <summary>For the photographs: every man is shown as the rough figure, however near (to judge it close up, as through a telescopic sight).</summary>
         public static bool testRoughMen;
@@ -128,7 +130,7 @@ namespace PryingEyes.Deserto
 
         void SpawnMan(int k)
         {
-            var h = new Hauler { k = k, stride = k * 0.37f % 1f };
+            var h = new Hauler { k = k, stride = k * 0.37f % 1f, walked = k * 0.43f % 1f };
             var go = new GameObject("Uomo " + (k + 1));
             go.transform.SetParent(crew, false);
             h.root = go.transform;
@@ -212,8 +214,11 @@ namespace PryingEyes.Deserto
             h.yaw = first ? want : Mathf.LerpAngle(h.yaw, want, 1f - Mathf.Exp(-6f * dt));
             h.root.SetPositionAndRotation(p, Quaternion.Euler(0f, h.yaw, 0f));
 
-            // a body when a player is near, the rough figure otherwise
             float near = NearestPlayerDistance(p);
+            float stepLen = (0.60f + 0.16f * Mathf.Min(sp, 6f)) * 0.84f;          // the body's own step when it hauls
+            if (moving && !first && dt > 0f && (h.walked += sp * dt) >= stepLen) { h.walked %= stepLen; ManStep(p, near); }
+
+            // a body when a player is near, the rough figure otherwise
             bool wantBody = near < BodyDistance && !RoughOnly;
             bool fresh = false;
             if (wantBody && h.body == null && bodiesMade < 1)
@@ -246,7 +251,6 @@ namespace PryingEyes.Deserto
             }
             else
             {
-                float stepLen = (0.60f + 0.16f * Mathf.Min(sp, 6f)) * 0.84f;          // the body's own step when it hauls
                 if (moving) h.stride = (h.stride + dt * sp / (2f * stepLen)) % 1f;
                 var mesh = strideMeshes[!moving || h.stride < 0.5f ? 0 : 1];
                 if (h.shape.sharedMesh != mesh) h.shape.sharedMesh = mesh;

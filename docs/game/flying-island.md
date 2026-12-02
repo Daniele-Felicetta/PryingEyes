@@ -11,6 +11,8 @@ Third request, 2 December 2026: on the rope one has to do buggy parkour; use it 
 
 Fourth request, 2 December 2026: improve the island more; find bugs and what was done in a hurry or not done well, add a critical and creative view of one's own; the cathedral and the way the vehicles are handled may change too. What that round found and changed is in [the fourth round](#the-fourth-round-2-december-2026).
 
+Fifth request, 2 December 2026: go on with improvements, bug fixes and refactoring. What that round found and changed is in [the fifth round](#the-fifth-round-2-december-2026).
+
 This page says how it plays, what is decided, the code and how to check it. Everything the requests did not say (how many men, what they cost, how fast the island goes, what the island looks like,
 what happens to the garage and to the dungeons, how the lift and the slide work) was left to the developer: the list of decisions is below, so that each one can be changed.
 
@@ -24,7 +26,7 @@ what happens to the garage and to the dungeons, how the lift and the slide work)
    The line that F shows says what the next man costs against what you have, what is missing and where it comes from (points are won by killing; the materials fall from the enemies and are sold by the market of the churchyard), or what the island will do with him.
    The objective line at the top says the same in a sentence. A hired man walks out ahead of the island, on the sand, and pulls it with **his own rope**, tied to a cleat on the south edge of the rock (twelve cleats, six on each side of the climbing rope).
    He leans into it, the rope over his shoulder and both hands on it; far away he is a plain figure in the same stoop, within 130 m of a player a real survivor's body (`SurvivorBody`) that hauls and walks at the island's speed. He cannot be hurt and he does not block anybody: it is a sight, not a fight.
-3. **The lever** (stone stand with a timber handle, F) **stops the men and lets them go again.** The island slows gently (a man hired is not a jolt) and stays where it is.
+3. **The lever** (stone stand with a timber handle, F) **stops the men and lets them go again.** The island slows gently (a man hired is not a jolt) and stays where it is. With nobody hired there is nobody to stop: its line and the answer to F say so and send one to the bell.
 4. **The rope.** At the end of a stone **jetty** that leaves the south edge of the plateau, a davit holds a pulley, and from it hangs a rope that **always reaches the ground**: it is let out or taken in as
    the sand under it rises and falls, and over a lake it stops at the water. It is not climbed: it is **a line one hooks onto**, as with the grappling hook. **F** where you look at it (up or down along it), or the **grapple's key aimed at it** from up to 72 m
    (the hook flies to it and the winch of the harness pulls you over, no faster than the grapple does), clamps the winch on the rope, and from there it **goes by itself**, with the pull, the top speed (20 m/s) and the brake of the grapple's reel: **from the island down, from anywhere else up**
@@ -33,7 +35,10 @@ what happens to the garage and to the dungeons, how the lift and the slide work)
    the feet level with the jetty, you are swung onto it; at the bottom you are set down on your feet. The rope sways a little and trails behind the island when it goes, and you go with it; a seat beside yours sees you hang from it with the winch and the strap.
 5. **The way home.** From the sand, the golden arrow at the top centre points at the foot of the rope (`DesertHome`) and says how far it is, and so do the minimap and the Select map; only within 90 m of it, where the arrow is off, the objective line says it in words
    (*la corda dell'isola a 40 m, a destra*). On the island you are home, and the arrow is off.
+   Both paper maps (the minimap and the Map page of Select) draw **the island itself, where it is now**: a card with the plateau, the cathedral, the jetty and the golden knot of its rope, with a soft shadow, a little fainter for one who is on the sand so that the sand under it can still be read.
+   The cathedral and its golden circle are no longer painted on the sand at the start. On the Select map the legend and the line of the distance say *Corda* (or *Isola: ci sei sopra*), and the minimap marks the foot of the rope with a golden dot while it is in the window.
    The island is a sanctuary: nothing hunts on it and nothing that flies stays over it, and while you are more than 45 m over the ground the desert stops sending wanderers to look for you.
+   The old safe circle round the place where the cathedral stood is gone from the sand: nothing is held back from there any more.
 6. **The hangar and the runway.** The garage is up here now. East of the cathedral, on the strip between its wall and the east edge, a tin roof on steel posts covers a **bay for every bike** (ten, with a name board hung from the roof over each, and the night lamps of the old garage on the sand);
    the first bike stands in the first bay with its muzzle to the south, a bike that is bought is born in the next bay with its name on the board, and the plane is born on the **runway**, a strip of dark paving along the edge, 70 m from the end of the rock.
    Everything parked belongs to the island and goes where it goes. A bike that is ridden is **stopped by the edge**: it brakes (7 m/s2) to stop 1.4 m from it, so it can never ride off the rock by mistake; the only places where it may leave the plateau are the platform of the lift and the mouth of the slide.
@@ -106,6 +111,8 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - **The speed on the slide is held to 49 km/h** (15 m/s along the 24 degrees of the slope, 13.7 m/s over the ground, what the speedometer shows): a bike that comes at the chute faster is braked in a funnel that starts 30 m before the rim at 8 m/s2 (and on the chute at 14 m/s2 at most), which is under what a crash costs (a speed drop of more than 8 m/s within 0.14 s),
   so a rider is slowed, never hurt. A bike pushed uphill is held to the same.
 - **A dungeon puts the island away** with its men (`Suspend`) as it puts the sand away, and it is back, where it was, when you come out; the chute goes with it. A death anywhere brings you back to the churchyard of the island, wherever the island is now.
+  The desert is made anew on the way out, so **a won dungeon gives the vehicles back where they were left** (`DesertBikes.Remember` / `Restore`: what was not in its bay is parked there again, the island or its platform carrying what stands on them); after a death everything is in its bay, as at every rebirth.
+- **Nothing is held back where the cathedral stood.** The circle of 42 m round the church without enemies, and the empty ground inside it, belonged to a church on the sand: with the island that is ordinary sand (wanderers are still born at least 40 m from a player).
 - **The recall bell is free and instant**, and only on the island (on the sand and in co-op one walks to the old shed). It never takes a bike from under a rider, nor another seat's. Before it, a bike or the plane left behind came back only by dying.
 - **The plane comes back only near the island.** Over the sand the ceiling of the flight stays; within 500 m (on the flat) of the middle of the plateau a plane in the air may climb to 40 m over the deck (`DesertFlight.CeilingAt`). A plane rolling on the deck never lifts off it.
 - **The posts reach 0.9 m further from the saddle** than for a walker (a rider sits further from them than one who stands at them), and only a bike that stands takes them: moving, F is for getting off.
@@ -133,6 +140,15 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - The photographs of the phases (`-desertonly isola -desertshots`, and the same with `corda`, `hangar`, `ascensore` and `scivolo`, in `hotel_build/deserto/`) are the way to look at it: the jetty and the rope, the island from far by day and at sunset, from under it, the rope seen from its foot by day and at night,
   the jetty and the cathedral, the gallows and the lever, the bell and its board, the men on the sand, the twelve ropes, the hangar by day and at night, the runway, the lift on the sand, the slide. `-desertonly vedute -desertshots` fills the hangar and the ropes and photographs everything from the places where a player stands (`vedute_*`), with few checks: it is for looking.
 
+## What it sounds like
+
+All of it is made by code, like the other sounds of the game (`SoundIsola.cs`); the rumble and the groans of the rock follow the volume of the ambience, the rest that of the effects.
+
+- **The rock.** While the island goes it rumbles from under the deck, faint with one man and full with twelve, coming and going over a few seconds; it **groans** as the ropes take the weight, once more as it settles, and now and then on the way.
+- **The ropes and the men.** The ropes **creak** at their cleats (the nearest ones to a player). The man nearest to a player **calls the pull** (*hooo… HUP*), and from four men on others answer him: faint from the island, high over them, loud beside them. Whoever walks near them hears their **steps** in the sand, or the splash of them in a lake.
+- **The rope one rides.** The winch of the harness hums low while it holds and whines higher the faster it runs; letting go, being set down on the sand and being swung onto the jetty have a sound of their own.
+- **The lift and the slide** keep the sounds they had (doors, creaks, the toll, the hum of a motor), and the loops of the island start again after a dungeon.
+
 ## The code
 
 `unity/PryingEyes/Assets/_PryingEyes/`:
@@ -150,6 +166,9 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 | `Scripts/Deserto/DesertIslandBody.Rope.cs`, `Resources/Shaders/IslandRope.shader` | The rope: its length that follows the ground, its sway, what F takes where one looks (`RopeInSight`) and the grapple's sight on it (`RopeAimed`), its width at every point (`RopeWidthFor`). The ropes (this one and the men's) are lines, and a lit line comes out black when one looks towards the sun: their shader gives them a colour of their own, darker at night, the strands, and the desert's low fog. |
 | `Scripts/Deserto/DesertIslandBody.Men.cs`, `Scripts/Survivors/SurvivorBody.cs` | The men on the sand and their ropes: the plain figure from far, the survivor's body from near, and the hauling pose (`SurvivorInput.haul`, with the points where the rope runs over the shoulder and through the hands). |
 | `Scripts/Deserto/DesertIslandBody.Posts.cs` | The bell and its board, the lever and the grip of the rope, and the consoles, the pedestal, the bell-pull, the lever of the slide and the recall bell (`IslandPost`, an `IInteract`, one kind for each; `UsableFromSaddle` says which a rider takes); the objective lines. |
+| `Scripts/Deserto/DesertIslandBody.People.cs` | Who is about the island and who is told what: the players of the machine (every seat of a split screen), how near they and their eyes are, and a line to whoever acts, to everybody or to one seat. |
+| `Scripts/Deserto/DesertIslandBody.Sound.cs`, `SoundIsola.cs` | When the island is heard (the rumble, the groans, the creaks, the calls and the steps of the men; the loops that start again after a dungeon) and the generators of its sounds, with the winch of the rope. |
+| `Scripts/Deserto/DesertMapTiles.cs` (`DesertIslandCard`), `Rules/Desert/DesertMapGen.cs` (`PaintIsland`) | The island on the paper maps: the card laid where it is, over tiles painted without the cathedral on the sand. |
 | `Scripts/Deserto/DesertIslandBody.Hangar.cs` | The hangar and the runway: the roof, the bays, the name boards, the lamps, and the recall bell (what it calls home: `DesertBikes.CountStrayed` and `ReturnHome`). |
 | `Scripts/Deserto/DesertIslandBody.Lift.cs`, `.LiftBuild.cs` | How the lift works (one trip, the calls, the island held, the safety, the bikes moved aside from where it lands) and what it is made of (platform, cables, gantry and rail, legs, the two leaves, the ramp, the two consoles, the pedestal and the bell-pull, the lamps). |
 | `Scripts/Deserto/DesertIslandBody.Slide.cs`, `.SlideBuild.cs` | How the slide works (the lever, the plan, the chute coming out and going back, the barrier, the speed on it, the idle time) and what it is made of (the lever, the pieces with their colliders, the arch, the barrier arm, the head bar). |
@@ -175,10 +194,11 @@ dotnet run --project tools/desertlab -c Release                      # the pure 
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly ascensore  # a bike onto the platform, down, the ramp, up again, the safety, and down and up without getting off
 & $exe -batchmode -autotest -desertotest -seed 1000 -desertonly vedute -desertshots    # photographs from the player's places (with the graphics card, not while another game runs)
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly scivolo    # the lever, the chute out, its shape with rays, a bike at 79 km/h down it, a person, eight tries of Use at speed (no leap), the chute back
+& $exe -batchmode -autotest -desertotest -seed 1000 -desertonly isolacosti             # what a frame costs from the player's places, by day and night, with a full hangar and twelve men (with the graphics card)
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -noisola               # the older phases, with the cathedral on the sand
 ```
 
-`tools/player_tests.json` lists them all (`desertisola`, `desertcorda`, `deserthangar`, `desertascensore`, `desertscivolo` and `desertotest`).
+`tools/player_tests.json` lists them all (`desertisola`, `desertcorda`, `deserthangar`, `desertascensore`, `desertscivolo`, `desertisolacosti` and `desertotest`). `isola` also writes the island's sounds as WAV files in `unity_logs/isola_suoni/`, to be listened to outside the game.
 
 ## Verified on the day
 
@@ -269,16 +289,45 @@ On the build of the branch, seed 1000, on 2 December:
 | The rules, no Unity: 211 checks, new ones for the plane's way back to the island, the paved deck, the ledges and spurs under the rock, the roots and the lanterns | `python tools/studio.py test desert` | all pass |
 | The photographs from the player's places, looked at one by one (53) | `-desertonly vedute -desertshots` | 11 of 11 |
 
+### The fifth round (2 December 2026)
+
+Asked: go on with improvements, bug fixes and refactoring. What was found, and what was done:
+
+- **The island was mute.** It is heard now: [what it sounds like](#what-it-sounds-like).
+- **A won dungeon gave the desert back without the bikes and the plane that had been left out** (the desert is thrown away on the way in and made anew on the way out): they are parked where they were, and the one ridden last is still the one the map marks.
+- **After a dungeon the motor of the lift was silent** (putting an object aside stops its sounds): every loop of the island is started again.
+- **In split screen the news of the lift and the slide** (it has landed, it is back up, it cannot be done) **reached the first player alone**: every seat reads it, and the line of the landing tells whoever is below to ride up the ramp.
+- **The third line of the longer prompts was cut off** (the bell, the levers): the box holds four.
+- **The paper maps still drew the cathedral on the sand**, with its stair and its circle: they draw the island where it is, with the foot of its rope. **The circle without enemies was still there too, unseen**, round a church that is not on the sand.
+- **Pulling the brake lever with nobody hired did nothing, in silence.** It says why.
+- **Who is about the island and who is told what** was written four times, in as many files, in slightly different ways: it is in one file now (`DesertIslandBody.People.cs`).
+- **What a frame costs** was measured for the first time from the places where a player stands, with a full hangar and twelve men (`-desertonly isolacosti`): 6.4 to 8.8 ms at 1920x1080 on the developer's PC, far under the 33 ms of thirty frames a second; no change was needed.
+
+On the build of the branch, on 2 December, seed 1000 (co-op with its own default seed):
+
+| What | How | Result |
+| --- | --- | --- |
+| The island (with new checks: the sounds made, measured and heard to start and stop; the maps; the silent lever), the rope, the hangar, the lift, the slide | `-desertonly isola`, `corda`, `hangar`, `ascensore`, `scivolo` | 99 of 99, 39 of 39, 41 of 41, 53 of 53, 40 of 40 |
+| A dungeon puts the island away and brings it back, with the vehicles left out and the motor of the lift | `-desertonly dungeon` | 64 of 64 |
+| What a frame costs from the player's places (graphics card) | `-desertonly isolacosti` | 20 of 20 |
+| Everything written before the island, with the cathedral on the sand | `-desertotest -noisola` | 154 of 154 |
+| The photographs from the player's places, the two maps looked at | `-desertonly vedute -desertshots` | 11 of 11 |
+| The grappling hook itself | `-grappletest` | 20 of 20 |
+| Split screen on one PC, two and four seats on the island (the news of the lift read on every screen) | `run_split.ps1 -Players N -Desert` | 79 of 79, 83 of 83 |
+| Co-op over the network (the cathedral on the sand): the desert, the bike, the bike bought, the works | `run_all.ps1 -Only j,m,q,r` | all green |
+| The rules, no Unity: 219 checks, new ones for the card of the island on the paper | `python tools/studio.py test desert` | all pass |
+| The HUD in its states and pictures, with the longest lines of the island (graphics) | `HudReview` | 778 checks, 0 failed |
+
 ### Not verified
 
 - **Nobody has played it by hand.** Every run above drives the game by script (the same code as a player's, not a player's hands): how the climb feels, how heavy the island is to set going, how long the first hour of hiring takes, whether 18,000 points for the twelve men is a goal or a wall,
   and how the lift and above all the slide feel to ride are guesses. The slide in particular was checked with rays, with numbers and with a scripted rider at 49 km/h, but a person on the controller may find it too fast, too slow, too long or the walls too high or too low.
 - **The numbers are guesses** (the height, the price, the speeds, the 17 km, the 24 degrees and the 49 km/h of the slide, the 25 s of the lift); they are checked to be coherent (the rock clears the towers, a walker catches up with the rope, a bike is never braked harder than a crash costs), not to be fun.
-- **Sound.** The bell, the refusal and the lever use sounds that already exist; the rope has the clank of the grapple's hook when one takes it and no sound while it runs; the men's steps and the island moving make no sound of their own. The lift and the slide use the sounds of the doors, the creak, the toll and a hum.
+- **How the island sounds** (the fifth round). The sounds were made by code and measured on their samples (levels, spectrum, the seams of the loops), and `isola` checks that they start and stop; **nobody has listened to them**, neither alone nor in the game. Whether the rumble is too much, the calls too repetitive or the creaks believable is a guess.
 - **A real game controller** on the rope, the lift and the slide: the keys and the pad share the same code, but no pad was held.
-- **Three seats** on the island (four were run on 30 November, by the step of the works: all four on foot, born on the churchyard, and the island taking them with it), and the island moving with a seat riding a bike or on a rope; the test has the seats on foot. The lift and the slide are looked after for every seat (`LiftPlayers`), but only one player was on them in the tests.
+- **Three seats** on the island (four were run on 30 November, by the step of the works: all four on foot, born on the churchyard, and the island taking them with it), and the island moving with a seat riding a bike or on a rope; the test has the seats on foot. The lift and the slide are looked after for every seat (`Seats.Players`), but only one player was on them in the tests.
 - **Co-op over the network** has no island (it keeps the cathedral on the sand), and so does `-noisola`: see the decisions above.
-- **The paper map and the wiki** may still draw the cathedral where it used to stand on the sand and the garage where the shed stood; the minimap, the Select map and the golden arrow follow the island and the foot of the rope.
+- **The wiki** (`wiki/`, opened from the menu) still describes the cathedral standing on the sand, with the bike at the foot of its stair: it was not updated.
 - The photographs (the rope, the hangar and the runway on 30 November; the board, the lift and the slide on 1 December; the views of the fourth round on 2 December) were looked at as stills: the sway of the rope, the dust motes over the deck, the cables of the lift, the chute coming out, the men hauling and the lanterns
   under the rock were not watched in motion.
 - **The plane's way back** was flown by the test only on the last stretch (put in the air south of the runway, pointing at it): flying the whole way round and lining up by hand was not tried.

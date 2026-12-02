@@ -73,8 +73,9 @@ namespace PryingEyes.Deserto
 
         // ------------------------------------------------------------------ il quadrato
         /// <summary>Dipinge il quadrato (tx, tz) in 'px' (TilePx * TilePx * 4 byte). 'sites' sono i luoghi vicini (DesertWorld.SitesNearKnown a <see cref="SiteReach"/> dal centro).
-        /// Le quote vengono da DesertWorld.Height: i luoghi attorno al quadrato devono essere gia' fatti (DesertWorld.KnownAround), altrimenti il pittore li farebbe lui.</summary>
-        public static void Paint(int tx, int tz, IList<Site> sites, byte[] px)
+        /// Le quote vengono da DesertWorld.Height: i luoghi attorno al quadrato devono essere gia' fatti (DesertWorld.KnownAround), altrimenti il pittore li farebbe lui. 'cathedral' false: with
+        /// the flying island the cathedral is not on the sand (no rooms, golden stairs, cross or golden circle at the origin); the island is a card of its own (<see cref="PaintIsland"/>).</summary>
+        public static void Paint(int tx, int tz, IList<Site> sites, byte[] px, bool cathedral = true)
         {
             const int G = TilePx + 2, O = TilePx + 2;
             float ox = tx * TileSize, oz = tz * TileSize;
@@ -88,7 +89,7 @@ namespace PryingEyes.Deserto
             Array.Clear(occ, 0, occ.Length);
             if (sites != null)
                 foreach (var s in sites) MarkSite(occ, s, ox, oz);
-            MarkCathedral(occ, ox, oz);
+            if (cathedral) MarkCathedral(occ, ox, oz);
 
             for (int j = 0; j < TilePx; j++)
                 for (int i = 0; i < TilePx; i++)
@@ -163,7 +164,7 @@ namespace PryingEyes.Deserto
                     }
 
                     // il cerchio dove non nasce nessun nemico: tratteggio d'oro attorno alla cattedrale
-                    float dc = DesertWorld.DistToCathedral(x, z);
+                    float dc = cathedral ? DesertWorld.DistToCathedral(x, z) : float.MaxValue;
                     if (dc > SafeRadius - 1.6f && dc < SafeRadius + 1.6f && ((i + j) & 1) == 0) { r += (Gold[0] - r) * 0.75f; g += (Gold[1] - g) * 0.75f; b += (Gold[2] - b) * 0.75f; }
 
                     // le stanze: muro a inchiostro, dentro un lavaggio (a tratti se non c'e' il tetto)
@@ -188,28 +189,87 @@ namespace PryingEyes.Deserto
                 }
 
             // le scale d'oro e i segni sopra ogni luogo
-            PaintStairs(px, ox, oz);
+            if (cathedral) PaintStairs(px, ox, oz);
             if (sites != null)
                 foreach (var s in sites) PaintGlyph(px, s, ox, oz);
-            PaintCathedralCross(px, ox, oz);
+            if (cathedral) PaintCathedralCross(px, ox, oz);
+        }
+
+        // ------------------------------------------------------------------ the flying island
+        /// <summary>The card of the flying island, island frame, <see cref="Mpp"/> m a pixel, row 0 south: the rectangle it covers (the plateau, the jetty with the rope, and room for its shadow)
+        /// and its size in pixels. The HUD lays it over the paper where the island is: it moves, so it cannot be part of the tiles.</summary>
+        public const float CardX0 = -36f, CardZ0 = -56f, CardX1 = 88f, CardZ1 = 108f;
+        public const int CardW = (int)((CardX1 - CardX0) / Mpp), CardH = (int)((CardZ1 - CardZ0) / Mpp);
+        /// <summary>The shadow of the island on its card falls this far (m) to the south-east (the light of the paper comes from the north-west).</summary>
+        const float CardShadow = 6f;
+        static readonly float[] Isle = { 0.80f, 0.72f, 0.57f }, Planks = { 0.50f, 0.35f, 0.22f };
+
+        /// <summary>Paints the card in 'px' (CardW * CardH * 4 bytes, transparent around): a plateau of paler paper with an inked rim and the golden dashes of the sanctuary a few metres in (nothing hunts
+        /// on the island), the cathedral with its walls and cross, the jetty, the golden knot of the rope at its end, and a soft shadow to the south-east.</summary>
+        public static void PaintIsland(byte[] px)
+        {
+            const int O = CardW + 2, Q = CardH + 2;
+            var occ = new byte[O * Q];
+            foreach (var r in HubRooms())
+                FillRect(occ, O, Q, r.x0 * 0.1f, r.z0 * 0.1f, r.x1 * 0.1f, r.z1 * 0.1f, CardX0, CardZ0, r.Open ? OpenRoom : StoneRoom);
+            for (int j = 0; j < CardH; j++)
+                for (int i = 0; i < CardW; i++)
+                {
+                    float x = CardX0 + (i + 0.5f) * Mpp, z = CardZ0 + (j + 0.5f) * Mpp;
+                    float r = Ink[0], g = Ink[1], b = Ink[2], a = 0f;
+                    bool jetty = Math.Abs(x - DesertIsland.JettyX) <= DesertIsland.JettyHalfWidth && z < DesertIsland.PlateauZ0 + Mpp && z >= DesertIsland.JettyEndZ;       // it goes through the rim
+                    if (jetty) { float k = (j & 1) == 0 ? 1f : 0.82f; r = Planks[0] * k; g = Planks[1] * k; b = Planks[2] * k; a = 1f; }
+                    else if (DesertIsland.OverPlate(x, z))
+                    {
+                        a = 1f;
+                        if (DesertIsland.OverPlate(x, z, -Mpp))
+                        {
+                            float grain = (DesertNoise.Hash01(i, j, 977) - 0.5f) * 0.05f;
+                            r = Isle[0] + grain; g = Isle[1] + grain; b = Isle[2] + grain;
+                            if (!DesertIsland.OverPlate(x, z, -3f * Mpp) && DesertIsland.OverPlate(x, z, -2f * Mpp) && ((i + j) & 1) == 0) { r = Gold[0]; g = Gold[1]; b = Gold[2]; }
+                        }
+                    }
+                    else if (DesertIsland.OverPlate(x - CardShadow, z + CardShadow)) a = 0.34f;
+                    byte here = occ[(j + 1) * O + i + 1];
+                    if (here != Free)
+                    {
+                        bool edge = occ[(j + 1) * O + i] < here || occ[(j + 1) * O + i + 2] < here || occ[j * O + i + 1] < here || occ[(j + 2) * O + i + 1] < here;
+                        var fill = edge ? Ink : here == OpenRoom ? OpenAir : StoneRoof;
+                        r = fill[0]; g = fill[1]; b = fill[2]; a = 1f;
+                    }
+                    int o = (j * CardW + i) * 4;
+                    px[o] = ToByte(r); px[o + 1] = ToByte(g); px[o + 2] = ToByte(b); px[o + 3] = ToByte(a);
+                }
+            // the knot of the rope, beyond the end of the jetty: a golden disc ringed with ink
+            for (float dz = -4f; dz <= 4f; dz += Mpp)
+                for (float dx = -4f; dx <= 4f; dx += Mpp)
+                {
+                    float d = (float)Math.Sqrt(dx * dx + dz * dz);
+                    if (d > 4.1f) continue;
+                    var c = d <= 2.3f ? Gold : Ink;
+                    int i = (int)Math.Floor((DesertIsland.RopeX + dx - CardX0) / Mpp), j = (int)Math.Floor((DesertIsland.RopeZ + dz - CardZ0) / Mpp);
+                    if (i < 0 || j < 0 || i >= CardW || j >= CardH) continue;
+                    int o = (j * CardW + i) * 4;
+                    px[o] = ToByte(c[0]); px[o + 1] = ToByte(c[1]); px[o + 2] = ToByte(c[2]); px[o + 3] = 255;
+                }
+            Draw(px, CrossGlyph, 18f, 40f, CardX0, CardZ0, Ink, Cream, CardW, CardH);
         }
 
         static byte ToByte(float v) => (byte)(Clamp01(v) * 255f + 0.5f);
 
         // ------------------------------------------------------------------ stanze sulla griglia
-        static void FillRect(byte[] occ, float x0, float z0, float x1, float z1, float ox, float oz, byte kind)
+        static void FillRect(byte[] occ, int w, int h, float x0, float z0, float x1, float z1, float ox, float oz, byte kind)
         {
-            const int O = TilePx + 2;
-            // la cella (i, j) della griglia di margine e' il pixel (i - 1, j - 1) del quadrato: il suo centro sta a ox + (i - 0.5) * Mpp. Dentro se il centro e' nella stanza,
+            // la cella (i, j) della griglia di margine (w x h) e' il pixel (i - 1, j - 1): il suo centro sta a ox + (i - 0.5) * Mpp. Dentro se il centro e' nella stanza,
             // gonfiata di mezzo metro (i muri sono spessi e una stanza stretta non deve sparire)
             x0 -= 0.5f; z0 -= 0.5f; x1 += 0.5f; z1 += 0.5f;
             int i0 = (int)Math.Ceiling((x0 - ox) / Mpp + 0.5f), i1 = (int)Math.Ceiling((x1 - ox) / Mpp + 0.5f) - 1;
             int j0 = (int)Math.Ceiling((z0 - oz) / Mpp + 0.5f), j1 = (int)Math.Ceiling((z1 - oz) / Mpp + 0.5f) - 1;
-            i0 = Math.Max(0, i0); i1 = Math.Min(O - 1, i1);
-            j0 = Math.Max(0, j0); j1 = Math.Min(O - 1, j1);
+            i0 = Math.Max(0, i0); i1 = Math.Min(w - 1, i1);
+            j0 = Math.Max(0, j0); j1 = Math.Min(h - 1, j1);
             for (int j = j0; j <= j1; j++)
                 for (int i = i0; i <= i1; i++)
-                    if (occ[j * O + i] < kind) occ[j * O + i] = kind;
+                    if (occ[j * w + i] < kind) occ[j * w + i] = kind;
         }
 
         static void MarkSite(byte[] occ, Site s, float ox, float oz)
@@ -219,7 +279,7 @@ namespace PryingEyes.Deserto
             foreach (var r in plan.rooms)
             {
                 byte kind = s.IsTower ? TowerRoom : s.IsCatacomb ? CryptRoom : (r.ruined || r.Open || r.crumble) ? OpenRoom : RoofRoom;
-                FillRect(occ, r.x0 * 0.1f, r.z0 * 0.1f, r.x1 * 0.1f, r.z1 * 0.1f, ox, oz, kind);
+                FillRect(occ, TilePx + 2, TilePx + 2, r.x0 * 0.1f, r.z0 * 0.1f, r.x1 * 0.1f, r.z1 * 0.1f, ox, oz, kind);
             }
         }
 
@@ -227,15 +287,16 @@ namespace PryingEyes.Deserto
         {
             if (DesertWorld.DistToCathedral(ox + TileSize * 0.5f, oz + TileSize * 0.5f) > TileSize) return;
             foreach (var r in HubRooms())
-                FillRect(occ, r.x0 * 0.1f, r.z0 * 0.1f, r.x1 * 0.1f, r.z1 * 0.1f, ox, oz, r.Open ? OpenRoom : StoneRoom);
+                FillRect(occ, TilePx + 2, TilePx + 2, r.x0 * 0.1f, r.z0 * 0.1f, r.x1 * 0.1f, r.z1 * 0.1f, ox, oz, r.Open ? OpenRoom : StoneRoom);
         }
 
         // ------------------------------------------------------------------ segni
-        static void Put(byte[] px, float wx, float wz, float ox, float oz, float[] c, float a = 1f)
+        /// <summary>One pixel of a picture w x h (a tile, or the card of the island) whose pixel (0, 0) starts at (ox, oz).</summary>
+        static void Put(byte[] px, float wx, float wz, float ox, float oz, float[] c, float a = 1f, int w = TilePx, int h = TilePx)
         {
             int i = (int)Math.Floor((wx - ox) / Mpp), j = (int)Math.Floor((wz - oz) / Mpp);
-            if (i < 0 || j < 0 || i >= TilePx || j >= TilePx) return;
-            int o = (j * TilePx + i) * 4;
+            if (i < 0 || j < 0 || i >= w || j >= h) return;
+            int o = (j * w + i) * 4;
             px[o] = ToByte(px[o] / 255f + (c[0] - px[o] / 255f) * a); px[o + 1] = ToByte(px[o + 1] / 255f + (c[1] - px[o + 1] / 255f) * a); px[o + 2] = ToByte(px[o + 2] / 255f + (c[2] - px[o + 2] / 255f) * a);
         }
 
@@ -250,7 +311,7 @@ namespace PryingEyes.Deserto
             "##.#.#.#.##", "##.#.#.#.##", "##.#.#.#.##", "###########", "###########"
         };
 
-        static void Draw(byte[] px, string[] glyph, float cx, float cz, float ox, float oz, float[] ink, float[] halo)
+        static void Draw(byte[] px, string[] glyph, float cx, float cz, float ox, float oz, float[] ink, float[] halo, int pw = TilePx, int ph = TilePx)
         {
             int h = glyph.Length, w = glyph[0].Length;
             // il segno ha il centro nel punto (cx, cz) e i suoi pixel sono alti Mpp
@@ -259,8 +320,8 @@ namespace PryingEyes.Deserto
                 {
                     float wx = cx + (col - (w - 1) * 0.5f) * Mpp, wz = cz + ((h - 1) * 0.5f - row) * Mpp;
                     char ch = glyph[row][col];
-                    if (ch == '#') Put(px, wx, wz, ox, oz, ink);
-                    else if (halo != null && NearInk(glyph, row, col)) Put(px, wx, wz, ox, oz, halo, 0.85f);
+                    if (ch == '#') Put(px, wx, wz, ox, oz, ink, 1f, pw, ph);
+                    else if (halo != null && NearInk(glyph, row, col)) Put(px, wx, wz, ox, oz, halo, 0.85f, pw, ph);
                 }
         }
 

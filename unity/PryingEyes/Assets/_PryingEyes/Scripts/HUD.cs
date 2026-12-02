@@ -149,7 +149,8 @@ namespace PryingEyes
             reloadText = MakeText("Reload", new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(420, 24), 16, TextAnchor.MiddleCenter, "", Ink, FontStyle.Bold);
             weaponNameText = MakeText("WeaponName", new Vector2(1, 0), new Vector2(-28, 112), new Vector2(400, 26), 20, TextAnchor.LowerRight, "", Ink, FontStyle.Bold);
             // prompt delle armi sul muro (acquisto con F)
-            promptText = MakeText("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(900, 40), 18, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
+            // room for four lines (centred, so a prompt of one line stays where it was): at 40 px high the third line of the longer ones (the island's bells and levers) was cut off
+            promptText = MakeText("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(900, 92), 18, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
             MakeCrosshair();
             MakeHitmarker();
             AtRoot(BuildDamageDirections);
@@ -487,6 +488,8 @@ namespace PryingEyes
         public void SetWave(int w) { if (waveText != null) waveText.text = Roman(w); }
         public void SetPrompt(string s) { if (promptText != null) promptText.text = s ?? ""; }
         public string CurrentPrompt => promptText != null ? promptText.text : "";
+        /// <summary>The line in the message box at the bottom ("" when there is none).</summary>
+        public string CurrentToast => toastText != null ? toastText.text : "";
         public string CurrentAmmo => ammoText != null ? ammoText.text : "";
         public string CurrentReserve => reserveText != null ? reserveText.text : "";
         public string CurrentWeaponName => weaponNameText != null ? weaponNameText.text : "";

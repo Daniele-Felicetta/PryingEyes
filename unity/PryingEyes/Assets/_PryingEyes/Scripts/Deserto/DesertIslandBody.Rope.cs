@@ -186,35 +186,5 @@ namespace PryingEyes.Deserto
             line.widthMultiplier = 1f;
             line.widthCurve = curve;
         }
-
-        /// <summary>How far the nearest eye (the camera of a player, one for each seat of a split screen) is from a world point (m); a huge number if there is none.</summary>
-        public static float NearestEyeDistance(Vector3 p)
-        {
-            float best = float.MaxValue;
-            var seats = Seats.All;
-            for (int i = 0; i < seats.Count; i++)
-            {
-                var pl = seats[i].player;
-                if (pl != null) best = Mathf.Min(best, Vector3.Distance(EyeOf(pl), p));
-            }
-            if (seats.Count == 0 && GameManager.I != null && GameManager.I.player != null) best = Vector3.Distance(EyeOf(GameManager.I.player), p);
-            return best;
-        }
-
-        static Vector3 EyeOf(PlayerController pl) => pl.cam != null ? pl.cam.position : pl.transform.position + Vector3.up * 1.6f;
-
-        /// <summary>How far the nearest player is from a world point (m); a huge number if there is none.</summary>
-        public static float NearestPlayerDistance(Vector3 p)
-        {
-            float best = float.MaxValue;
-            var seats = Seats.All;
-            for (int i = 0; i < seats.Count; i++)
-            {
-                var pl = seats[i].player;
-                if (pl != null) best = Mathf.Min(best, Vector3.Distance(pl.transform.position, p));
-            }
-            if (seats.Count == 0 && GameManager.I != null && GameManager.I.player != null) best = Vector3.Distance(GameManager.I.player.transform.position, p);
-            return best;
-        }
     }
 }

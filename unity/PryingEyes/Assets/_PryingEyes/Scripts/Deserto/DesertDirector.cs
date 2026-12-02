@@ -646,7 +646,7 @@ namespace PryingEyes.Deserto
                 Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back.normalized : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
                 Vector3 c = centre + dir * (awake ? Random.Range(46f, 64f) : Random.Range(40f, 72f));
                 if (players > 1 && DesertAnchors.NearestFlat(c) < 36f) continue;             // non sotto il naso di un altro giocatore
-                if (DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;
+                if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;     // (with the island there is no cathedral on the sand, nor a safe circle round where it was)
                 if (InSiteFootprint(c.x, c.z, 7f)) continue;
                 c.y = DesertWorld.Height(c.x, c.z);
                 if (!DesertNav.Covers(c)) continue;
@@ -731,7 +731,7 @@ namespace PryingEyes.Deserto
                     var rng = new Rng((int)(DesertNoise.Hash(cx, cz, DesertMode.Seed + 733) & 0x7fffffff));
                     if (!rng.Chance(0.40)) { emptyCells.Add(k); continue; }
                     float x = (cx + rng.Range(0.1f, 0.9f)) * CellSize, z = (cz + rng.Range(0.1f, 0.9f)) * CellSize;
-                    if (DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }
+                    if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }     // nothing lies inside the church, where it stands on the sand
                     if (InSiteFootprint(x, z, 9f)) { emptyCells.Add(k); continue; }
                     if (terrain != null && !terrain.Ready(new Vector3(x, 0f, z), 4f)) continue;         // la sabbia deve esserci, altrimenti si riprova
                     float y = GroundAt(x, z);

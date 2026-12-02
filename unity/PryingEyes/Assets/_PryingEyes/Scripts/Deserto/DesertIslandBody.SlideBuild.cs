@@ -294,7 +294,7 @@ namespace PryingEyes.Deserto
             for (int sg = -1; sg <= 1; sg += 2) m.Box(new Vector3(sg * (hw + 0.4f), 0.75f, 0f), new Vector3(0.22f, 0.22f, 0.22f), LiftRed);
             AttachMesh(go.transform, SlideKeep(m.ToMesh("Isola: testa dello scivolo")), ShadowCastingMode.Off);
             slideHeadRenderer = go.GetComponentInChildren<MeshRenderer>();
-            slideHum = Sfx.Loop(go, SoundBank.LiftRide, 1f, 7f, 140f, 0.8f, 1f);
+            slideHum = IslandLoop(go, SoundBank.LiftRide, 1f, 7f, 140f, 0.8f);
             if (slideHum != null) slideHum.volume = 0f;
         }
     }

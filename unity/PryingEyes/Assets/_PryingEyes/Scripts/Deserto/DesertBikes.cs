@@ -163,6 +163,39 @@ namespace PryingEyes.Deserto
             return l;
         }
 
+        /// <summary>A vehicle left out of its bay (or the one ridden last), as <see cref="Remember"/> keeps it.</summary>
+        public struct Left { public int slot; public string id; public Vector3 at; public float heading; public bool last; }
+
+        /// <summary>Where the vehicles of the players are when the desert is put aside: a dungeon throws it away, with every bike and plane in it, and they are made anew in their bays when it comes
+        /// back. Only what is not in its bay, and which one each player rode last (the one the map marks).</summary>
+        public static List<Left> Remember()
+        {
+            var kept = new List<Left>();
+            foreach (var b in DesertBike.All)
+            {
+                if (b == null || b.puppet || b.rider != null) continue;
+                bool last = lastRidden.TryGetValue(b.slot, out var l) && l == b;
+                if (!last && !Strayed(b, b.slot)) continue;
+                kept.Add(new Left { slot = b.slot, id = b.Def.id, at = b.transform.position, heading = b.Heading, last = last });
+            }
+            return kept;
+        }
+
+        /// <summary>Puts them back where they were, in the desert that has been made again: parked there (they settle on the sand as it is built under them), the island's platform and deck carrying
+        /// the ones that stand on them.</summary>
+        public static void Restore(List<Left> kept)
+        {
+            if (kept == null) return;
+            foreach (var k in kept)
+            {
+                var b = DesertBike.All.Find(x => x != null && !x.puppet && x.slot == k.slot && x.Def.id == k.id);
+                if (b == null) continue;
+                Vector3 d = k.at - b.home; d.y = 0f;
+                if (d.sqrMagnitude > 1f) b.Park(k.at, k.heading);
+                if (k.last) lastRidden[k.slot] = b;
+            }
+        }
+
         /// <summary>Toglie le moto dei posti (non quelle dei compagni, che appartengono al loro pupazzo).</summary>
         public static void Clear()
         {

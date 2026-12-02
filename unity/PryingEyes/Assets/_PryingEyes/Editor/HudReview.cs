@@ -163,7 +163,38 @@ namespace PryingEyes.EditorTools
                 float headBottom = head.rectTransform.anchoredPosition.y - Mathf.Min(head.preferredHeight, head.rectTransform.rect.height);
                 Check(tag + " the second line sits under the first", sub.rectTransform.anchoredPosition.y <= headBottom + 0.5f, $"second at {sub.rectTransform.anchoredPosition.y:F0}, the first ends at {headBottom:F0}");
             } },
+            // the longest lines of the flying island: a prompt of three lines (the lever of the lift) and, one after the other, what its machines say in the message box
+            new Scenario { name = "island-lines", background = "sand", desert = true, sizes = new[] { HD, Wide }, setup = h =>
+            {
+                DesertSetup(h, 12.4f, "giorno");
+                h.SetPrompt("SCENDI CON L'ASCENSORE\nPorta giù la piattaforma con tutto ciò che c'è sopra (moto, aereo, persone): circa 25 s\nL'isola si ferma finché la piattaforma è giù");
+                h.Toast(Deserto.DesertIslandBody.NoLanding);
+                Set(h, "toastT", 3.2f);
+            }, verify = (h, tag) =>
+            {
+                var box = h.Part("Toast").GetComponent<Text>();
+                foreach (var line in IslandMessages())
+                {
+                    h.Toast(line); Set(h, "toastT", 3.2f); Canvas.ForceUpdateCanvases();
+                    Check(tag + " fits the message box: " + line, box.preferredHeight <= box.rectTransform.rect.height + 2f, $"needs {box.preferredHeight:F0}, has {box.rectTransform.rect.height:F0}");
+                }
+            } },
         };
+
+        static IEnumerable<string> IslandMessages()
+        {
+            yield return Deserto.DesertIslandBody.MoveAway;
+            yield return Deserto.DesertIslandBody.LandedLine(true);
+            yield return Deserto.DesertIslandBody.LandedLine(false);
+            yield return Deserto.DesertIslandBody.BellPulled;
+            yield return Deserto.DesertIslandBody.LiftBlockedBySlide;
+            yield return Deserto.DesertIslandBody.SlideBlockedByLift;
+            yield return Deserto.DesertIslandBody.SlideDownLine(400f);
+            foreach (var why in new[] { Deserto.DesertSlide.WhyBuilding, Deserto.DesertSlide.WhyLake, Deserto.DesertSlide.WhySteep, Deserto.DesertSlide.WhyNoSand })
+                yield return Deserto.DesertIslandBody.NoSlideLine(why);
+            yield return Deserto.DesertIslandBody.NoMenToStop;
+            yield return Deserto.DesertIslandBody.NoMaterialsLine("12 legno, 9 acciaio, 3 brace dell'inferno");
+        }
 
         static void DesertVerify(HUD h, string tag, HudArt.Glyph glyph)
         {
