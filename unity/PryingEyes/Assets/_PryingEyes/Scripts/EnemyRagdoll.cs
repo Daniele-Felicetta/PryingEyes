@@ -82,6 +82,7 @@ namespace PryingEyes
             var map = new Dictionary<string, Transform>();
             foreach (var tr in body.GetComponentsInChildren<Transform>(true))
                 if (tr.GetComponent<Renderer>() == null && !map.ContainsKey(tr.name)) map[tr.name] = tr;
+            HumanBones(map);
             foreach (var s in Specs) if (!map.ContainsKey(s.bone) || (s.end != null && !map.ContainsKey(s.end))) return null;
             if (!map.TryGetValue("collo", out var neck)) return null;
             if (anim != null) anim.enabled = false;
@@ -153,6 +154,24 @@ namespace PryingEyes
             live.Add(r);
             return r;
         }
+
+        /// <summary>The gunmen use the survivors' skeleton (modelli/personaggi): its bones answer to the monk's names too, so that the same spec fits both.
+        /// On that skeleton the _L side is the monk's _s side.</summary>
+        static void HumanBones(Dictionary<string, Transform> map)
+        {
+            if (map.ContainsKey("bacino") || !map.ContainsKey("Hips")) return;
+            foreach (var (monk, human) in HumanNames)
+                if (map.TryGetValue(human, out var t)) map[monk] = t;
+        }
+
+        static readonly (string monk, string human)[] HumanNames =
+        {
+            ("bacino", "Hips"), ("spina", "Spine"), ("petto", "Chest"), ("collo", "Neck"), ("testa", "Head"),
+            ("braccio_d", "UpperArm_R"), ("avambraccio_d", "LowerArm_R"), ("mano_d", "Hand_R"),
+            ("braccio_s", "UpperArm_L"), ("avambraccio_s", "LowerArm_L"), ("mano_s", "Hand_L"),
+            ("coscia_d", "Thigh_R"), ("stinco_d", "Shin_R"), ("piede_d", "Foot_R"),
+            ("coscia_s", "Thigh_L"), ("stinco_s", "Shin_L"), ("piede_s", "Foot_L"),
+        };
 
         // il bastone del monaco (modelli/monaco/genera_monaco.py, build_staff): la base poggia a terra, la cima arriva a 1,48 m,
         // l'osso 'bastone' parte dall'impugnatura (a 1,07 m) e corre lungo il bastone. Misure del modello in metri.

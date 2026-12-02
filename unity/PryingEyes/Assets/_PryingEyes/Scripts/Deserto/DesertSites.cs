@@ -26,6 +26,8 @@ namespace PryingEyes.Deserto
         readonly List<Guard>[] pending;
         readonly bool[] populated;
         public Enemy boss;
+        /// <summary>A tower's snipers (DesertSnipers): their posts and who is up there.</summary>
+        internal SniperTower snipers;
         public float dist, hdist;
         /// <summary>Il giocatore piu' vicino al luogo (da soli il suo; sull'ospite di una partita in cooperativa puo' essere un compagno): dalla sua posizione si decide cosa arredare e dove nascono le guardie.</summary>
         public Vector3 anchor;
@@ -165,6 +167,7 @@ namespace PryingEyes.Deserto
             if (site.IsTower && u != site.entrance) DesertTowerTraversal.Balcony(fi.root.transform, plan.rooms[PlanGen.StackRooms - 1]);
             fi.root.transform.position = new Vector3(0f, YOf(u), 0f);
             Physics.SyncTransforms();
+            if (site.IsTower && u == Units - 1) DesertSnipers.PrepareRoof(this, fi.root.transform);      // the places of a sniper behind the battlements
         }
 
         /// <summary>Il guscio di un livello di un luogo, con le impostazioni dell'esterno di quel luogo (la tavolozza, i tetti, i merli, le torrette, la sabbia alla base). Lo usano il direttore e la
@@ -242,6 +245,7 @@ namespace PryingEyes.Deserto
 
         public void Unload()
         {
+            DesertSnipers.Leave(this);
             for (int u = 0; u < Units; u++)
                 foreach (var e in guards[u]) if (e != null) Enemy.Remove(e);
             boss = null;
@@ -467,8 +471,8 @@ namespace PryingEyes.Deserto
             return System.Enum.TryParse(def.bossTipo, out Enemy.EnemyType t) ? t : Enemy.EnemyType.Cardinale;
         }
 
-        /// <summary>Che nemico: monaci soprattutto, e piu' lontano dalla cattedrale piu' varieta' (abati, occhi, flagellanti, appestati, statue);
-        /// nei teatri e nei sanatori spesso quelli del tema.</summary>
+        /// <summary>Che nemico: monaci soprattutto, e piu' lontano dalla cattedrale piu' varieta' (predoni armati, soldati, abati, occhi, flagellanti, appestati,
+        /// statue); nei teatri e nei sanatori spesso quelli del tema.</summary>
         public static Enemy.EnemyType PickType(Rng rng, Theme theme, float danger)
         {
             if (theme == Theme.Teatro && rng.Chance(0.45)) return Enemy.EnemyType.Maschera;
@@ -481,6 +485,8 @@ namespace PryingEyes.Deserto
                 danger >= 1.5f ? 9.0 : 0.0,                        // flagellante
                 danger >= 1.8f ? 7.0 : 0.0,                        // appestato
                 danger >= 2.3f ? 4.0 : 0.0,                        // statua
+                danger >= 1.1f ? 16.0 : 0.0,                       // predone (Enemy.Gunman.cs: sparano)
+                danger >= 1.25f ? 9.0 + 4.0 * (danger - 1.25f) : 0.0,   // soldato
             };
             switch (rng.Weighted(w))
             {
@@ -489,6 +495,8 @@ namespace PryingEyes.Deserto
                 case 3: return Enemy.EnemyType.Flagellante;
                 case 4: return Enemy.EnemyType.Appestato;
                 case 5: return Enemy.EnemyType.Statua;
+                case 6: return Enemy.EnemyType.Predone;
+                case 7: return Enemy.EnemyType.Soldato;
                 default: return Enemy.EnemyType.Monaco;
             }
         }

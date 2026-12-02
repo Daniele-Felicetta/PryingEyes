@@ -136,16 +136,16 @@ namespace PryingEyes
             var bk = p.Riding ? p.Bike : null;
             inp.seated = bk != null;                                           // in sella: seduto, i piedi sulle pedane e le mani sulle manopole (SurvivorBody)
             if (bk != null) { inp.gripLeft = bk.GripWorld(0); inp.gripRight = bk.GripWorld(1); bk.FillSeat(ref inp); }
-            inp.velocity = p.Riding ? Vector3.zero : vel;                      // in sella le gambe non camminano
+            inp.velocity = p.Riding || p.OnRope ? Vector3.zero : vel;          // in sella le gambe non camminano; on the island's rope one hangs, as on the grapple
             inp.pitch = p.pitch; inp.lean = p.lean;
             inp.crouch = p.IsCrouching && !p.Riding; inp.sprint = p.IsSprinting && !p.Riding;
             inp.sliding = p.IsSliding && !p.Riding;
             inp.alive = p.alive; inp.downed = p.Downed;
-            bool supported = cc == null || cc.isGrounded || p.Mantling || p.OnClimbWall || p.OnRope || p.Riding;
+            bool supported = cc == null || (cc.isGrounded && !p.OnRope) || p.Mantling || p.OnClimbWall || p.Riding;
             groundLost = supported ? 0f : groundLost + dt;
             // Briefly keep the feet planted over a step down. An ascending jump and the apex stay airborne.
             inp.grounded = supported || (groundLost < 0.07f && vel.y <= 0f && vel.y > -2.2f);
-            inp.climb = p.OnClimbWall || p.OnRope ? 1f : 0f;
+            inp.climb = p.OnClimbWall ? 1f : 0f;
             inp.mantle = p.MantleVisual;
             inp.gliding = p.Gliding;
             inp.swimming = p.Swimming;
@@ -161,7 +161,7 @@ namespace PryingEyes
                 if (knifeIndex == -2) knifeIndex = WeaponDefs.IndexOf("kn_coltello");
                 if (knifeIndex >= 0) idx = knifeIndex;
             }
-            inp.weapon = p.OnClimbWall || p.OnRope || p.Gliding || p.Swimming ? -1 : idx;
+            inp.weapon = p.OnClimbWall || p.Gliding || p.Swimming ? -1 : idx;
             inp.ads = w != null && !w.KnifeBusy ? w.ads : 0f;
             inp.reloading = w != null && w.reloading;
             inp.shotAge = Mathf.Max(0f, Time.time - seat.stealth.lastShotTime);

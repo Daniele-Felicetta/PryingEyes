@@ -273,7 +273,7 @@ namespace PryingEyes.Deserto
         }
 
         // ------------------------------------------------------------------ la prova
-        /// <summary>-desertonly a,b,c: solo queste fasi (dopo l'arrivo, che c'e' sempre): scalinata, cielo, cattedrale, opere, cappella, oggetti, suono, torre, boss, catacomba, notte, morte, lontano, caduta, foto.</summary>
+        /// <summary>-desertonly a,b,c: solo queste fasi (dopo l'arrivo, che c'e' sempre): scalinata, cielo, cattedrale, opere, cappella, oggetti, coerenza, suono, torre, boss, catacomba, notte, morte, lontano, caduta, foto.</summary>
         static bool Wants(string phase)
         {
             var a = Environment.GetCommandLineArgs();
@@ -302,6 +302,7 @@ namespace PryingEyes.Deserto
             if (Wants("opere")) yield return Phase("libri e consacrazione", Works());
             if (Wants("cappella")) yield return Phase("cappella", Chapel());
             if (Wants("oggetti")) yield return Phase("oggetti e armi libere", Loot());
+            if (Wants("coerenza")) yield return Phase("coerenza", ModeCoherence());
             if (Wants("suono")) yield return Phase("suono e strada di casa", SoundAndCompass());
             if (Wants("minimappa")) yield return Phase("minimappa", MiniMap());
             if (Wants("torre")) yield return Phase("torre", Tower());
@@ -315,6 +316,8 @@ namespace PryingEyes.Deserto
             if (Explicit("hangar")) yield return Phase("hangar e pista", HangarCheck());
             if (Explicit("ascensore")) yield return Phase("ascensore", LiftCheck());
             if (Explicit("scivolo")) yield return Phase("scivolo", SlideCheck());
+            if (Explicit("vedute")) yield return Phase("vedute", Views());
+            if (Explicit("isolacosti")) yield return Phase("isola: costi", IslandCosts());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());
@@ -353,6 +356,7 @@ namespace PryingEyes.Deserto
             if (Explicit("tracce")) yield return Phase("tracce", MotoTracks());
             if (Explicit("motonemici")) yield return Phase("motonemici", MotoEnemies());
             if (Explicit("motoinvesti")) yield return Phase("motoinvesti", MotoRoadkill());
+            if (Explicit("armati")) yield return Phase("armati", ArmedFolk());
             if (Explicit("motopiano")) yield return Phase("motopiano", MotoFlat());
             if (Explicit("scale")) yield return Phase("scale", CathedralStairsAudit());
             if (Explicit("ombre")) yield return Phase("ombre", ShadowRangeAudit());

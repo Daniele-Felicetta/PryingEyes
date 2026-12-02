@@ -139,7 +139,8 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    weapon. The store, the market and the other works are the usual ones, and everything you pick up goes **directly to the store** (as in
    direct play): there is no satchel to bring home.
 8. **Enemies.** Monks mostly, and the farther from the cathedral the tougher and the more varied (abbots, eyes, flagellants, plague bearers,
-   statues; theatres and sanatoria have their own): their health and speed grow with the distance (`DesertMode.Danger`: 1 at the cathedral,
+   statues, and from 150 m on the **people with guns**: raiders and soldiers among the guards and in patrols on the sand, snipers on some towers,
+   [gunmen.md](gunmen.md); theatres and sanatoria have their own): their health and speed grow with the distance (`DesertMode.Danger`: 1 at the cathedral,
    4 at 4.5 km). **There is no stealth in the desert** (the floors' cones of sight, hearing, footstep noise and the takedown are off): whoever is born
    there **rests** (`Enemy.dormant`), wandering in their zone without noticing anything, until you come within 30 m (48 at night), or someone hits
    them, or one beside them (16 m) wakes; then they know where you are and come for you, like the enemies of the rounds. If you run farther than
@@ -174,11 +175,17 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
 | Weapons | all, in the armoury, at **twice** the price | only grade I (II in a boss hall), free, a few |
 | Perk books, consecration | yes (works to build with resources) | no |
 | Points, ammunition, medikits, essence | no | yes |
+| Power-ups from kills ([the standard ones](tower.md)) | no | yes, at most four a day (the standard game counts them by floor) |
 | Resources, trophies | the store, the market, the works | the bosses' trophies go to the store; enemies' drops go to the store |
 | Enemies | none | patrols, guards, bosses |
 
 The exceptions are the ancient chests of the towers (a free weapon of grade 3 or 4) and the floors of a dungeon, which are the standard game with its own areas to buy, Library and chests
 ("The towers and the dungeons" below).
+
+**Once a floor, once a day.** The sand never changes floor, so what the standard game gives once a floor it gives once a day (`Proc/FloorAllowances`): the four power-up drops, the rebirth of
+the *Libro della Fenice* and getting up by yourself when down. They come back at midnight, which a banner announces (**GIORNO N**), and on coming out of a dungeon; on the sand the sentences on
+screen say *al giorno* and *oggi* where a floor's say *a piano* and *su questo piano*. Until 2 December 2026 the rebirth and getting up by yourself never came back on the sand (getting up by
+yourself was remembered by the number of the floor, which also carried it into a new expedition of the standard game).
 
 ## The towers and the dungeons
 
@@ -451,7 +458,7 @@ is sent over the wire but the seed, because the world is a pure function of it.
 **The minimap** (`Rules/Desert/DesertMapGen.cs`, `Deserto/DesertMapTiles.cs`, `Deserto/HUD.DesertMap.cs`; `N` shows and hides it, as in the floors; since 0.10.3 `M` or `Tab` opens the Select menu, whose first page is a bigger map: [The Select menu](#the-select-menu)). It sits at the top
 right, a window of 512 m of sand centred on you, north up, and it is a cartographer's chart: parchment-coloured sand shaded as if lit from the north-west, contour lines every 3 m (stronger
 every 15), hatched cliffs, the pale pans of the salt flats, the footprints of the rooms of every place with their walls in ink (filled if they have a roof, hatched if they are open to the sky),
-a cross on the chapels and churches, a diamond on the towers, an arc on the catacombs, and the cathedral with its golden stair and the circle (42 m) where no enemy is born. Over it the HUD
+a cross on the chapels and churches, a diamond on the towers, an arc on the catacombs, and the cathedral with its golden stair and the circle (42 m) where no enemy is born (with [the flying island](flying-island.md) neither is on the sand: the island is a card of its own, laid where it is). Over it the HUD
 draws, every frame, **you** (a red arrow that turns with the view), **your companions** (in the colour of their seat, a red ring that pulses if they are down), the **awake enemies within 90 m**
 (red dots, a dark ring for a boss; whoever rests is not a threat and is not drawn), your own **parked bike** (a turquoise disc: see "The motorbike") and, when the cathedral is outside the window, a **golden arrow on the edge** that says where it is. At night the
 chart turns blue and dark; underground (the catacombs) it is dimmer still. The painter is pure (`DesertMapGen`: a 64 m square is 32 x 32 pixels, 2 m each, the same square always comes out
@@ -657,7 +664,8 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 
 **How it plays.**
 
-- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard.
+- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard
+  ([the same one as in the standard game](feel-and-reflections.md); up here it says the day and the hour and counts the dungeons won and the bosses down).
   In the catacombs, M and a tap of Back open the floor map, and holding Tab shows the scoreboard.
   **Close it** with Esc, M, Tab, Backspace, right click, **B** or Select again.
 - **Six pages in a navigation bar**, in this order: **1 Mappa**, **2 Libri**, **3 Magie**, **4 Bozzo Moto Store**, **5 Telecamera**, **6 Cheat**. LB and RB (written `Q LB` and `E RB` at the two ends of the bar), Q and E, PgUp and
@@ -741,7 +749,7 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 | `Deserto/HUD.DesertHub.cs`, `HUD.DesertHub.Map.cs`, `HUD.DesertHub.Books.cs`, `HUD.DesertHub.Store.cs`, `HUD.DesertHub.Camera.cs`, `HUD.DesertHub.Cheats.cs` | The Select menu: the panel, its navigation bar and the one input of keyboard, mouse and pad; the six pages (map, books, spells, Bozzo Moto Store, camera, cheats). |
 | `Deserto/DesertCathedral.cs`, `Proc/RoomKits.HubDeserto.cs`, `Rules/Plan/HubPlan.cs` | The cathedral in the desert: plinth and stair (one stone mesh, physics in hidden boxes), the two braziers (a bowl, three legs and a ring in one mesh, `BrazierMesh`, built with `DesertLathe`) with their fire (`BrazierFire`), the two banners of the stair and those of the towers (`DesertBanner`), the lamp posts (`DesertLamps`) and the awnings, drapes and counters of the stalls (`DesertAwning`), the armoury and its prices, the places of the two works. |
 | `Proc/FloorDirector.Desert.cs`, `FloorDirector.Catacombe.cs` | Starting the game, the wait for the ground, the HUD and the objective, the fall guard, what a rebuilt cathedral must not wipe. |
-| `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs`, `Deserto/DesertIslandBody*.cs`, `IslandMesh.cs`, `PlayerController.Rope.cs` | The flying island: its pure rules and the shape of its rock, the body that moves and carries the cathedral and the players, the men with their ropes, the bell, the lever and the climbing rope. See [the flying island](flying-island.md). |
+| `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs`, `Deserto/DesertIslandBody*.cs`, `IslandMesh.cs`, `PlayerController.Rope.cs` | The flying island: its pure rules and the shape of its rock, the body that moves and carries the cathedral and the players, the men with their ropes, the bell, the lever and the rope one rides. See [the flying island](flying-island.md). |
 | `Proc/FloorDirector.Dungeon.cs`, `Deserto/DungeonGate.cs` | The dungeons: the gate that warns and lets in, the desert put away and rebuilt (`DesertMode.Suspend` / `Resume`), the three levels of a branch, the door that opens on the boss, the reward and death. |
 | `GameMenu.Mode.cs` | The choice *Standard* / *Il deserto*. |
 | `DesertTest.cs`, `DesertTest.Moto.cs`, `DesertTest.MotoFire.cs`, `DesertTest.MotoDetails.cs`, `DesertTest.Tracks.cs`, `DesertTest.MotoEnemies.cs`, `DesertTest.MotoRoadkill.cs`, `DesertTest.MotoFlat.cs`, `DesertTest.StairsAudit.cs`, `DesertTest.Shadows.cs`, `DesertTest.Sites.cs`, `DesertTest.Lights.cs`, `DesertTest.Garage.cs`, `DesertTest.Dungeon.cs`, `DesertTest.Island.cs`, `SplitDesertTest.cs` | The in-game check (below), its `moto`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `garage`, `menu`, `negozio`, `cabina`, `dungeon` and `isola` phases and the one of the split screen. |
@@ -821,7 +829,7 @@ Since 29 November 2026 a game of the desert has the flying island unless `-noiso
 dotnet run --project tools/desertlab -c Release            # the pure code, no Unity (a few seconds once built); add -- --quick for fewer samples
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -noisola   # the real game, from the cathedral on the sand (the phases below were written for it; `-noisola` keeps it there)
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola   # the flying island (flying-island.md): the start, the rope both ways, the men and their prices, the lever, the works
-& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly scivolo   # and its other phases: corda (the climb), hangar (bikes and plane), ascensore (the lift), scivolo (the slide)
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly scivolo   # and its other phases: corda (the ride on the rope), hangar (bikes and plane), ascensore (the lift), scivolo (the slide)
 & $exe -batchmode -autotest -desertotest -desertshots -seed 1000       # the same with a window and the photos of hotel_build/deserto
 & $exe -batchmode -autotest -desertotest -desertonly varieta -desertshots -seed 1000   # one of the long phases (below): soak, varieta or prestazioni
 & $exe -batchmode -autotest -desertotest -desertonly parkour -desertshots -seed 1000  # wall leaps, the hurried climb, window entry, roof stairs, wingsuit and its landing
@@ -837,6 +845,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 & $exe -batchmode -autotest -desertotest -desertonly tracce -desertshots -seed 1000         # the tyre tracks: the counts, the ground, the wind and four photos
 & $exe -batchmode -autotest -desertotest -desertonly motonemici -seed 1000                  # shooting from the saddle at real enemies: a monk standing and a monk the bike passes
 & $exe -batchmode -nographics -autotest -desertotest -desertonly motoinvesti -seed 1000     # the bike against enemies on foot: a monk, a row of five, an abbot, a monk at 11 km/h and a long frame (no graphics card)
+& $exe -batchmode -nographics -autotest -desertotest -desertonly armati -noisola -seed 1000 # the people who shoot: the four kinds, the aim and its warning, patrols, a tower sniper (no graphics card; with -desertshots, photographs)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly motopiano -seed 1000       # the bike ridden blind over flat sand at 83 and 112 km/h: crashes, dips, seams, streaming (add -motofar 5000 -motofps 90: far from the origin, at 90 frames a second)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly scale -seed 1000           # the stair of the cathedral: the physics against the drawn stone, four walks, the camera's jump (add -desertshots for the eight photographs)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly ombre -seed 1000           # the distance of the sun's shadows under a roof and out again, read at every frame (add -legacyshadows to see the jump of 140 m)
@@ -876,7 +885,7 @@ and `-wallcell 3,-3` (split complex, ground floor, room 18 south). The original 
 reattaching after a leftward leap. These routes should now report zero crossings from a clear start.
 
 Several phases are long (or are only photographs) and run only when asked by name (`-desertonly parkour`, `parkourwalls`, `soak`, `varieta`, `prestazioni`, `costi`, `esterni`, `rovine`, `muri`, `portale`, `orizzonte`,
-`paesaggio`, `nuvole`, `cose`, `galleria`, `rilievi`, `look`, `suolo`, `orme`, `creste`, `salina`, `cammino`, `percorso`, `vita`, `moto`, `motosuono`, `motourto`, `motocattedrale`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `torreombre`, `garage`, `menu`, `negozio` or `cabina`, one or more per run, separated by commas), since the default run would double in time. Most are the ones of the livelier desert,
+`paesaggio`, `nuvole`, `cose`, `galleria`, `rilievi`, `look`, `suolo`, `orme`, `creste`, `salina`, `cammino`, `percorso`, `vita`, `moto`, `motosuono`, `motourto`, `motocattedrale`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `torreombre`, `garage`, `menu`, `negozio`, `cabina` or `armati` ([gunmen.md](gunmen.md)), one or more per run, separated by commas), since the default run would double in time. Most are the ones of the livelier desert,
 to be run with `-desertshots` and looked at: **`nuvole`** (photos only) shoots the sky from the churchyard with three covers (`DesertSky.CloudOverride`: 0.12, 0.27 and 0.45) at noon, 16:24 and
 17:54, once away from the sun and once into it: it is how the shape and the light of the clouds and the rays were judged; **`paesaggio`** (photos only) takes the first look from the churchyard at dawn, noon, dusk, night and in a storm and, from a
 vantage point of the dunes, the badlands and the holy land (the highest spot of the area with a gentle slope, looking where the ground rises most), the landscape by day, with

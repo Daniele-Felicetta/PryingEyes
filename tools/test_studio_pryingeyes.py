@@ -26,7 +26,8 @@ LEFT_BEHIND = {"gunplaytest": ("gunplaytest-player.log", "[PryingEyes] gunplayte
                "weapon-state": ("weapon-state.json", '{"ok": true, "findings": []}'), "survival-state": ("survival-state.json", '{"ok": true, "findings": []}'),
                "economy-state": ("economy-state.json", '{"ok": true, "findings": []}'), "saves-state": ("saves-state.json", '{"ok": true, "findings": []}'),
                "track-state": ("track-state.json", '{"ok": true, "findings": []}'), "desert-state": ("desert-state.json", '{"ok": true, "findings": []}'),
-               "admission-state": ("admission-state.json", '{"ok": true, "findings": []}')}
+               "admission-state": ("admission-state.json", '{"ok": true, "findings": []}'), "magic-state": ("magic-state.json", '{"ok": true, "findings": []}'),
+               "combat-state": ("combat-state.json", '{"ok": true, "findings": []}')}
 
 
 class RecordingJob:
@@ -136,6 +137,36 @@ class PryingEyesProfile(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "ADMISSION_STATE_FAILED_OR_REPORT_MISSING"): self.admission_suite(None)
         self.assertEqual(self.job.report["findings"], [])
 
+    def magic_suite(self, left=None):
+        """Runs the `magic` suite on a job that leaves the lab's report `left` (a dict), or no report at all."""
+        with patch.dict(LEFT_BEHIND):
+            if left is None: del LEFT_BEHIND["magic-state"]
+            else: LEFT_BEHIND["magic-state"] = ("magic-state.json", json.dumps(left))
+            pe.PRYING_EYES.suites["magic"].run(engine.Context(self.job, pe.PRYING_EYES, TOOLS), None)
+
+    def test_magic_suite_runs_the_lab_with_a_report_and_keeps_its_findings(self):
+        finding = {"code": "THE_SUPREME_WAITS_FOR_FOUR_INNER_NODES", "subject": "grimoire", "passed": True, "observed": "holds", "expected": "The supreme waits for four inner nodes"}
+        self.magic_suite({"ok": True, "findings": [finding]})
+        report = Path(self.folder.name) / "magic-state.json"
+        self.assertEqual(self.job.steps, [("magic-state", ["dotnet", "run", "-c", "Release", "--project", str(ROOT / "tools/magiclab"), "--", str(report)])])
+        self.assertEqual(self.job.report["artifacts"], [str(report)])
+        self.assertEqual(self.job.report["findings"], [{**finding, "evidence": str(report)}])
+
+    def test_magic_suite_fails_on_a_failed_check_and_the_report_still_names_it(self):
+        failed = {"code": "A_NODE_CANNOT_BE_BOUGHT_TWICE", "subject": "magic state", "passed": False, "observed": "violated", "expected": "A node cannot be bought twice"}
+        with self.assertRaisesRegex(RuntimeError, "MAGIC_STATE_FAILED_OR_REPORT_MISSING"): self.magic_suite({"ok": False, "findings": [failed]})
+        self.assertEqual([f["code"] for f in self.job.report["findings"] if not f["passed"]], ["A_NODE_CANNOT_BE_BOUGHT_TWICE"])
+
+    def test_magic_suite_fails_when_the_lab_leaves_no_report(self):
+        with self.assertRaisesRegex(RuntimeError, "MAGIC_STATE_FAILED_OR_REPORT_MISSING"): self.magic_suite(None)
+        self.assertEqual(self.job.report["findings"], [])
+
+    def test_combat_suite_runs_the_lab_with_the_weapon_catalog_and_a_report(self):
+        pe.PRYING_EYES.suites["combat"].run(engine.Context(self.job, pe.PRYING_EYES, TOOLS), None)
+        report = Path(self.folder.name) / "combat-state.json"
+        self.assertEqual(self.job.steps, [("combat-state", ["dotnet", "run", "-c", "Release", "--project", str(ROOT / "tools/combatlab"), "--",
+                                                            str(pe.CATALOG), str(report)])])
+
     def plan_lab_report(self, **changes):
         """What the plan lab writes when it computes exactly the plans and the revision of the committed fixture, with `changes` applied."""
         fixture = json.loads(pe.PLAN_FIXTURE.read_text(encoding="utf-8"))
@@ -206,7 +237,7 @@ class PryingEyesProfile(unittest.TestCase):
 
     def test_registry_matches_the_command_line_the_docs_describe(self):
         self.assertEqual(list(pe.PRYING_EYES.kinds), ["weapon", "room"])
-        labs = ["weapon-state", "survival", "economy", "saves", "track", "desert", "plan", "admission"]
+        labs = ["weapon-state", "survival", "economy", "saves", "track", "desert", "plan", "admission", "magic", "combat"]
         suites = pe.PRYING_EYES.suites
         self.assertEqual(list(suites)[:len(labs) + 1], labs + ["compile"])                                       # the labs, then the check that needs the editor
         self.assertEqual({name: suites[name].runtime for name in labs}, {name: False for name in labs})
@@ -221,7 +252,7 @@ class PryingEyesProfile(unittest.TestCase):
         compile_ = suites["compile"]
         self.assertEqual((compile_.kind, compile_.needs, compile_.hazards, compile_.runtime), ("editor", ("editor",), (), False))       # the editor, no player: the gate cannot run it
         gate = [name for name, suite in suites.items() if not suite.needs]
-        self.assertEqual(gate, ["weapon-state", "survival", "economy", "saves", "track", "desert", "plan", "admission"])       # the rule labs, in the order of the run summary
+        self.assertEqual(gate, ["weapon-state", "survival", "economy", "saves", "track", "desert", "plan", "admission", "magic", "combat"])       # the rule labs, in the order of the run summary
         self.assertEqual({suites[name].kind for name in gate}, {"lab"})
         out = io.StringIO()
         with contextlib.redirect_stdout(out): code = engine.main(pe.PRYING_EYES, ["suites", "--json"])

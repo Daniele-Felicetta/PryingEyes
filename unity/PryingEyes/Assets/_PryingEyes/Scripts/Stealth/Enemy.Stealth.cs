@@ -34,7 +34,7 @@ namespace PryingEyes
         bool Omniscient => !dormant && (!Stealth.Enabled || relentless);
 
         /// <summary>Dove sta il segnalino sopra la testa.</summary>
-        public Vector3 MarkerPoint => transform.position + Vector3.up * (type == EnemyType.Portachiavi ? 1.65f : Archetype == EnemyType.Occhio ? 0.85f : Archetype == EnemyType.Abate ? 3.0f : type == EnemyType.Direttore ? 2.95f : 2.3f);
+        public Vector3 MarkerPoint => transform.position + Vector3.up * (type == EnemyType.Portachiavi ? 1.65f : Archetype == EnemyType.Occhio ? 0.85f : Archetype == EnemyType.Abate ? 3.0f : type == EnemyType.Direttore ? 2.95f : IsGunman(type) ? 2.05f : 2.3f);
 
         float EyeHeight => type == EnemyType.Portachiavi ? 0.9f : Archetype == EnemyType.Occhio ? 0f : Archetype == EnemyType.Abate ? 2.0f : type == EnemyType.Direttore ? 1.9f : 1.55f;
         float FovHalf => Archetype == EnemyType.Occhio ? 90f : Archetype == EnemyType.Abate ? 58f : 64f;

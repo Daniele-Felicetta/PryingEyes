@@ -45,7 +45,7 @@ namespace PryingEyes
                 if (!allowed || slideAirT > 0.085f || slideT <= 0f || speed < SlideMinSpeed || jumpBuf > 0f)
                     slide = false;
             }
-            crouch = slide || (!Swimming && (wantCrouch || (Mantling && mantleCrouch)));
+            crouch = slide || (!Swimming && !OnRope && (wantCrouch || (Mantling && mantleCrouch)));          // on the island's rope C holds still
         }
 
         void MoveSlide(Vector3 horizontal, Vector3 wish, float amount, float dt)

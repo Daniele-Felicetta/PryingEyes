@@ -129,6 +129,7 @@ The procedural mode works like Call of Duty: Zombies. There are no candles to li
 - Appestato from wave 4: 5% plus 1% per wave, up to 14%.
 - Sentinella from wave 4: 13%, up to two alive. Its amber iris opens before a shot, giving players time to dodge or take cover. See [horde-variants.md](horde-variants.md).
 - Statua from wave 6: 5% chance, at most one alive at a time.
+- Raiders and soldiers with guns from wave 3: 6% growing to 22%, two to four alive, only where nobody is looking. See [gunmen.md](gunmen.md).
 - Otherwise the floor's usual types (section 12 for themed ones).
 
 **Shops and perks.** `F` opens areas, buys perks at the Biblioteca (section 8), and opens the Scrigno and the altar (section 8). Points come from kills, waves and descents.
@@ -181,7 +182,7 @@ There are four slots and four prices, depending on how many perks you already ha
 **Downed and revive** (0.7.2). At zero health, unless the Rinascita book lifts you, you do not die at once: you go down. Down, you crawl
 at 0.85 m/s with the view low and tilted, you can still fire the weapon in hand, and you cannot run, jump, slide, use the knife, cast,
 throw, buy or use things; enemies ignore you (`ITarget.Alive` is false) and look for someone else. A teammate standing within 1.8 m
-revives you by holding Use (`F`, controller X held) for 3 s; once per floor you can get up by yourself by holding Use for 5 s. You get up
+revives you by holding Use (`F`, controller X held) for 3 s; once per floor (in [the desert](the-desert.md), once a day) you can get up by yourself by holding Use for 5 s. You get up
 with half your health and 2.5 s of grace. If nobody can revive you (alone with the floor's self-revive spent, or every teammate down or
 dead) you die at once; otherwise after 30 s you bleed out and die as described above. Going down to the next floor puts a downed player
 back on their feet. The HUD line says how long is left and what to hold; teammates see a red card in their HUD, a red name with the
@@ -210,7 +211,7 @@ Velo is not offered in the wave cycle, so `H` does nothing in the game.
 - **Offerta** (offering): for 30 s points are doubled.
 - **Campana** (bell): kills everyone in the round and everyone within 22 m, +400 points. The toll is also heard 55 m away (the alarm), which mattered in the candle cycle, where it called the survivors to you; in the wave cycle they already hunt you.
 
-They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor, drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
+They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor (in [the desert](the-desert.md), where the floor never changes, four per day), drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
 
 **Processione dei Lumi** (every fifth round or wave). Only **Veglie** spawn, 60% more than normal, up to four more alive at the same time. At the end a Reliquiario always drops where the last one died (`Drops.lastKillPos`). In the wave cycle the procession is the same: Veglie only.
 
@@ -219,6 +220,8 @@ They drop from kills with a 4.5% chance (double with the knife, four times with 
 - **Veglia**: a candle hung in a torn votive veil. Fragile and fast, it shows its weak point as two embers in its wax face.
 - **Portachiavi**: the reception key cabinet turned into a small walking reliquary: tarnished brass, four articulated keys and a bell that warns before the blow. The glowing lock is its weak point.
 - **Medusa**: a flying jellyfish with a torn translucent bell lit green from inside, a ring of fangs and dozens of dripping tentacles. Slower than the Veglia (speed 1.9 against 3.5) and sturdier (140 hit points). Its mouth is its weak point. Before the blow its tentacles curl up, the bell flares and the organs blaze, then it lunges with a jet of mucus. See [medusa.md](medusa.md).
+- **Predone** and **Soldato**: people, a dune raider and an armoured soldier, who shoot with the player's own weapons; in the wave cycle from
+  the third wave. See [gunmen.md](gunmen.md).
 
 ## 10. Themed enemies
 

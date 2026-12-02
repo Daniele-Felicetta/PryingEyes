@@ -111,7 +111,7 @@ namespace PryingEyes.Proc
                 if (Perks.Full) return $"{d.book.ToUpperInvariant()} — i quattro posti sono pieni";
                 int price = Perks.NextPrice, have = GameManager.I != null ? GameManager.I.score : 0;
                 string cost = have >= price ? $"{price} punti" : $"{price} punti (ti mancano {price - have})";
-                return $"{Power.Prefix}{d.book.ToUpperInvariant()}: {d.name.ToUpperInvariant()} — {d.effect} — {cost}";
+                return $"{Power.Prefix}{d.book.ToUpperInvariant()}: {d.name.ToUpperInvariant()} — {d.EffectHere} — {cost}";
             }
         }
 
@@ -128,7 +128,7 @@ namespace PryingEyes.Proc
             Perks.Add(perk);
             var d = Def;
             Sfx.UI(SoundBank.BookOpen, 0.85f);
-            gm.hud?.Banner(d.name, d.effect);
+            gm.hud?.Banner(d.name, d.EffectHere);
             gm.hud?.Flash(d.color, 0.9f, 0.4f);
             if (lib != null) lib.OnBought(this);
         }

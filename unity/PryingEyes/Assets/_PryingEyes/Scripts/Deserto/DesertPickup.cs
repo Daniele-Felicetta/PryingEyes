@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using PryingEyes.Proc;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace PryingEyes.Deserto
 {
@@ -25,7 +24,6 @@ namespace PryingEyes.Deserto
         Transform body;
         static readonly List<DesertPickup> live = new List<DesertPickup>();
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
-        static Material beamMat;
         public static int statSpawned, statTaken;
         public static IReadOnlyList<DesertPickup> Live => live;
 
@@ -99,45 +97,13 @@ namespace PryingEyes.Deserto
             BuildBeam(col);
         }
 
-        void Part(PrimitiveType t, Vector3 p, Vector3 s, Material m, Vector3 euler)
-        {
-            var g = GameObject.CreatePrimitive(t);
-            Destroy(g.GetComponent<Collider>());
-            g.transform.SetParent(body, false);
-            g.transform.localPosition = p; g.transform.localScale = s; g.transform.localRotation = Quaternion.Euler(euler);
-            var mr = g.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = m;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-        }
+        void Part(PrimitiveType t, Vector3 p, Vector3 s, Material m, Vector3 euler) => ShrineKit.Prim(body, t, t.ToString(), m, p, s, euler);
 
         void BuildBeam(Color col)
         {
-            if (beamMat == null)
-                beamMat = ShrineKit.Additive(ShrineKit.SoftTex("DesertFascio", 16, 64, (u, v) =>
-                {
-                    float x = u * 2f - 1f, lo = Mathf.Clamp01(v / 0.06f);
-                    return Mathf.Exp(-x * x * 3.2f) * Mathf.Pow(1f - v, 1.6f) * (lo * lo * (3f - 2f * lo));
-                }));
-            var beam = new GameObject("Colonna").transform;
-            beam.SetParent(transform, false);
-            const float h = 2.8f;
-            for (int i = 0; i < 2; i++)
-            {
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                Destroy(q.GetComponent<Collider>());
-                q.transform.SetParent(beam, false);
-                q.transform.localPosition = new Vector3(0, h * 0.5f, 0);
-                q.transform.localScale = new Vector3(0.22f, h, 1f);
-                q.transform.localRotation = Quaternion.Euler(0, i * 90f, 0);
-                var mr = q.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = beamMat;
-                mr.shadowCastingMode = ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-                var mpb = new MaterialPropertyBlock();
-                var c = col * 0.6f; c.a = 0.34f;
-                mpb.SetColor("_BaseColor", c);
-                mr.SetPropertyBlock(mpb);
-            }
+            // la colonna di luce di tutto cio' che si raccoglie (ShrineKit): qui piu' alta, per vederla da lontano sulla sabbia
+            var c = col * 0.6f; c.a = 0.34f;
+            ShrineKit.Column(transform, 2, 0.22f, 2.8f, c);
         }
 
         static Material Mat(string id, Color col, float metallic, float smooth, float emit)

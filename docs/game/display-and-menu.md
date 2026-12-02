@@ -129,14 +129,34 @@ checks: [controller.md](controller.md).
 ## Guide, tips and the pause screen
 
 **Come si gioca** opens the guide, now three pages with tabs (`GameMenu.Help.cs`): **Obiettivo** (what the game asks), **Tastiera** and
-**Controller** (a three-column list of keys and actions each, written from the bindings found in the code). From the settings, **Elenco dei
+**Controller** (a three-column list of keys and actions each, written from the bindings found in the code). The first page tells the game being
+played (`RefreshHints` in `GameMenu.Pad.cs`): in a desert game, dungeons included, its title is *Il deserto* and it speaks of the towers, the
+catacombs, the dungeons and the bosses instead of floors, bought areas and the lift; where the cathedral is the [flying island](flying-island.md)
+it also says that one goes down and back up on the rope; on the sand it says that the monks come once you are near and give up if you run far,
+and the pause's controller sheet says that **Back** opens the Select menu. From the settings, **Elenco dei
 comandi** opens it on the page of the device in use. Under the quote *Voi guardate. Lui vi vede.* the main menu shows a **CONSIGLIO**: one of
 13 sentences about the game, changed every 8 seconds with a half-second fade (still when the visual motion is at zero), in its controller
 wording when a controller is the device in use (`Tips`, `TipFor` in `GameMenu.Design.cs`; every sentence restates something the game says
-elsewhere: the guide, the scoreboard, the systems' comments). The pause screen has a line under *In pausa* with the wave, floor, points,
-kills and playing time, the same figures as the scoreboard (`PauseStatsText`).
+elsewhere: the guide, the scoreboard, the systems' comments). The pause screen has a line under *In pausa* with where you are, said as on the
+scoreboard (`HUD.PlaceLine`: the wave and the floor, *La cattedrale*, or in the desert the day and the hour), then points, kills and playing time
+(`PauseStatsText`).
 
 **Wiki**, after **Come si gioca** in the main menu, opens the wiki of the game in the browser (`WikiLink.cs`). A built player has its own copy: `Editor/WikiBundle.cs` copies `wiki/site` and `wiki/img` after each build into `PryingEyes_Data\StreamingAssets\wiki`. Where there is no copy the entry is greyed out. In the editor it opens the wiki of the repository.
+
+## The mouse pointer
+
+While the game holds the mouse the pointer cannot leave its window: a click on another monitor takes the focus and, with **Pausa a
+finestra inattiva** on, pauses the game.
+
+- Playing, the pointer is locked and hidden, also after dying (until 2 December 2026 a death freed it for the 2.5 s before the respawn,
+  with nothing on screen to click).
+- In a grimoire and in the desert's Select menu it is shown and confined to the window.
+- The main menu and the pause leave it free.
+- Unity applies its lock when asked and does not notice if Windows drops it afterwards, so in a Windows player `GameMenu.LateUpdate`
+  checks every frame that a held pointer still cannot leave the window and shuts it in again if it can (`WinWindows.KeepCursorInside`).
+- The player log keeps two lines about it: `mouse: il cursore poteva uscire dalla finestra, rimesso dentro` (the lock had been
+  dropped) and `fuoco perso mentre si gioca: mouse a x,y dentro la finestra ...` (or `FUORI DA`), which tells a click outside from
+  another program taking the focus.
 
 ## Menu sounds
 

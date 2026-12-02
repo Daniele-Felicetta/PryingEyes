@@ -22,8 +22,8 @@ split screen.
    everyone arrives on the churchyard of the cathedral). The choice holds for every seat and is remembered for the next time; **Indietro** goes back to **Chi gioca?**. The screen is divided as in the table below.
 3. Everybody can play with a controller; player 1 can also use the keyboard and the mouse. See [Controls](#controls).
 4. **Pause**: Esc, or Start on any controller. It stops the whole world for everyone and hides every HUD; Esc, Start on any controller or
-   **Riprendi** resumes. The pause menu names who uses what (*G1: tastiera e mouse   G2: controller 1 ...*). **Torna al menu** ends the
-   split screen for everyone (the confirmation says so). The number of players is chosen at the start: nobody joins or leaves in the
+   **Riprendi** resumes. The pause menu names who uses what (*G1: tastiera e mouse   G2: controller 1 ...*) and, while a controller is
+   connected, lists its buttons. **Torna al menu** ends the split screen for everyone (the confirmation says so). The number of players is chosen at the start: nobody joins or leaves in the
    middle, and a player who stops playing stays in the game. If the window loses focus the game pauses, as it does for one player.
 5. **Grimoires** (the secret room's two books): a player who opens one reads it inside their own part of the screen, never over the whole
    window, and nobody else is stopped: time keeps running, the others keep walking and shooting, and only the reader's commands (and
@@ -305,6 +305,8 @@ stands for all) and the stone is rebuilt without works; seat 1 goes down to the 
 own seat). The font must be paid from seat 2's store and written in its works, the stone must be rebuilt with the font standing and no site (`chi_fonte` in the scene), the font must **not** be seat 1's (it did not pay: its bonuses and its save stay
 its own) but must stand for it, and seat 1 must not have been moved by the rebuild (the log says who the rebuild covers: *dentro* for a seat inside the cathedral, *lontano* for the one on the sand; the bounds of the cathedral are in the island's frame, `FloorInstance.frame`). Then seat 2 builds the vaults, and seat 1 builds the high altar, which needs the vaults that it did not build: the altar is seat 1's, not seat 2's. Last, two works are bought almost at the
 same moment (seat 2 the sacristy and, when the new stone is already built but the fade back in is still running, seat 1 the organ): both must be paid and both built, with no site left. Results of 30 November 2026 on the tree of this change (no window): with the island two seats **73 of 73** (87 s) and four seats **77 of 77** (88 s), with `-noisola` two seats **70 of 70** (45 s). With the stone rebuilt from seat 1's works alone, as it was (`Fabbrica.Condivisa` made to answer *no*, for a trial), the two-seat run on the island ends **64 of 73**: the font of seat 2 stays a site, the vaults are not built, the altar stays locked and the works after it too. With the second purchase not remembered (`HubBuilt` returning while the stone is being rebuilt, as it did) it ends **72 of 73**: the organ is paid for and its site stays.
+
+On 2 December 2026 the lines that the lift of the island says while nobody is acting (move away from under it, it has landed, it is back up), which reached the first seat alone, were made to reach every seat on its own screen, each with the line that fits where it stands; a step of 6 checks, *gli avvisi dell'ascensore* (`SplitDesertTest.LiftNews`), looks at it: with the island two seats **79 of 79** and four **83 of 83**, without a window.
 
 ## Not verified, limits
 

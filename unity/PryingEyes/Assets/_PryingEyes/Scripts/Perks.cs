@@ -21,6 +21,10 @@ namespace PryingEyes
             public PerkId id;
             public string name, effect, book;
             public Color color;
+            /// <summary>L'effetto detto in un altro modo nel deserto sulla sabbia (null: vale 'effect' dappertutto).</summary>
+            public string sandEffect;
+            /// <summary>L'effetto com'e' dove si e' adesso: per le frasi a schermo.</summary>
+            public string EffectHere => sandEffect != null && Deserto.DesertMode.OnSurface ? sandEffect : effect;
         }
 
         public static readonly Def[] All =
@@ -28,7 +32,7 @@ namespace PryingEyes
             new Def { id = PerkId.PelleDiPietra, name = "Pelle di pietra", effect = "+50% di vita", book = "Il Libro della Pietra", color = new Color(0.90f, 0.46f, 0.30f) },
             new Def { id = PerkId.ManiSvelte, name = "Mani svelte", effect = "ricarichi il 40% più in fretta", book = "Il Libro delle Dita", color = new Color(0.40f, 0.66f, 1.00f) },
             new Def { id = PerkId.DoppioColpo, name = "Doppio colpo", effect = "cadenza di fuoco +33%", book = "Il Libro del Doppio", color = new Color(0.98f, 0.80f, 0.30f) },
-            new Def { id = PerkId.Rinascita, name = "Rinascita", effect = "una rinascita a piano, sul posto", book = "Il Libro della Fenice", color = new Color(0.46f, 0.88f, 0.52f) },
+            new Def { id = PerkId.Rinascita, name = "Rinascita", effect = "una rinascita a piano, sul posto", sandEffect = "una rinascita al giorno, sul posto", book = "Il Libro della Fenice", color = new Color(0.46f, 0.88f, 0.52f) },
             new Def { id = PerkId.PassiDiCenere, name = "Passi di cenere", effect = "i passi si sentono il 40% in meno", book = "Il Libro della Cenere", color = new Color(0.74f, 0.72f, 0.82f) },
             new Def { id = PerkId.Velo, name = "Velo", effect = "ti vedono il 30% in meno; [H] invisibile 5 s", book = "Il Libro del Velo", color = new Color(0.68f, 0.46f, 0.94f) },
             new Def { id = PerkId.Occhio, name = "Occhio della Torre", effect = "il ping mostra i nemici nei muri; testa x1,25", book = "Il Libro dell'Occhio", color = new Color(0.30f, 0.90f, 0.78f) },

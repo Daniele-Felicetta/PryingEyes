@@ -4,27 +4,35 @@ Export stage: high-poly parts -> low-poly meshes, UVs, bakes, skin weights, arma
 The high-poly scene is the one saved by the 'build' stage (work/<id>_hp.blend); every object carries a 'group' property:
 skin, outfit, hair or eyes. Each group becomes one mesh with one material (base colour, tangent normal, mask).
 """
+import json
 import os
 from kit import *
 import skeleton as sk
 import body as bd
 import mats
+import gunmen as gu
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-UNITY_DIR = os.path.abspath(os.path.join(DIR, '../../unity/PryingEyes/Assets/_PryingEyes/Models/Survivors'))
+MODELS = os.path.abspath(os.path.join(DIR, '../../unity/PryingEyes/Assets/_PryingEyes/Models'))
+UNITY_DIR = os.path.join(MODELS, 'Survivors')
 TEX_DIR = os.path.join(UNITY_DIR, 'Textures')
 WORK_DIR = os.path.join(DIR, 'work')
 RENDER_DIR = os.path.join(DIR, 'render')
 
-RES = {'skin': 1024, 'outfit': 2048, 'hair': 1024, 'eyes': 256}
+RES = {'skin': 1024, 'outfit': 2048, 'hair': 1024, 'eyes': 256, 'armor': 1024, 'glow': 256}
+GROUPS = ('skin', 'outfit', 'armor', 'hair', 'glow')          # texture sets, in the order they are baked ('eyes' apart)
 # target triangle counts of the low-poly parts (a part not listed is kept as it is)
 BUDGET = {
     'head': 5200, 'ears': 900, 'neck': 700, 'jacket': 7000, 'trousers': 5200, 'boots': 3000, 'glove_L': 1500, 'glove_R': 1500, 'cap': 1100,
     'scarf': 1800, 'hair': 1800, 'moustache': 700, 'brows': 500, 'hood': 2200, 'bag': 1500, 'coat': 7500, 'vest': 5000, 'braid': 1100,
 }
-RIGID_HEAD = {'head', 'ears', 'eye', 'hair', 'moustache', 'brows', 'cap', 'peak', 'glasses', 'hood', 'beanie', 'bun', 'mask', 'goggles'}
+RIGID_HEAD = {'head', 'ears', 'eye', 'hair', 'moustache', 'brows', 'cap', 'peak', 'glasses', 'hood', 'beanie', 'bun', 'mask', 'goggles',
+              'headwrap', 'wraps', 'gogglestrap', 'gogglepads', 'lenses', 'respirator', 'canisters', 'slats', 'hoses', 'pins',
+              'helmet', 'visor_glass', 'visor_glow', 'helm_frame', 'helm_nape', 'helm_cheek', 'helm_vents', 'helm_seams', 'helm_side',
+              'helm_dots', 'helm_stripe'}
 RIGID_HIPS = {'keys', 'pouch'}
-TORSO_ONLY = {'jacket', 'zip', 'placket', 'pockets', 'buttons', 'belt', 'buckle', 'scarf', 'neck', 'coat', 'vest', 'collar', 'harness'}
+TORSO_ONLY = {'jacket', 'zip', 'placket', 'pockets', 'buttons', 'belt', 'buckle', 'scarf', 'neck', 'coat', 'vest', 'collar', 'harness',
+              'lapel', 'bandolier', 'cartridges', 'cartridgetips', 'capelet', 'sash'}
 
 
 def tri_count(ob):
@@ -46,7 +54,7 @@ def copy_object(ob, name=None):
     return c
 
 
-def low_part(ob):
+def low_part(ob, budget=BUDGET):
     """Low-poly copy of a part (no materials). A part that carries a proxy in its 'lowproxy' property (hair sheets and plaits, whose
     shape the decimation would wreck) gets a copy of that; any other is decimated to its budget; flat parts keep their flat shading."""
     proxy = ob.get('lowproxy')
@@ -61,7 +69,7 @@ def low_part(ob):
     lp = copy_object(ob, ob.name + '_low')
     n = tri_count(lp)
     smooth = len(lp.data.polygons) > 0 and lp.data.polygons[0].use_smooth
-    goal = BUDGET.get(ob.name)
+    goal = budget.get(ob.name)
     if goal and n > goal * 1.1:
         m = lp.modifiers.new('dec', 'DECIMATE')
         m.decimate_type = 'COLLAPSE'
@@ -75,7 +83,25 @@ def low_part(ob):
     return lp
 
 
+def robe_weights(p, side):
+    """A panel hanging from the belt over one leg: weighted exactly as the trousers of that leg under it (pelvis above the crotch, the leg
+    below), so it moves with them and a stride opens the robe between the two halves instead of pushing a thigh through it."""
+    leg = sk.legness(p) if p.z < 1.0 else 0.0
+    w = {}
+    for bone, v in sk.torso_weights(p).items():
+        w[bone] = w.get(bone, 0.0) + v * (1.0 - leg)
+    if leg > 0.0:
+        for bone, v in sk.leg_weights(p, side).items():
+            w[bone] = w.get(bone, 0.0) + v * leg
+    return w
+
+
 def weights_for(name, p):
+    if name.startswith('robe'):
+        return robe_weights(p, name[-1])    # robe_..._L or robe_..._R
+    if name.startswith('cowl'):             # hoods and cables from the head down to the chest
+        t = smoothstep(1.47, 1.575, p.z)
+        return {'Head': t, 'UpperChest': 1.0 - t}
     if name in RIGID_HEAD:
         return {'Head': 1.0}
     if name in RIGID_HIPS:
@@ -92,16 +118,21 @@ def weights_for(name, p):
     return sk.body_weights(p, fingers=False)
 
 
-def apply_weights(ob, part_of_vertex):
-    """Vertex groups from the rest-pose position of each vertex (at most 4 influences, normalised)."""
+def apply_weights(ob, part_of_vertex, rigs=None):
+    """Vertex groups from the rest-pose position of each vertex (at most 4 influences, normalised). 'rigs' gives, by part name, the
+    weights of the parts that carry their own (rigid plates and gear)."""
     me = ob.data
     groups = {}
     for v in me.vertices:
-        w = weights_for(part_of_vertex[v.index], v.co)
+        name = part_of_vertex[v.index]
+        w = rigs[name] if rigs and name in rigs else weights_for(name, v.co)
         top = sorted(w.items(), key=lambda kv: -kv[1])[:4]
         s = sum(x for _, x in top) or 1.0
         for b, x in top:
             groups.setdefault(b, []).append((v.index, x / s))
+    unknown = set(groups) - {spec[0] for spec in sk.bone_specs()}
+    if unknown:                                     # a group without a bone is silently ignored: the part would stay behind when the limb moves
+        raise ValueError(f'{ob.name}: weights for bones the skeleton does not have: {", ".join(sorted(unknown))}')
     for b, lst in groups.items():
         vg = ob.vertex_groups.new(name=b)
         for idx, x in lst:
@@ -134,13 +165,13 @@ def bake_material(name):
     return m
 
 
-def make_group(prefix, group, parts, res):
+def make_group(prefix, group, parts, res, budget=BUDGET, metallic=0.0):
     """Low-poly mesh of a group: decimated parts joined, one UV atlas, textures baked from the joined high-poly parts."""
     highs = [copy_object(o) for o in parts]
     for h in highs:
         bake_transform(h)
     high = join_objects(f'{group}_high', highs)
-    lows = [low_part(o) for o in parts]
+    lows = [low_part(o, budget) for o in parts]
     names = [o.name for o in parts]
     for i, lp in enumerate(lows):                   # tag every vertex with its part: join may reorder, attributes follow
         at = lp.data.attributes.new('part', 'INT', 'POINT')
@@ -154,7 +185,7 @@ def make_group(prefix, group, parts, res):
     low.data.materials.append(mat)
     t = time.time()
     imgs = bake_set(prefix, group, low, res, TEX_DIR, high=high, ext=0.006, ray=0.02)
-    unity_mask(prefix, group, imgs['rough'], 0.0, TEX_DIR)
+    unity_mask(prefix, group, imgs['rough'], metallic, TEX_DIR)
     print(f'[export] {group}: {tri_count(low)} tris, {res}px, bake {time.time() - t:.0f}s')
     bpy.data.objects.remove(high)
     return low, part_of_vertex
@@ -211,6 +242,11 @@ def preview_material(prefix, group):
     base = img('base', 'sRGB', 'jpg')
     rough = img('rough', 'Non-Color', 'png')
     inputs = {'Base Color': base.outputs['Color'], 'Roughness': rough.outputs['Color']}
+    if group == 'glow':
+        inputs['Emission Color'] = base.outputs['Color']
+        inputs['Emission Strength'] = 4.0
+    if group == 'armor':
+        inputs['Metallic'] = gu.METAL.get(prefix, 0.0)
     if group != 'eyes':
         nrm = img('normal', 'Non-Color', 'jpg')
         nm = nt.node('ShaderNodeNormalMap')
@@ -250,7 +286,15 @@ def pose_test(arm):
                 rot_world(arm, f'{fn}{k}_L', 'X', -35)
 
 
+def set_target(prefix):
+    """Where the model of this character goes: the human enemies have their own folder."""
+    global UNITY_DIR, TEX_DIR
+    UNITY_DIR = os.path.join(MODELS, 'Gunmen' if prefix in gu.ORDER else 'Survivors')
+    TEX_DIR = os.path.join(UNITY_DIR, 'Textures')
+
+
 def stage_export(prefix):
+    set_target(prefix)
     path = os.path.join(WORK_DIR, f'{prefix}_hp.blend')
     bpy.ops.wm.open_mainfile(filepath=path)
     sc = bpy.context.scene
@@ -264,14 +308,22 @@ def stage_export(prefix):
         by_group[g].sort(key=lambda o: o.name)
     sc.cycles.samples = 24
     sc.cycles.use_denoising = False
+    rigs = {o.name: json.loads(o['rig']) for obs in by_group.values() for o in obs if 'rig' in o}
+    budget = dict(BUDGET)
+    budget.update(gu.BUDGET.get(prefix, {}))
     out = []
-    for g in ('skin', 'outfit', 'hair'):
-        out.append((g, *make_group(prefix, g, by_group[g], RES[g])))
-    out.append(('eyes', *make_eyes(prefix, by_group['eyes'])))
+    for g in GROUPS:
+        if g not in by_group:
+            continue
+        res = gu.RES.get(prefix, {}).get(g, RES[g])
+        metallic = gu.METAL.get(prefix, 0.0) if g == 'armor' else 0.0
+        out.append((g, *make_group(prefix, g, by_group[g], res, budget, metallic)))
+    if 'eyes' in by_group:
+        out.append(('eyes', *make_eyes(prefix, by_group['eyes'])))
     arm = build_armature(prefix)
     lows = []
     for g, low, pov in out:
-        apply_weights(low, pov)
+        apply_weights(low, pov, rigs)
         low.parent = arm
         md = low.modifiers.new('Armature', 'ARMATURE')
         md.object = arm

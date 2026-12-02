@@ -2067,7 +2067,7 @@
    "sources": [
     "docs/game/arms-and-magic.md",
     "docs/game/tower.md",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/Grimoire.cs"
+    "unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/Grimoire.cs"
    ],
    "tests": "",
    "links": [
@@ -2110,7 +2110,7 @@
    "sources": [
     "docs/game/arms-and-magic.md",
     "docs/game/tower.md",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/Grimoire.cs"
+    "unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/Grimoire.cs"
    ],
    "tests": "",
    "links": [
@@ -3150,7 +3150,7 @@
     "docs/game/the-desert.md",
     "docs/game/arms-and-magic.md",
     "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertPickup.cs",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/MagicState.cs"
+    "unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/MagicState.cs"
    ],
    "tests": "",
    "links": [
@@ -3370,6 +3370,8 @@
     "tools/saveslab",
     "tools/tracklab",
     "tools/desertlab",
+    "tools/admissionlab",
+    "tools/magiclab",
     "tools/studio.py",
     "tools/studio_pryingeyes.py",
     "docs/engineering/testing.md"

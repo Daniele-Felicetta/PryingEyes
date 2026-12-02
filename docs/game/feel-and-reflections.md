@@ -9,9 +9,11 @@ Added on 15 November 2026.
   box projection and the probe atlas were already enabled in `HotelURP`. 128 px, 256 px for rooms over 400 m². Cost measured
   with the frame probe at 1080p on seed 2995 floor 3: 4.8 ms with and without probes; baking 9 probes takes about 120 ms
   during the arrival. `-noprobes` disables them for comparisons.
-- **Scoreboard** (`Scripts/HUD.Score.cs`): hold Tab (F8 on the desert surface) for wave and floor, points, kills and headshot share, accuracy, trials
-  completed, medals, deaths, time, equipment (holy water, carillons, mines), glass eyes found and, in co-op, the number of players. New counters `GameManager.headshots` and
-  `GameManager.deaths`.
+- **Scoreboard** (`Scripts/HUD.Score.cs`): hold Tab (F8 on the desert surface) for where you are, points, kills and headshot share, accuracy, trials
+  completed, medals, deaths, time, equipment (holy water, carillons, mines), glass eyes found and, in co-op, the number of players. Where you are is one
+  line shared with the pause screen (`HUD.PlaceLine`): the wave and the floor, *La cattedrale*, or in the desert the day and the hour. On the desert
+  surface, where there are no wave trials and no glass eyes, those two rows count the dungeons won and the bosses down. While it is open the use
+  prompt and the centre banner, which sit where it opens, step aside. New counters `GameManager.headshots` and `GameManager.deaths`.
 - **Weapon inspection** (`Weapon.Inspect`, key I): 2.6 s, the weapon rises and turns to show its left side with a slow
   sway, then returns; firing, aiming, reloading, switching or the knife interrupt it.
 - **Explosion shake** (`PlayerController.Shake`): flasks, carillons, Appestato bursts, barrels, chandeliers, mines and the Cardinal's fire ring kick the
@@ -100,6 +102,8 @@ or jump to release and carry your momentum into the next move. A blocked cable r
 immediately, with unlimited uses. The harness-mounted winch leaves both hands free to aim, fire, reload or switch weapons
 while the hook is in flight or the cable is pulling. On a controller, hold **R3** even while aiming with **LT**. A quick tap
 of **R3** still leans right while aiming and uses the knife from the hip. Teammates see the gun, winch, cable and hook.
+In the desert, aimed at the rope of the [flying island](flying-island.md) (a line with no collider), the hook flies to it and the winch
+clamps on it: from there the rope is ridden, with the same pull and brake.
 
 A contact only blocks the winch; it never gives the body speed. The controller can push the capsule out of the floor or a wall,
 and reading that push back as velocity threw a grounded player upward when the frames were short (3.5 cm in a 0.7 ms frame is 50 m/s),

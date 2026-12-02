@@ -28,6 +28,8 @@ static class Program
         if (map >= 0) return Map(args, map);
         int mini = Array.IndexOf(args, "--minimap");
         if (mini >= 0) return Minimap(args, mini);
+        int card = Array.IndexOf(args, "--island-card");
+        if (card >= 0 && card + 1 < args.Length) return CardPicture(args[card + 1]);
         int probe = Array.IndexOf(args, "--probe");
         if (probe >= 0) return Probe(args, probe);
         bool quick = Array.IndexOf(args, "--quick") >= 0;
@@ -82,6 +84,19 @@ static class Program
         bool descends = DesertFlight.VerticalSpeed(speed, false, true, true, 100f) < 0f;
         for (int i = 0; i < 150; i++) speed = DesertFlight.ForwardSpeed(speed, -1f, true, dt);
         Check("FLIGHT_LANDING", descends && speed == 0f, $"{speed:F1} m/s after landing and braking");
+        // the way back to the flying island: its deck is far over the ceiling above the sand, and near it a plane in the air may climb over the deck again
+        const float sand = 0f, deck = DesertIsland.FloorY + DesertIsland.DeckY;
+        float open = sand + DesertFlight.Ceiling;
+        float y = open, flown = 0f, fast = DesertFlight.TopSpeed;
+        for (int i = 0; i < 4000 && y < deck + 10f; i++)
+        {
+            y += DesertFlight.VerticalSpeed(fast, false, true, false, DesertFlight.CeilingAt(sand, deck, DesertFlight.IslandReach - flown, false) - y) * dt;
+            flown += fast * dt;
+        }
+        Check("FLIGHT_COMES_BACK_TO_THE_ISLAND", deck > open + 20f && y >= deck + 10f && flown < DesertFlight.IslandReach - 80f
+            && DesertFlight.CeilingAt(sand, deck, 100f, false) >= deck + 30f && DesertFlight.CeilingAt(sand, deck, 100f, true) == open
+            && DesertFlight.CeilingAt(sand, deck, DesertFlight.IslandReach + 1f, false) == open && DesertFlight.CeilingAt(sand, deck, float.MaxValue, false) == open,
+            $"from the ceiling over the sand ({open:F0} m) at top speed the plane is {y - deck:F0} m over the deck after {flown:F0} m of the {DesertFlight.IslandReach:F0} m round the island");
     }
 
     /// <summary>The leap off a moving bike (Rules/Desert/BikeJump.cs). The first rule doubled the height at each higher price and the dearest bike threw its rider 1,280 m up.</summary>
@@ -386,8 +401,19 @@ static class Program
             int seed = worldSeeds[w];
             DesertWorld.Reset(seed);
             var xs = new float[DesertIsland.MaxMen]; var zs = new float[DesertIsland.MaxMen];
+            var spurs = DesertIslandGen.Build(seed);
             for (float s = 0f; s <= DesertIsland.MaxPath; s += step)
             {
+                // the points of the spurs of rock, which hang under the bowl
+                for (int q = 0; q < spurs.tipY.Length; q++)
+                {
+                    DesertIsland.ToWorld(spurs.tipX[q], spurs.tipZ[q], s, out float wx, out float wz);
+                    float top = DesertWorld.Height(wx, wz);
+                    DesertWorld.SitesNear(wx, wz, 0f, near);
+                    for (int i = 0; i < near.Count; i++) top = Math.Max(top, near[i].padY + (near[i].IsTower ? near[i].Height : 12f) + 5f);
+                    float clear = DesertIsland.FloorY + spurs.tipY[q] - top;
+                    if (clear < minClear) { minClear = clear; minClearS = s; minClearSeed = seed; }
+                }
                 for (int k = 0; k < DesertIsland.MaxMen; k++)
                 {
                     DesertIsland.ManAt(k, s, out xs[k], out zs[k], true);
@@ -430,15 +456,29 @@ static class Program
             shortest = Math.Min(shortest, len); longest = Math.Max(longest, len);
         }
         Check("ISLAND_ROPE_ALWAYS_REACHES_THE_GROUND", reaches && longest < 260f && shortest > 100f,
-            $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; {longest / 5.8f:F0} s to climb it at a walk, {longest / 11f:F0} s running");
-        float sp = 0f; float timeUp = 0f;
-        while (sp < 5.79f && timeUp < 5f) { sp = DesertIsland.ClimbSpeed(sp, 1f, false, 0.01f); timeUp += 0.01f; }
-        float spStop = sp, tStop = 0f, over = 0f;
-        while (spStop != 0f && tStop < 3f) { spStop = DesertIsland.ClimbSpeed(spStop, 0f, false, 0.01f); tStop += 0.01f; }
-        for (float v = 0f, t = 0f; t < 3f; t += 0.01f) { v = DesertIsland.ClimbSpeed(v, 1f, true, 0.01f); over = Math.Max(over, v); }
-        Check("ISLAND_CLIMB_FOLLOWS_THE_HANDS", DesertIsland.ClimbTarget(1f, false) == 5.8f && DesertIsland.ClimbTarget(1f, true) == 11f && DesertIsland.ClimbTarget(-1f, false) == -9f && DesertIsland.ClimbTarget(-1f, true) == -16f
-            && DesertIsland.ClimbTarget(0.02f, true) == 0f && timeUp < 0.4f && spStop == 0f && tStop < 0.3f && over <= 11f + 1e-4f,
-            $"up 5.8 m/s (11 running), down 9 (16), still when the hands let go; full speed in {timeUp:F2} s, a stop in {tStop:F2} s");
+            $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; at most {longest / GrappleReel.TopSpeed:F0} s up or down it at the full speed of the winch");
+        // ridden as the grapple's cable: pulls hard, never past its top speed, brakes into the end without running past it, holds still, turns round through standstill
+        float longestRide = 0f, fastest = 0f, arrival = 0f, pulled = 0f; bool arrives = true;
+        foreach (int fps in new[] { 30, 60, 240 })
+        {
+            float dt = 1f / fps, left = longest, v = 0f, t = 0f;
+            while (left > DesertIsland.LineEnd && t < 60f)
+            {
+                v = DesertIsland.LineSpeed(v, 1, left, dt);
+                left -= v * dt; t += dt;
+                fastest = Math.Max(fastest, v);
+                if (pulled == 0f && v >= GrappleReel.TopSpeed - 0.1f) pulled = t;
+            }
+            arrives &= left <= DesertIsland.LineEnd && left > -DesertIsland.LineEnd;
+            arrival = Math.Max(arrival, v); longestRide = Math.Max(longestRide, t);
+        }
+        float held = GrappleReel.TopSpeed, heldT = 0f;
+        while (held != 0f && heldT < 3f) { held = DesertIsland.LineSpeed(held, 0, 0f, 0.01f); heldT += 0.01f; }
+        float turned = GrappleReel.TopSpeed, turnT = 0f, biggest = 0f;
+        while (turned > -GrappleReel.TopSpeed + 0.1f && turnT < 5f) { float was = turned; turned = DesertIsland.LineSpeed(turned, -1, 100f, 0.01f); biggest = Math.Max(biggest, Math.Abs(turned - was)); turnT += 0.01f; }
+        Check("ISLAND_LINE_PULLS_LIKE_THE_GRAPPLE", arrives && fastest <= GrappleReel.TopSpeed + 1e-3f && pulled > 0f && pulled < 0.7f && arrival < 3f && longestRide < longest / GrappleReel.TopSpeed + 1.5f
+            && held == 0f && heldT < 0.4f && turnT < 1.4f && biggest <= GrappleReel.Brake * 0.01f + 1e-3f && DesertIsland.LineSpeed(5f, 1, 10f, 0f) == 5f,
+            $"full speed ({fastest:F0} m/s) in {pulled:F2} s, {longest:F0} m in {longestRide:F1} s arriving at {arrival:F1} m/s without running past the end (30, 60 and 240 frames a second), still in {heldT:F2} s, round the other way in {turnT:F2} s");
         float sx0, sz0, sx1, sz1;
         DesertIsland.RopeSway(1f, 3.1f, 0f, out sx0, out sz0); DesertIsland.RopeSway(0f, 3.1f, 4f, out sx1, out sz1);
         DesertIsland.RopeSway(1f, 3.1f, 4.4f, out float fx, out float fz);
@@ -491,6 +531,63 @@ static class Program
         rim /= around;
         Check("ISLAND_DECK_IS_PAVED_INSIDE_AND_THE_ROCK_IS_BARE", pavedInside && bareRock && rim < 0.5,
             $"the middle of the deck and its two inner rings are all paving, the outer ring is {rim * 100.0:F0}% paving (turf and bare earth at the edge), the lip, the underside and the tip none");
+        IslandUndersideChecks(body);
+    }
+
+    /// <summary>What makes the island look like a rock from the sand: ledges in the underside, spurs hung under it, roots under its edge and lanterns on chains.</summary>
+    static void IslandUndersideChecks(DesertIslandGen.Body body)
+    {
+        double shelves = 0, faces = 0, whole = 0;
+        for (int t = body.underFirst * 3; t < body.cragFirst * 3; t += 3)
+        {
+            int a = body.tris[t], b = body.tris[t + 1], c = body.tris[t + 2];
+            double ux = body.x[b] - body.x[a], uy = body.y[b] - body.y[a], uz = body.z[b] - body.z[a], vx = body.x[c] - body.x[a], vy = body.y[c] - body.y[a], vz = body.z[c] - body.z[a];
+            double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-9) continue;
+            double area = len * 0.5, flat = Math.Abs(ny) / len;
+            whole += area;
+            if (flat > 0.94) shelves += area;          // within 20 degrees of the horizontal
+            if (flat < 0.6) faces += area;             // steeper than 53 degrees
+        }
+        Check("ISLAND_UNDERSIDE_IS_CUT_INTO_LEDGES", whole > 1000 && shelves > whole * 0.12 && faces > whole * 0.12,
+            $"of {whole:F0} m2 of the underside {shelves * 100.0 / whole:F0}% are shelves (within 20 degrees of the horizontal) and {faces * 100.0 / whole:F0}% steep faces (over 53 degrees)");
+
+        float highTip = float.MinValue, lowTip = float.MaxValue;
+        for (int i = 0; i < body.tipY.Length; i++) { highTip = Math.Max(highTip, body.tipY[i]); lowTip = Math.Min(lowTip, body.tipY[i]); }
+        Check("ISLAND_UNDERSIDE_IS_HUNG_WITH_SPURS", body.tipY.Length >= (DesertIslandGen.BigCrags + DesertIslandGen.SmallCrags) * 3 / 4 && lowTip >= DesertIsland.DeckY - DesertIslandGen.CragDeepest - 1e-3f,
+            $"{body.tipY.Length} spurs of rock (the {DesertIslandGen.BigCrags} big ones first), their points from {-highTip:F0} to {-lowTip:F0} m under the deck; none reaches the tip of the island ({DesertIsland.Thickness:F0} m)");
+
+        var roots = DesertIslandGen.Roots(1000);
+        int points = 0; float longest = 0f; string wrong = "";
+        foreach (var r in roots)
+        {
+            for (int k = 1; k < r.x.Length; k++)
+            {
+                points++;
+                float surface = DesertIsland.DeckY - DesertIslandGen.SurfaceDepth(r.x[k], r.z[k], 1000);
+                if (r.y[k] > surface + 0.1f) wrong = $"a root point is {r.y[k] - surface:F2} m inside the rock";
+                if (r.y[k] < DesertIsland.DeckY - DesertIsland.Thickness + 1f || r.y[k] >= r.y[k - 1]) wrong = "a root goes up, or under the tip";
+                if (!DesertIsland.OverPlate(r.x[k], r.z[k], 0.45f) || r.z[k] < DesertIsland.PlateauZ0 + 1.2f) wrong = "a root leaves the island, or hangs where the ropes of the men go out";
+            }
+            longest = Math.Max(longest, r.y[0] - r.y[r.y.Length - 1]);
+        }
+        Check("ISLAND_ROOTS_HANG_IN_THE_AIR_UNDER_THE_EDGE", roots.Count >= DesertIslandGen.RootCount * 3 / 4 && wrong.Length == 0 && longest > 8f && DesertIslandGen.Roots(1000)[0].x[1] == roots[0].x[1],
+            wrong.Length > 0 ? wrong : $"{roots.Count} roots ({points} points below the surface of the rock), the longest {longest:F1} m, the same for the same world");
+
+        var lanterns = DesertIslandGen.Lanterns(1000);
+        bool hang = lanterns.Count == 7; string lampWhy = ""; float lowest = float.MaxValue, shortest = float.MaxValue;
+        foreach (var l in lanterns)
+        {
+            float surface = DesertIsland.DeckY - DesertIslandGen.SurfaceDepth(l.x, l.z, 1000), bottom = l.y - l.chain - DesertIslandGen.LanternHeight;
+            lowest = Math.Min(lowest, bottom); shortest = Math.Min(shortest, l.chain);
+            if (Math.Abs(l.y - surface) > 1.5f) { hang = false; lampWhy += $" a chain starts {l.y - surface:F1} m off the rock;"; }
+            if (bottom < DesertIsland.DeckY - DesertIsland.Thickness + 1.9f || !DesertIsland.OverPlate(l.x, l.z, -3f)) { hang = false; lampWhy += " a lantern hangs under the tip or off the island;"; }
+            for (int i = 0; i < body.VertexCount; i++)
+                if (body.y[i] < l.y - 1.5f && body.y[i] > bottom - 0.3f && (body.x[i] - l.x) * (body.x[i] - l.x) + (body.z[i] - l.z) * (body.z[i] - l.z) < 0.8f)
+                { hang = false; lampWhy += $" rock goes through the chain or the lantern at ({l.x:F0},{l.z:F0});"; break; }
+        }
+        Check("ISLAND_LANTERNS_HANG_CLEAR_UNDER_THE_ROCK", hang && shortest >= 2f,
+            lampWhy.Length > 0 ? lampWhy : $"{lanterns.Count} lanterns on chains of {shortest:F0} m and more, the lowest {-lowest:F0} m under the deck, nothing through them");
     }
 
     /// <summary>The vehicles of the island (<see cref="DesertIslandYard"/>): a bay for every bike inside the hangar and the hangar clear of the cathedral and the runway, the runway long enough for the
@@ -1025,11 +1122,13 @@ static class Program
         DesertWorld.Reset(1000);
         int T = DesertMapGen.TilePx;
         var a = new byte[T * T * 4]; var b = new byte[T * T * 4]; var list = new List<Site>();
-        void PaintAt(int tx, int tz, byte[] into)
+        void PaintAt(int tx, int tz, byte[] into, bool cathedral = true)
         {
             DesertWorld.SitesNear((tx + 0.5f) * DesertMapGen.TileSize, (tz + 0.5f) * DesertMapGen.TileSize, DesertMapGen.SiteReach, list);
-            DesertMapGen.Paint(tx, tz, list, into);
+            DesertMapGen.Paint(tx, tz, list, into, cathedral);
         }
+        int Stone(byte[] px) { int n = 0; for (int k = 0; k < px.Length; k += 4) if (px[k + 3] == 255 && Math.Abs(px[k] - 214) <= 4 && Math.Abs(px[k + 1] - 207) <= 4 && Math.Abs(px[k + 2] - 189) <= 4) n++; return n; }
+        int Golden(byte[] px) { int n = 0; for (int k = 0; k < px.Length; k += 4) if (px[k + 3] == 255 && px[k] > 190 && px[k] > px[k + 1] + 25 && px[k + 1] > px[k + 2] + 40) n++; return n; }
         PaintAt(-3, 4, a); PaintAt(-3, 4, b);
         Check("MAP_TILE_IS_DETERMINISTIC", a.AsSpan().SequenceEqual(b), "the same tile painted twice gives the same bytes");
         bool opaque = true; int tiles = 0; var sw = Stopwatch.StartNew();
@@ -1044,8 +1143,7 @@ static class Program
         Check("MAP_TILE_COST", ms < 60.0, $"{ms:F1} ms a tile on one thread (the game paints them on workers, three at a time)");
         // the cathedral: pale stone under a cross, and the stairs in gold
         PaintAt(0, 0, a);
-        int stone = 0;
-        for (int k = 0; k < a.Length; k += 4) if (Math.Abs(a[k] - 214) <= 4 && Math.Abs(a[k + 1] - 207) <= 4 && Math.Abs(a[k + 2] - 189) <= 4) stone++;
+        int stone = Stone(a);
         Check("MAP_CATHEDRAL_IS_STONE", stone >= 150, stone + " pale stone pixels in the tile of the cathedral (a nave, aisles, tower and armoury of about 2000 m2 are 500 pixels)");
         Check("MAP_CATHEDRAL_HAS_ITS_WALLS", Dark(a) >= 100, Dark(a) + " ink pixels in the tile of the cathedral");
         PaintAt(0, -1, a);
@@ -1077,6 +1175,63 @@ static class Program
         // the sand away from everything: no ink at all, only paper and contour lines
         PaintAt(40, 40, a);
         Check("MAP_BARE_SAND_HAS_NO_INK", Dark(a) == 0 || list.Count > 0, "far sand: " + Dark(a) + " ink pixels, " + list.Count + " sites near");
+        // with the flying island nothing of the cathedral stays on the sand: no stone, no golden stairs, no golden circle around it
+        PaintAt(0, 0, a, false); PaintAt(0, -1, b, false);
+        int left = Stone(a), goldLeft = Golden(a) + Golden(b);
+        Check("MAP_NO_CATHEDRAL_ON_THE_SAND_WITH_THE_ISLAND", left < 10 && goldLeft < 5, $"{left} pale stone pixels and {goldLeft} golden ones where the cathedral stood, with the island");
+        IslandCard();
+    }
+
+    /// <summary>The card of the flying island: transparent around, the plateau with its rim and golden sanctuary, the cathedral, the jetty through the rim, the knot of the rope and the shadow.</summary>
+    static void IslandCard()
+    {
+        int w = DesertMapGen.CardW, h = DesertMapGen.CardH;
+        var a = new byte[w * h * 4]; var b = new byte[w * h * 4];
+        DesertMapGen.PaintIsland(a); DesertMapGen.PaintIsland(b);
+        Check("MAP_CARD_IS_DETERMINISTIC", a.AsSpan().SequenceEqual(b), w + " x " + h + " pixels, the same twice");
+        int At(float x, float z) => ((int)Math.Floor((z - DesertMapGen.CardZ0) / DesertMapGen.Mpp) * w + (int)Math.Floor((x - DesertMapGen.CardX0) / DesertMapGen.Mpp)) * 4;
+        string Px(int o) => $"({a[o]},{a[o + 1]},{a[o + 2]},{a[o + 3]})";
+        Check("MAP_CARD_IS_CLEAR_AROUND", a[3] == 0 && a[(w - 1) * 4 + 3] == 0 && a[(h - 1) * w * 4 + 3] == 0 && a[w * h * 4 - 1] == 0 && a[At(-35f, 40f) + 3] == 0, "the corners and the west of the island let the paper through");
+        int deck = At(-20f, 40f), rim = At(-5f, -33f);
+        Check("MAP_CARD_PLATEAU", a[deck + 3] == 255 && a[deck] > 190 && a[deck + 2] > 130 && a[rim + 3] == 255 && a[rim] < 70, "the deck is pale paper " + Px(deck) + " with an inked rim " + Px(rim));
+        int stone = 0, gold = 0, edge = 0;
+        for (int k = 0; k < a.Length; k += 4)
+        {
+            if (a[k + 3] != 255) continue;
+            if (Math.Abs(a[k] - 214) <= 4 && Math.Abs(a[k + 1] - 207) <= 4 && Math.Abs(a[k + 2] - 189) <= 4) stone++;
+            if (Math.Abs(a[k] - 237) <= 4 && Math.Abs(a[k + 1] - 189) <= 4 && Math.Abs(a[k + 2] - 77) <= 4) gold++;
+            if (a[k] < 70 && a[k + 1] < 50) edge++;
+        }
+        Check("MAP_CARD_HAS_THE_CATHEDRAL", stone >= 150 && edge >= 100, $"{stone} pale stone pixels, {edge} of ink");
+        int knot = At(DesertIsland.RopeX, DesertIsland.RopeZ);
+        Check("MAP_CARD_GOLD", gold >= 60 && Math.Abs(a[knot] - 237) <= 4 && a[knot + 3] == 255, $"{gold} golden pixels (the sanctuary's dashes and the knot of the rope), the knot {Px(knot)}");
+        bool planks(float x, float z) { int o = At(x, z); return a[o + 3] == 255 && a[o] > 95 && a[o] < 135 && a[o + 1] < 95 && a[o + 2] < 65; }
+        Check("MAP_CARD_JETTY", planks(17f, -41f) && planks(17f, -33f) && planks(19f, -45f), "planks from the rim to the knot at its end " + Px(At(17f, -41f)) + " " + Px(At(17f, -33f)) + " " + Px(At(19f, -45f)));
+        int shadow = At(84f, 40f);
+        Check("MAP_CARD_CASTS_A_SHADOW", a[shadow + 3] > 40 && a[shadow + 3] < 130, "the shadow east of the island " + Px(shadow));
+    }
+
+    /// <summary>--island-card out.ppm: the card of the flying island laid on the paper colour, north up, to look at it without Unity.</summary>
+    static int CardPicture(string path)
+    {
+        int w = DesertMapGen.CardW, h = DesertMapGen.CardH;
+        var a = new byte[w * h * 4];
+        DesertMapGen.PaintIsland(a);
+        var img = new byte[w * h * 3];
+        int[] paper = { 230, 207, 158 };
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                int s = (j * w + i) * 4, o = ((h - 1 - j) * w + i) * 3;
+                for (int c = 0; c < 3; c++) img[o + c] = (byte)((a[s + c] * a[s + 3] + paper[c] * (255 - a[s + 3])) / 255);
+            }
+        using (var f = System.IO.File.Create(path))
+        {
+            var head = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");
+            f.Write(head, 0, head.Length); f.Write(img, 0, img.Length);
+        }
+        Console.WriteLine($"{path}: {w}x{h} px");
+        return 0;
     }
 
     // ------------------------------------------------------------------ noise

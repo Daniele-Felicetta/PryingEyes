@@ -72,7 +72,7 @@ namespace PryingEyes
             if (confirming) return;
             if (overlay && !InMenu && !Paused)
             {
-                Cursor.lockState = CursorLockMode.None; Cursor.visible = !PadMenuInput.NavMode;
+                Cursor.lockState = CursorLockMode.Confined; Cursor.visible = !PadMenuInput.NavMode;      // a pointer to choose with, which stays in the window
                 return;                                       // l'interfaccia sopra il gioco gestisce da se' Esc e il controller
             }
             bool padBack = false;
@@ -114,10 +114,31 @@ namespace PryingEyes
 
         // ---------- stato ----------
 
+        CursorLockMode heldMode;
+        float nextHoldLog;
+
+        // Playing, or reading a book, the pointer cannot leave the window; the menus and the pause leave it free
+        void LateUpdate()
+        {
+            var mode = Application.isFocused ? Cursor.lockState : CursorLockMode.None;
+            if (mode == CursorLockMode.None) WinWindows.ReleaseCursor();
+            else if (WinWindows.KeepCursorInside() && mode == heldMode && Time.unscaledTime >= nextHoldLog)     // it was held a frame ago: something dropped the lock
+            {
+                nextHoldLog = Time.unscaledTime + 10f;
+                Debug.Log("[PryingEyes] mouse: il cursore poteva uscire dalla finestra, rimesso dentro");
+            }
+            heldMode = mode;
+        }
+
         // 0.8.0: "Pausa a finestra inattiva" (Impostazioni > Gioco) la si spegne per giocare con un'altra finestra accanto
         void OnApplicationFocus(bool focused)
         {
             if (focused) SplitScreen.OnFocusGained();          // le finestre dei monitor accesi che un altro programma copriva tornano davanti
+            else
+            {
+                if (!Blocked) Debug.Log("[PryingEyes] fuoco perso mentre si gioca: " + WinWindows.CursorReport());
+                WinWindows.ReleaseCursor();
+            }
             if (!focused && !GameManager.autoTest && GameSettings.PauseOnFocusLoss && !SplitScreen.JustActivated) Pause();      // JustActivated: Windows da' il fuoco alla finestra del monitor appena acceso
         }
 
@@ -129,6 +150,7 @@ namespace PryingEyes
         void OnDestroy()
         {
             CancelDisplayPreview();
+            WinWindows.ReleaseCursor();
             if (I != this) return;
             I = null;
             Blocked = InMenu = Paused = false;
@@ -227,16 +249,15 @@ namespace PryingEyes
             Show(mainPanel);
         }
 
-        /// <summary>La riga sotto "In pausa": ondata, piano, punti, uccisioni e tempo di gioco (le stesse cifre del tabellone, Tab).</summary>
+        /// <summary>La riga sotto "In pausa": dove si e' (come il titolo del tabellone), punti, uccisioni e tempo di gioco.</summary>
         static string PauseStatsText()
         {
             var gm = GameManager.I;
             if (gm == null) return "";
             if (Pista.PistaMode.Active && Pista.PistaDirector.I != null) return Pista.PistaDirector.I.PauseText();
-            int round = Proc.RoundDirector.Round, floor = Proc.FloorDirector.I != null ? Proc.FloorDirector.I.floor : 0;
             int secs = Mathf.FloorToInt(Time.timeSinceLevelLoad);
             var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
-            return (round > 0 ? "ONDATA " + HUD.Roman(round) + "  ·  PIANO " + floor : "PIANO " + floor) + "   ·   " + gm.score.ToString("N0", it) + " PUNTI   ·   "
+            return HUD.PlaceLine("  ·  ").ToUpperInvariant() + "   ·   " + gm.score.ToString("N0", it) + " PUNTI   ·   "
                 + gm.kills + " UCCISIONI   ·   " + secs / 60 + ":" + (secs % 60).ToString("00");
         }
 
@@ -245,7 +266,7 @@ namespace PryingEyes
             if (InMenu || Paused) return;
             Paused = true;
             if (pauseStats != null) pauseStats.text = PauseStatsText();
-            if (pauseNet != null) pauseNet.text = NetInfo(); SplitPauseText();
+            if (pauseNet != null) pauseNet.text = NetInfo();
             var fd = Proc.FloorDirector.I;
             if (bellButton != null) bellButton.gameObject.SetActive(Cattedrale.Fabbrica.CampanellaPronta && fd != null && !fd.InHub && fd.floor >= 1);
             Show(pausePanel);

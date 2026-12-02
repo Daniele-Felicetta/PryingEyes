@@ -5,7 +5,7 @@ mode: desert
 summary: The essence crystal is a desert find that gives 30 essence, the resource of the left hand that pays for spells and seals.
 image: img/pickups/essence.webp
 caption: The card of the essence crystal of the desert.
-sources: docs/game/the-desert.md, docs/game/arms-and-magic.md, unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertPickup.cs, unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/MagicState.cs
+sources: docs/game/the-desert.md, docs/game/arms-and-magic.md, unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertPickup.cs, unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/MagicState.cs
 ---
 
 # Essence crystal

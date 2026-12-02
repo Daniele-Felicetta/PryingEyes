@@ -182,7 +182,7 @@ namespace PryingEyes.Proc
             }
             InHub = false;
             floor = n;
-            Seats.EachOrOnce(_ => Perks.NewFloor());      // la Rinascita e' di nuovo pronta, il Velo e l'Occhio si spengono (per ogni giocatore)
+            FloorAllowances.Renew();             // la Rinascita, il rialzarsi da soli e i potenziamenti del piano nuovo (per ogni giocatore)
             Biblioteca.Clear();
             System.Array.Clear(mapOpenA, 0, mapOpenA.Length);
             // piu' si scende, piu' buio: la scala di tutte le luci del piano, letta da RoomKits.AddLight mentre costruisce
@@ -1045,8 +1045,9 @@ namespace PryingEyes.Proc
             var parts = new List<string>();
             if (lost > 0) parts.Add(lost + " punti");
             if (Perks.LoseLast(out var p)) parts.Add("il perk " + Perks.Of(p).name);
-            return parts.Count == 0 ? (dungeon != null ? "Il dungeon ti ha respinto: torni alla cattedrale." : null)
-                : "Perdi " + string.Join(" e ", parts) + (dungeon != null ? ". Il dungeon ti ha respinto: torni alla cattedrale." : DesertMode.Active ? ". Il deserto ti restituisce alla cattedrale." : ". L'hotel ti riporta all'ingresso.");
+            // dove si torna si dice anche quando non c'e' niente da perdere (senza, nel deserto si leggeva la frase dell'hotel)
+            string back = dungeon != null ? "Il dungeon ti ha respinto: torni alla cattedrale." : DesertMode.Active ? "Il deserto ti restituisce alla cattedrale." : "L'hotel ti riporta all'ingresso.";
+            return parts.Count == 0 ? back : "Perdi " + string.Join(" e ", parts) + ". " + back;
         }
 
         // ------------------------------------------------------------------ armi sui muri

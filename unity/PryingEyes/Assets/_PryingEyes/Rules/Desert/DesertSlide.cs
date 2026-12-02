@@ -44,6 +44,10 @@ namespace PryingEyes.Deserto
 
         public static float Tan => (float)Math.Tan(AngleDeg * Math.PI / 180.0);
 
+        /// <summary>Why a plan is refused (<see cref="Plan.why"/>), in the words the player reads.</summary>
+        public const string WhyBuilding = "un edificio sulla via dello scivolo", WhyLake = "lo scivolo finirebbe in un lago",
+            WhySteep = "la sabbia alla fine dello scivolo è troppo ripida", WhyNoSand = "lo scivolo non trova la sabbia";
+
         /// <summary>The height of the chute's surface over the deck at horizontal distance s from the rim (m, negative below): flat for the apron, a parabola that reaches the slope over the crest, then straight.</summary>
         public static float Drop(float s)
         {
@@ -100,21 +104,21 @@ namespace PryingEyes.Deserto
                 {
                     // a building: the chute passes over it with room to spare, or it is not let down here
                     float top = Math.Max(buildingTop(x, z), Math.Max(buildingTop(x + px * half, z + pz * half), buildingTop(x - px * half, z - pz * half)));
-                    if (y < top + OverBuildings) { plan.why = "un edificio sulla via dello scivolo"; return plan; }
+                    if (y < top + OverBuildings) { plan.why = WhyBuilding; return plan; }
                 }
                 if (s > Apron + Crest && y <= g + Clearance)
                 {
                     for (float r = -half; r <= RunOut + 1e-3f; r += 2f)
-                        if (water(x + dx * r, z + dz * r) || water(x + dx * r + px * half, z + dz * r + pz * half) || water(x + dx * r - px * half, z + dz * r - pz * half)) { plan.why = "lo scivolo finirebbe in un lago"; return plan; }
+                        if (water(x + dx * r, z + dz * r) || water(x + dx * r + px * half, z + dz * r + pz * half) || water(x + dx * r - px * half, z + dz * r - pz * half)) { plan.why = WhyLake; return plan; }
                     float g1 = ground(x + dx * 4f, z + dz * 4f), g0 = ground(x - dx * 4f, z - dz * 4f);
                     float rise = (float)(Math.Atan2(g1 - g0, 8f) * 180.0 / Math.PI);
                     plan.length = s; plan.contactY = y; plan.endRise = rise;
-                    if (rise > MaxEndRise) { plan.why = "la sabbia alla fine dello scivolo e' troppo ripida"; return plan; }
+                    if (rise > MaxEndRise) { plan.why = WhySteep; return plan; }
                     plan.ok = true;
                     return plan;
                 }
             }
-            plan.why = "lo scivolo non trova la sabbia";
+            plan.why = WhyNoSand;
             return plan;
         }
 

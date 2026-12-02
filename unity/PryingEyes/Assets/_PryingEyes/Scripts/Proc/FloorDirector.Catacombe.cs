@@ -108,6 +108,10 @@ namespace PryingEyes.Proc
                 if (isl != null) DesertCathedral.BuildIsland(cur); else DesertCathedral.Build(cur);      // basamento e scalinata sulla sabbia, o le torri sull'isola; poi leggii e altare (Scripts/Deserto)
                 DesertCathedral.PlaceStations(cur);
             }
+            // closed before the first pause: the places of the sand make panels of their own as they are built around the players, and one made in a frame between was carried up with the
+            // cathedral (a weapon panel hanging in the sky 40 m off the island)
+            var panels = WallBuy.Capture;
+            WallBuy.Capture = null;
             Physics.SyncTransforms();
             yield return null;
             if (desert) { DesertNav.Dirty(cur.bounds); Desert?.SetCathedral(cur); }      // la navmesh del deserto segue il giocatore e comprende la cattedrale (DesertNav.cs)
@@ -119,8 +123,7 @@ namespace PryingEyes.Proc
             if (isl != null)
             {
                 yield return RoomProbes.Bake(cur);            // le sonde si cuociono dove il piano e' il mondo; poi la cattedrale sale sull'isola
-                isl.Dock(cur, WallBuy.Capture);
-                WallBuy.Capture = null;
+                isl.Dock(cur, panels);
                 DesertNav.Dirty(cur.bounds);                  // e la sabbia all'origine dimentica che c'e' stata
             }
             else StartCoroutine(RoomProbes.Bake(cur));

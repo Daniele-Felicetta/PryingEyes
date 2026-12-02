@@ -4,7 +4,7 @@ kind: grimoire
 mode: standard
 summary: The Book of Witchcraft is a 19-node magic book: twelve outer nodes that improve the left hand, six inner nodes that are its spells, and the supreme node, Essenza Maledetta.
 image: img/grimoires/witchcraft.webp
-sources: docs/game/arms-and-magic.md, docs/game/tower.md, unity/PryingEyes/Assets/_PryingEyes/Scripts/Magia/Grimoire.cs
+sources: docs/game/arms-and-magic.md, docs/game/tower.md, unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/Grimoire.cs
 ---
 
 # The Book of Witchcraft

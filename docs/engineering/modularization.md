@@ -63,11 +63,12 @@ which the audit, written before that lab, does not list. They are grouped like t
 | `Rules/Score` | `PlayerPerks.cs`, `Punti.cs` (both in `Scripts/`) | `admissionlab` |
 | `Rules/Track` | `Catalogue.cs`, `Licences.cs`, `Championship.cs`, `Career.cs`, `Tuning.cs`, `BikeSheet.cs`, `EngineSynth.cs`, `Bikes.cs`, `BrakeCueWords.cs`, `Circuits.cs`, `RaceRoster.cs` (after T22; the 20 files that T15 moved were `Pista/PistaMath.cs`, `BikeSpec.cs`, `BikeModel.cs`, `Circuit.cs`, `CircuitGen.cs`, `RacingLine.cs`, `BikeDriver.cs`, `RaceRules.cs`, `PoseTape.cs`, `RaceReplay.cs`, `KeyShaper.cs`, `DrivingLine.cs`, `BrakeCue.cs` and the seven above) | `tracklab` |
 | `Rules/View` | `ViewField.cs` (written later, for the field of view: how wide the picture may be; no file moved) | `desertlab` |
+| `Rules/Magic` | `Magia/Grimoire.cs`, `MagicState.cs` (moved later, on 2 December 2026, once `magiclab` compiled them) | `magiclab` |
 
 Namespaces did not change (`PryingEyes.Proc`, `PryingEyes.Deserto`...), so no other file changed: the move was a `git mv` of each file with its
 `.meta` (the same GUIDs), plus the paths in six lab projects and in the pages that name them. Nothing outside `Rules/` needed an `internal` member to
 become public: the 56 files declare one non-public type, a helper of `Championship.cs` that nothing else uses, and seven `internal` members that are used only
-inside their own file. What no lab compiles stays where it is (`Magia/Grimoire.cs` and `MagicState.cs` need a lab first).
+inside their own file. What no lab compiled stayed where it was: `Magia/Grimoire.cs` and `MagicState.cs` waited for a lab of their own, `magiclab`, and moved to `Rules/Magic` with it on 2 December 2026.
 
 **After T22.** On 26 November 2026 the mechanism of the track mode left `Rules/Track`: 13 of its 20 files, and `BikeFigures.cs`, split off from `BikeSheet.cs`, are the package `Production.Racing` (`Packages/com.pryingeyes.racing/Runtime/`, 14 files and 3,850 lines; B1). The folder holds the game's own content of the track mode, 11 files and 1,379 lines, and the assembly `PryingEyes.Rules` references the package: the folders of `Rules/` hold 47 files and 9,763 lines today (the census at the head of the pull request of T22).
 

@@ -250,12 +250,16 @@ namespace PryingEyes
                 hudCanvas.worldCamera = cam;
                 hudCanvas.planeDistance = 0.2f;
                 Canvas.ForceUpdateCanvases();
+                I.hud.RefitToCanvas();          // the corners for the size of the picture, not for the size of the screen
+                Canvas.ForceUpdateCanvases();
             }
             cam.Render();
             if (hudCanvas != null)
             {
                 hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 hudCanvas.worldCamera = null;
+                Canvas.ForceUpdateCanvases();
+                I.hud.RefitToCanvas();          // and back to the screen
             }
             cam.targetTexture = prev;
             var tex = new Texture2D(W, H, TextureFormat.RGB24, false);

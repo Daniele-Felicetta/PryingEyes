@@ -21,10 +21,18 @@ namespace PryingEyes
         int prevNavX, prevNavY;
         readonly Vector3[] ringCorners = new Vector3[4];
 
-        static string HelpMoveText(bool pad) => "TIENITI IN MOVIMENTO\nI nemici ti inseguono subito. Usa scale, balconate e ripari per creare una via di fuga. " +
+        // sulla sabbia chi nasce riposa e rinuncia se si scappa lontano; nei piani, dungeon compresi, i nemici arrivano subito
+        static string HelpMoveText(bool pad, bool surface) => "TIENITI IN MOVIMENTO\n" + (surface
+                ? "I nemici ti inseguono quando ti avvicini, e rinunciano se scappi lontano. Usa rovine e ripari per una via di fuga. "
+                : "I nemici ti inseguono subito. Usa scale, balconate e ripari per creare una via di fuga. ") +
             (pad ? "R3 per il corpo a corpo." : "G per il corpo a corpo.");
-        static string HelpRoundText(bool pad) => "APRI NUOVE AREE\nLe ondate partono da sole. Spendi i punti alle porte con " + (pad ? "X tenuto" : "F") +
-            ": le aree acquistate restano aperte per tutti. " + (pad ? "Tieni la croce a destra per indicare le porte." : "V indica le porte.");
+        static string HelpRoundText(bool pad, bool desert)
+        {
+            string buy = pad ? "X tenuto" : "F", ping = pad ? "Tieni la croce a destra per indicare le porte." : "V indica le porte.";
+            return desert      // nel deserto le ondate e le aree stanno solo nei dungeon, che non si affrontano in compagnia
+                ? $"I DUNGEON\nSi affrontano da soli: passato il cancello partono le ondate e si esce solo abbattendo il boss. Compra le aree con {buy}. {ping}"
+                : $"APRI NUOVE AREE\nLe ondate partono da sole. Spendi i punti alle porte con {buy}: le aree acquistate restano aperte per tutti. {ping}";
+        }
 
         /// <summary>La cornice che segue la voce scelta: quattro liste sottili in un rettangolo che si adatta a quello che e' selezionato.</summary>
         void BuildPadUi()
@@ -117,19 +125,29 @@ namespace PryingEyes
             foreach (var bar in ringBars) bar.color = color;
         }
 
-        /// <summary>Le scritte che nominano i tasti seguono il dispositivo in uso: tastiera oppure controller.</summary>
+        /// <summary>Le scritte che nominano i tasti seguono il dispositivo in uso (tastiera oppure controller), e quelle che raccontano il gioco la
+        /// partita in corso: il deserto, con la sabbia e i suoi dungeon, oppure l'albergo.</summary>
         void RefreshHints()
         {
             bool pad = PadControls.Preferred, split = SplitScreen.Active;
-            string key = (pad ? "pad" : "tastiera") + (split ? "+split" : "");
+            bool desert = Deserto.DesertMode.Alive, surface = Deserto.DesertMode.OnSurface, island = desert && Deserto.DesertIslandBody.Active;
+            string key = (pad ? "pad" : "tastiera") + (split ? "+split" : "") + (surface ? "+sabbia" : desert ? "+dungeon" : "") + (island ? "+isola" : "");
             if (shownHints == key) return;
             shownHints = key;
             footer.text = pad ? FooterPad : FooterKeys;
             if (pauseHint != null)      // nello schermo condiviso riprende anche Start di un altro controller (la pausa e' di tutti)
                 pauseHint.text = (Coop.Active ? "Gli altri continuano a giocare. " : "La partita è sospesa. ") + (pad ? "Start o B per riprendere." : split ? "Esc o Start per riprendere." : "Esc per riprendere.");
-            if (padHelp != null) padHelp.gameObject.SetActive(pad);
-            helpMove.text = HelpMoveText(pad);
-            helpRound.text = HelpRoundText(pad);
+            if (padHelp != null)
+            {
+                // il foglio serve a chi ha il controller in mano: nello schermo condiviso anche quando le scritte nominano i tasti della tastiera
+                padHelp.gameObject.SetActive(pad || (split && PadControls.ConnectedMask() != 0));
+                padHelp.text = surface ? PadSheet.Replace("Back mappa", "Back menu Select") : PadSheet;      // sulla sabbia Back apre il menu di Select
+            }
+            helpTitle.text = HelpTitle(desert);
+            helpGoal.text = HelpGoalText(desert, island);
+            helpMove.text = HelpMoveText(pad, surface);
+            helpRound.text = HelpRoundText(pad, desert);
+            helpResources.text = HelpResourcesText(desert);
         }
     }
 }

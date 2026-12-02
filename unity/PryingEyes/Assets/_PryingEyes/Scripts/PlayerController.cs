@@ -358,17 +358,18 @@ namespace PryingEyes
 #endif
             if (jumpPressed && !Swimming) jumpBuf = OnClimbWall ? 0.26f : 0.15f; else jumpBuf -= dt;
             if (Downed) { wantCrouch = true; sprintInput = false; wantSprint = false; jumpBuf = 0f; }      // a terra: niente corsa ne' salto
-            // la corda dell'isola volante (PlayerController.Rope.cs): il corpo va dove vanno le mani; se la lascia, da qui in poi si cammina o si cade come sempre
-            if (OnRope) RopeStep(dt, f, inputEnabled, sprintKey, jumpPressed);
+            bool grapplePressed = ReadGrappleKey(inputEnabled);
+            // la corda dell'isola volante (PlayerController.Rope.cs): il verricello porta su o giu'; se la lascia, da qui in poi si cammina o si cade come sempre
+            if (OnRope) RopeStep(dt, f, wantCrouch, inputEnabled, ref jumpPressed, ref grapplePressed);
 
-            ReadGrapple(inputEnabled, jumpPressed, dt);
+            ReadGrapple(inputEnabled, grapplePressed, jumpPressed, dt);
             bool grappleMovement = GrappleAttached;
             Vector3 hv = new Vector3(vel.x, 0, vel.z);
             bool jumpFromSlide = slide && jumpBuf > 0f && (cc.isGrounded || coyote > 0f);
             UpdateSlide(dt, !Downed && !Swimming && !wading && !CheatFlight && !grappleMovement &&
                 !Mantling && !OnClimbWall && !Gliding && !OnRope, cc.isGrounded, wantCrouch, sprintInput, hv.magnitude);
             // Non espandere la capsula se il soffitto impedisce di rialzarsi.
-            if (!crouch && !slide && cc.height < heightStand - 0.01f)
+            if (!crouch && !slide && !OnRope && cc.height < heightStand - 0.01f)
             {
                 float radius = Mathf.Max(0.01f, cc.radius - cc.skinWidth);
                 Vector3 bottom = transform.position + Vector3.up * (cc.height - radius);
@@ -546,7 +547,7 @@ namespace PryingEyes
             // the split screen the shape is the one of its part on ITS monitor
             float viewAspect = SplitScreen.Active ? Seats.ViewAspect(Seats.Current, c.aspect) : c.aspect;
             float baseFov = ViewField.Standing(GameSettings.Fov, viewAspect);
-            float grappleFov = grappleMovement ? Mathf.InverseLerp(3f, 20f, vel.magnitude) * 5f : 0f;
+            float grappleFov = grappleMovement || OnRope ? Mathf.InverseLerp(3f, 20f, OnRope ? Mathf.Abs(ropeSpeed) : vel.magnitude) * 5f : 0f;
             float moveFov = 7f * Mathf.Max(IsSprinting ? 1f : 0f, slideFov);
             // a sprint, a slide, the wings, the grapple and the kicks open the view a few degrees, up to a ceiling of their own; aiming never opens it and keeps the zoom of the weapon
             float targetFov = ViewField.Moving(baseFov, (moveFov + 5f * WingAmount + grappleFov + fovKick) * motion, viewAspect)
@@ -582,7 +583,8 @@ namespace PryingEyes
             if (launchGrapple) LaunchGrapple();
             DrawParkourHands(dt);
             DrawGrapple();
-            weapon.Tick(dt, (f > 0 && wantSprint && !OnClimbWall && !GrappleLive) || Mantling, hs, cc.isGrounded || Mantling || OnClimbWall, crouch, lookDelta);
+            DrawRopeClamp();
+            weapon.Tick(dt, (f > 0 && wantSprint && !OnClimbWall && !GrappleLive && !OnRope) || Mantling, hs, cc.isGrounded || Mantling || OnClimbWall || OnRope, crouch, lookDelta);
             hud?.SetBars(hp, shield);
 
             // --- armi sui muri: prompt + acquisto con F ---
@@ -592,13 +594,13 @@ namespace PryingEyes
                 bool onThing = !onWall && Proc.Interact.Tick(cam);
                 // con un compagno a terra qui vicino Usa serve a rialzarlo: niente acquisti per sbaglio
                 bool parkourPrompt = ParkourPrompt();
-                if (!ParkourHandsBusy && (SeatInput.GetKeyDown(KeyCode.F) || TouchControls.Down(TouchControls.Action.Use)) && FindDownedMate(out _, out _) == null)
+                if (!ParkourHandsBusy && !OnRope && (SeatInput.GetKeyDown(KeyCode.F) || TouchControls.Down(TouchControls.Action.Use)) && FindDownedMate(out _, out _) == null)
                 { if (onWall) WallBuy.TryBuy(); else if (onThing) Proc.Interact.TryUse(); }
                 // dopo gli altri prompt (che cancellano la riga a ogni fotogramma): la presa alle spalle
                 if (!onWall && !onThing && !parkourPrompt) Knife.I?.PromptTick();
             }
             // un compagno a terra qui vicino: tenendo Usa lo si rialza (la sua riga vince sugli altri prompt)
-            if (!Downed && !ParkourHandsBusy && inputEnabled && (!GameManager.autoTest || testHoldUse))
+            if (!Downed && !ParkourHandsBusy && !OnRope && inputEnabled && (!GameManager.autoTest || testHoldUse))
                 ReviveOthersTick(dt, testHoldUse || SeatInput.GetKey(KeyCode.F) || TouchControls.Held(TouchControls.Action.Use));
         }
 
@@ -653,10 +655,10 @@ namespace PryingEyes
             Kick(1.2f, Random.Range(-1f, 1f) * 1.2f, 10f);
             if (hp <= 0f && PerkState.TakeRevive())
             {
-                // Rinascita: ti rialzi sul posto con meta' vita e tre secondi di tregua; il libro si riaprira' al piano dopo
+                // Rinascita: ti rialzi sul posto con meta' vita e tre secondi di tregua; il libro si riaprira' al piano (o al giorno) dopo
                 hp = MaxHp * 0.5f; shield = 50f; reviveInv = 3f;
                 hud?.SetBars(hp, shield);
-                hud?.Banner("Rinascita", "Il libro ti rialza. Una volta per piano.");
+                hud?.Banner("Rinascita", $"Il libro ti rialza: {FloorAllowances.Once}.");
                 hud?.Flash(new Color(0.55f, 1f, 0.62f), 0.9f, 0.65f);
                 Sfx.UI(SoundBank.PerkRevive, 0.85f);
                 return;

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using Debug = UnityEngine.Debug;
 
 namespace PryingEyes.Deserto
@@ -27,6 +28,8 @@ namespace PryingEyes.Deserto
         readonly List<(float d, int tx, int tz)> wanted = new List<(float, int, int)>();
         readonly byte[] blank = new byte[T * T * 4];
         bool dirty, disposed;
+        /// <summary>The tiles are painted with the cathedral on the sand; with the flying island they are not (<see cref="DesertIslandCard"/> draws it where it is).</summary>
+        bool cathedral = true;
 
         public Texture2D Texture => tex;
         /// <summary>Quanti quadrati servono alla finestra, quanti sono pronti, quanti ne sono stati dipinti in tutto e quanti hanno dato errore (per le prove).</summary>
@@ -73,6 +76,9 @@ namespace PryingEyes.Deserto
         public void Update(float cx, float cz)
         {
             if (disposed) return;
+            // the island (put aside or not, while a dungeon is visited) means no cathedral on the sand: if that changes under the same paper, everything is painted again
+            bool onSand = DesertIslandBody.I == null;
+            if (onSand != cathedral) { cathedral = onSand; Forget(); }
             Collect();
             wanted.Clear();
             int t0x = DesertMapGen.TileOf(cx - Half), t1x = DesertMapGen.TileOf(cx + Half), t0z = DesertMapGen.TileOf(cz - Half), t1z = DesertMapGen.TileOf(cz + Half);
@@ -101,14 +107,22 @@ namespace PryingEyes.Deserto
                 DesertWorld.SitesNearKnown(x0 + DesertMapGen.TileSize * 0.5f, z0 + DesertMapGen.TileSize * 0.5f, DesertMapGen.SiteReach, near);
                 var sites = near.ToArray();
                 int tx2 = w.tx, tz2 = w.tz;
+                bool withCathedral = cathedral;
                 jobs.Add(new Job
                 {
                     slot = slot, tx = tx2, tz = tz2,
-                    task = Task.Run(() => { var px = new byte[T * T * 4]; DesertMapGen.Paint(tx2, tz2, sites, px); return px; }),
+                    task = Task.Run(() => { var px = new byte[T * T * 4]; DesertMapGen.Paint(tx2, tz2, sites, px, withCathedral); return px; }),
                 });
             }
             Ready = done;
             if (dirty) { tex.Apply(false); dirty = false; }
+        }
+
+        /// <summary>Every tile back to the dark paper; what is still being painted is thrown away when it ends.</summary>
+        void Forget()
+        {
+            jobs.Clear();
+            for (int k = 0; k < S * S; k++) { slotX[k] = slotZ[k] = int.MinValue; ready[k] = false; Write(k, blank); }
         }
 
         bool IsRunning(int slot)
@@ -156,6 +170,42 @@ namespace PryingEyes.Deserto
             disposed = true;
             jobs.Clear();
             if (tex != null) Object.Destroy(tex);
+        }
+    }
+
+    /// <summary>The flying island on the paper of the desert. It moves, so it is not part of the tiles: it is a card of its own (<see cref="DesertMapGen.PaintIsland"/>), one picture for every map
+    /// (the minimap and the Map page of the Select menu), laid where the island is.</summary>
+    public static class DesertIslandCard
+    {
+        static Texture2D picture;
+
+        static Texture2D Picture
+        {
+            get
+            {
+                if (picture != null) return picture;
+                var px = new byte[DesertMapGen.CardW * DesertMapGen.CardH * 4];
+                DesertMapGen.PaintIsland(px);
+                picture = new Texture2D(DesertMapGen.CardW, DesertMapGen.CardH, TextureFormat.RGBA32, false) { name = "CartaIsola", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+                picture.LoadRawTextureData(px);
+                picture.Apply(false);
+                return picture;
+            }
+        }
+
+        /// <summary>Lays the card (a rect anchored at the middle of a map that shows 'player' there, at 'scale' HUD pixels a metre) where the island is, in the tint of the paper: only in a game with
+        /// the island, and fainter for one who is not on it, so that the sand under it can still be read.</summary>
+        public static void Place(RawImage card, Vector3 player, float scale, Color tint)
+        {
+            var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            if (card.gameObject.activeSelf != (isl != null)) card.gameObject.SetActive(isl != null);
+            if (isl == null) return;
+            if (card.texture == null) card.texture = Picture;
+            Vector3 mid = isl.WorldOf(new Vector3((DesertMapGen.CardX0 + DesertMapGen.CardX1) * 0.5f, 0f, (DesertMapGen.CardZ0 + DesertMapGen.CardZ1) * 0.5f));
+            card.rectTransform.anchoredPosition = new Vector2((mid.x - player.x) * scale, (mid.z - player.z) * scale);
+            card.rectTransform.sizeDelta = new Vector2(DesertMapGen.CardX1 - DesertMapGen.CardX0, DesertMapGen.CardZ1 - DesertMapGen.CardZ0) * scale;
+            if (!isl.Carries(player)) tint.a *= 0.72f;
+            card.color = tint;
         }
     }
 }

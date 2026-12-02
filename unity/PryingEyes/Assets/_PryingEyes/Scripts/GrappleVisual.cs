@@ -6,7 +6,7 @@ namespace PryingEyes
     internal sealed class GrappleVisual
     {
         static Material steel, brass, cable;
-        const float WinchScale = 0.72f;
+        const float WinchScale = 0.72f, ClampScale = 0.48f;
         readonly GameObject root;
         readonly Transform head, winch;
         readonly LineRenderer rope;
@@ -118,6 +118,21 @@ namespace PryingEyes
                 float t = (float)i / (rope.positionCount - 1);
                 rope.SetPosition(i, Vector3.Lerp(from, joint, t) + Vector3.down * (4f * t * (1f - t) * sag));
             }
+        }
+
+        /// <summary>Riding a rope (the flying island's): the winch is clamped on the rope itself, along it, and a thin strap goes to it from the harness; there is no hook. Kept for this alone: the
+        /// winch is smaller than on the chest.</summary>
+        internal void DrawClamped(Vector3 harness, Vector3 onRope)
+        {
+            if (!root.activeSelf) root.SetActive(true);
+            if (head.gameObject.activeSelf) head.gameObject.SetActive(false);
+            Vector3 back = harness - onRope;
+            back.y = 0f;
+            winch.localScale = Vector3.one * ClampScale;
+            winch.SetPositionAndRotation(onRope, Quaternion.LookRotation(Vector3.up, back.sqrMagnitude > 1e-4f ? back.normalized : Vector3.forward));
+            rope.startWidth = rope.endWidth = 0.012f;
+            rope.enabled = true;
+            for (int i = 0; i < rope.positionCount; i++) rope.SetPosition(i, Vector3.Lerp(harness, onRope, (float)i / (rope.positionCount - 1)));
         }
 
         internal void Hide() => root.SetActive(false);

@@ -413,6 +413,19 @@
       "page": "docs/engineering/testing.md"
     },
     {
+      "name": "survivalarmed",
+      "label": "survivaltest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/SurvivalTest.cs",
+      "args": ["-batchmode", "-nographics", "-autotest", "-survivaltest", "-survivalarmed", "-seed", "1000"],
+      "mode": "tower",
+      "timeout": 480,
+      "checks": 95,
+      "needs": ["runtime"],
+      "hazards": [],
+      "photos": {"args": ["-survivalshots"], "needs": ["gpu"], "folder": "unity_logs/survivaltest"},
+      "page": "docs/game/gunmen.md"
+    },
+    {
       "name": "cattedraletest",
       "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Cattedrale/CattedraleTest.cs",
       "args": ["-batchmode", "-nographics", "-autotest", "-cattedraletest", "-nowaves", "-seed", "1000"],
@@ -445,6 +458,18 @@
       "hazards": [],
       "photos": {"args": ["-desertshots"], "needs": ["gpu"], "folder": "hotel_build/deserto"},
       "page": "docs/game/the-desert.md"
+    },
+    {
+      "name": "desertarmati",
+      "label": "desertotest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
+      "args": ["-batchmode", "-nographics", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "armati", "-noisola"],
+      "mode": "desert",
+      "timeout": 700,
+      "needs": ["runtime"],
+      "hazards": [],
+      "photos": {"args": ["-desertshots"], "needs": ["gpu"], "folder": "hotel_build/deserto"},
+      "page": "docs/game/gunmen.md"
     },
     {
       "name": "desertisola",
@@ -498,6 +523,17 @@
       "mode": "desert",
       "timeout": 600,
       "needs": ["runtime"],
+      "hazards": [],
+      "page": "docs/game/flying-island.md"
+    },
+    {
+      "name": "desertisolacosti",
+      "label": "desertotest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
+      "args": ["-batchmode", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "isolacosti"],
+      "mode": "desert",
+      "timeout": 600,
+      "needs": ["runtime", "gpu"],
       "hazards": [],
       "page": "docs/game/flying-island.md"
     },

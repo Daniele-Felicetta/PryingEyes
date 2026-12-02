@@ -56,7 +56,7 @@ namespace PryingEyes
         }
 
         /// <summary>While set, every panel that Place makes is also added to this list: the flying island's cathedral is built at the origin and then docked on the island, and its panels (made
-        /// without a parent) must go with it (Scripts/Deserto/DesertIslandBody.cs).</summary>
+        /// without a parent) must go with it (Scripts/Deserto/DesertIslandBody.cs). It must be set only across code that does not pause: the places of the sand make panels too.</summary>
         public static List<WallBuy> Capture;
 
         /// <summary>Toglie solo i pannelli senza padre (quelli di una cattedrale che si rifa'): nel deserto i pannelli dei luoghi sono figli del luogo.</summary>

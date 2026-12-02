@@ -328,100 +328,69 @@ def native_city(job, executable):
             job.save()
 
 
-def weapon_state(job):
-    report = job.folder / "weapon-state.json"
+REPORT = object()       # in the arguments of a rules lab, the place of the path of the JSON report it writes
+
+
+def run_lab(job, name, project, *arguments, timeout=180):
+    """One rules lab: `dotnet run` of the .NET project `project` under tools/ with `arguments` (REPORT stands for the path of its JSON report,
+    <name>-state.json in the job's folder); every check of the report becomes a finding of the job with the report as evidence. Fails with
+    <NAME>_STATE_FAILED_OR_REPORT_MISSING when a check failed or the lab wrote no report."""
+    report = job.folder / f"{name}-state.json"
+    job.report["artifacts"].append(str(report)); job.save()
     result = None
-    job.report["artifacts"].append(str(report)); job.save()
     try:
-        job.run("weapon-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/weaponslab", "--", CATALOG, report], timeout=180)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text())
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"])
-            job.save()
-    if result is None or not result["ok"]: raise RuntimeError("WEAPON_STATE_FAILED_OR_REPORT_MISSING")
-
-
-def survival_state(job):
-    report = job.folder / "survival-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    try:
-        job.run("survival-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/survivallab", "--", report], timeout=180)
+        job.run(f"{name}-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / project, "--", *(report if a is REPORT else a for a in arguments)],
+                timeout=timeout)
     finally:
         if report.is_file():
             result = json.loads(report.read_text(encoding="utf-8"))
             job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if not report.is_file() or not result["ok"]: raise RuntimeError("SURVIVAL_STATE_FAILED_OR_REPORT_MISSING")
+    if result is None or not result["ok"]: raise RuntimeError(f"{name.upper()}_STATE_FAILED_OR_REPORT_MISSING")
+
+
+def weapon_state(job):
+    """The weapon rules lab: every weapon of the catalog against the frozen reload algorithm (ammunition, reload, cadence)."""
+    run_lab(job, "weapon", "tools/weaponslab", CATALOG, REPORT)
+
+
+def survival_state(job):
+    """The survival rules lab: the waves of the wave cycle (budget of enemies, pace of the spawns, limit of the living)."""
+    run_lab(job, "survival", "tools/survivallab", REPORT)
 
 
 def economy_state(job):
     """The economy rules lab: the reusable ledger/construction/market/loot/expedition package and the game's cathedral catalog."""
-    report = job.folder / "economy-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    result = None
-    try:
-        job.run("economy-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/economylab", "--", report], timeout=180)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text(encoding="utf-8"))
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if result is None or not result["ok"]: raise RuntimeError("ECONOMY_STATE_FAILED_OR_REPORT_MISSING")
+    run_lab(job, "economy", "tools/economylab", REPORT)
 
 
 def saves_state(job):
     """The save rules lab: the reusable JSON/format/migration/store package and the game's character schema (record, levels, old-file import)."""
-    report = job.folder / "saves-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    result = None
-    try:
-        job.run("saves-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/saveslab", "--", report], timeout=180)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text(encoding="utf-8"))
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if result is None or not result["ok"]: raise RuntimeError("SAVES_STATE_FAILED_OR_REPORT_MISSING")
+    run_lab(job, "saves", "tools/saveslab", REPORT)
 
 
 def track_state(job):
     """The track rules lab: the motorcycle physics, the circuit generator, the rider AI and the race rules (the cooperative race included) of the track mode, compiled from the game's own files."""
-    report = job.folder / "track-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    result = None
-    try:
-        job.run("track-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/tracklab", "--", report], timeout=300)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text(encoding="utf-8"))
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if result is None or not result["ok"]: raise RuntimeError("TRACK_STATE_FAILED_OR_REPORT_MISSING")
+    run_lab(job, "track", "tools/tracklab", REPORT, timeout=300)
 
 
 def desert_state(job):
     """The desert rules lab: the ground, the regions and the sites, the clock and the weather of the desert mode, and the building and stack generators, compiled from the game's own files."""
-    report = job.folder / "desert-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    result = None
-    try:
-        job.run("desert-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/desertlab", "--", "--report", report], timeout=180)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text(encoding="utf-8"))
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if result is None or not result["ok"]: raise RuntimeError("DESERT_STATE_FAILED_OR_REPORT_MISSING")
+    run_lab(job, "desert", "tools/desertlab", "--report", REPORT)
 
 
 def admission_state(job):
     """The admission rules lab: who may join a co-op session (the host's gate, the token a guest sends, the roster of seats) and the perks a player carries, compiled from the game's own files."""
-    report = job.folder / "admission-state.json"
-    job.report["artifacts"].append(str(report)); job.save()
-    result = None
-    try:
-        job.run("admission-state", ["dotnet", "run", "-c", "Release", "--project", ROOT / "tools/admissionlab", "--", report], timeout=180)
-    finally:
-        if report.is_file():
-            result = json.loads(report.read_text(encoding="utf-8"))
-            job.report["findings"].extend({**finding, "evidence": str(report)} for finding in result["findings"]); job.save()
-    if result is None or not result["ok"]: raise RuntimeError("ADMISSION_STATE_FAILED_OR_REPORT_MISSING")
+    run_lab(job, "admission", "tools/admissionlab", REPORT)
+
+
+def magic_state(job):
+    """The magic rules lab: the two grimoires of the secret book room (their nineteen nodes, prices and locks), a player's magic state (essence, spells, seals, cooldowns, the numbers the books promise) and what a run saves of it, compiled from the game's own files."""
+    run_lab(job, "magic", "tools/magiclab", REPORT)
+
+
+def combat_state(job):
+    """The combat rules lab: the weapons of the human enemies (each one a weapon of the catalog), who comes in the waves and on the sand, how they aim, hit and take turns, and the snipers of the desert towers, compiled from the game's own files."""
+    run_lab(job, "combat", "tools/combatlab", CATALOG, REPORT)
 
 
 def plan_findings(computed, fixture):
@@ -647,6 +616,10 @@ class PryingEyes(Project):
                             about="The floor generator: its plans against the committed hashes, and the protocol revision"),
               "admission": Suite(lambda ctx, runtime: admission_state(ctx.job), kind="lab", seconds=3,
                                  about="Getting into a co-op session: the host's gate, the token a guest sends and the roster of seats; and the perks a player carries"),
+              "magic": Suite(lambda ctx, runtime: magic_state(ctx.job), kind="lab", seconds=3,
+                             about="The two grimoires and a player's magic: prices and locks of the nodes, essence, spells, seals, cooldowns and what a run saves"),
+              "combat": Suite(lambda ctx, runtime: combat_state(ctx.job), kind="lab", seconds=3,
+                              about="The human enemies: their weapons, who comes, aim, hits, turns to fire, and the snipers of the desert towers"),
               "compile": Suite(lambda ctx, runtime: compile_scripts(ctx.job, ctx.tools["unity"]), kind="editor", needs=("editor",), seconds=15,
                                about="The scripts compile: the editor, started with no method, compiles them and quits; each compiler error is a finding with its file and line"),
               **{name: player_suite(entry) for name, entry in PLAYER_ENTRIES.items()}}

@@ -23,8 +23,8 @@ namespace PryingEyes
             DmBike = new Color(0.30f, 0.80f, 0.82f);
 
         RectTransform dmRoot, dmWin;
-        RawImage dmImage;
-        Image dmArrowRim, dmArrow, dmHomeRim, dmHome, dmBikeRim;
+        RawImage dmImage, dmIsland;
+        Image dmArrowRim, dmArrow, dmHomeRim, dmHome, dmBikeRim, dmRopeRim;
         readonly List<Image> dmEnemyRims = new List<Image>(), dmEnemyCores = new List<Image>();
         readonly Image[] dmMateRims = new Image[3], dmMateCores = new Image[3];
         DesertMapTiles dmTiles;
@@ -39,6 +39,12 @@ namespace PryingEyes
         public int DesertMapReady => dmTiles != null ? dmTiles.Ready : 0;
         public DesertMapTiles DesertMapPaper => dmTiles;
         public Rect DesertMapUv => dmImage != null ? dmImage.uvRect : default;
+        /// <summary>For the tests: the card of the flying island is on the minimap, where (HUD pixels from the centre, north up), and how solid.</summary>
+        public bool DesertMapIslandShown => dmIsland != null && dmIsland.gameObject.activeSelf;
+        public Vector2 DesertMapIslandAt => dmIsland != null ? dmIsland.rectTransform.anchoredPosition : Vector2.zero;
+        public float DesertMapIslandAlpha => dmIsland != null ? dmIsland.color.a : 0f;
+        public bool DesertMapRopeShown => dmRopeRim != null && dmRopeRim.gameObject.activeSelf;
+        public Vector2 DesertMapRopeAt => dmRopeRim != null ? dmRopeRim.rectTransform.anchoredPosition : Vector2.zero;
         public bool DesertMapHomeShown => dmHome != null && dmHome.gameObject.activeSelf;
         public Vector2 DesertMapHomeAt => dmHome != null ? dmHome.rectTransform.anchoredPosition : Vector2.zero;
         /// <summary>Per le prove: c'e' il tondo della tua moto parcheggiata, dove sta sulla carta (pixel dal centro, nord in alto) e quanti pixel dell'HUD fa un metro.</summary>
@@ -102,6 +108,7 @@ namespace PryingEyes
                 dmTint.a = 1f;
             }
             dmImage.color = dmTint;
+            DesertIslandCard.Place(dmIsland, p, DmScale, dmTint);
 
             // te: la freccia rossa, ruotata come lo sguardo (yaw in radianti, 0 verso nord, positivo verso est)
             var rot = Quaternion.Euler(0f, 0f, -pl.yaw * Mathf.Rad2Deg);
@@ -175,6 +182,10 @@ namespace PryingEyes
                 dmHomeRim.rectTransform.anchoredPosition = at; dmHome.rectTransform.anchoredPosition = at;
                 dmHomeRim.rectTransform.localRotation = hr; dmHome.rectTransform.localRotation = hr;
             }
+            // with the island, from the sand: a golden dot where its rope comes down, the way back up (the knot on the island's card is too small at this size)
+            bool rope = !outside && pl.alive && DesertIslandBody.Active && !DesertIslandBody.I.Carries(p);
+            if (dmRopeRim.gameObject.activeSelf != rope) dmRopeRim.gameObject.SetActive(rope);
+            if (rope) dmRopeRim.rectTransform.anchoredPosition = DmLocal(new Vector3(hx, 0f, hz), p);
 
             // la tua moto, parcheggiata: un tondo turchese dove l'hai lasciata (in sella sei la freccia rossa, e a terra la ritrovi dal puntino). Fuori dalla finestra sta sul bordo, dalla sua
             // parte, a meno che finisca sotto la freccia d'oro di casa: la moto appena nata, ai piedi della scalinata, non ha bisogno di un secondo segno
@@ -254,6 +265,9 @@ namespace PryingEyes
             var paper = Box(dmWin, "Carta", Vector2.zero, new Vector2(DmWindow, DmWindow));
             dmImage = paper.gameObject.AddComponent<RawImage>();
             dmImage.raycastTarget = false;
+            dmIsland = DmMarker("Isola", dmWin, 8f).gameObject.AddComponent<RawImage>();       // the flying island, over the paper and under everything else
+            dmIsland.raycastTarget = false;
+            dmIsland.gameObject.SetActive(false);
             // l'ombra morbida sul bordo della carta, la stessa dei piani (e' un di piu': senza non cambia niente)
             try { Proc.MapAssets.Ensure(); Img(dmWin, "Ombra", Vector2.zero, new Vector2(DmWindow, DmWindow), new Color(1f, 1f, 1f, 0.85f), Proc.MapAssets.Shade()); }
             catch (System.Exception e) { Debug.LogWarning("[PryingEyes] minimappa del deserto: niente ombra sul bordo (" + e.Message + ")"); }
@@ -277,6 +291,9 @@ namespace PryingEyes
                 dmMateCores[i] = DmDisc("Colore", dmMateRims[i].transform, 7f, Color.white);
                 dmMateRims[i].gameObject.SetActive(false);
             }
+            dmRopeRim = DmDisc("CordaOrlo", dmWin, 13f, DmRim);
+            DmDisc("Corda", dmRopeRim.transform, 9f, DesertHome.Gold);
+            dmRopeRim.gameObject.SetActive(false);
             dmBikeRim = DmDisc("MotoOrlo", dmWin, 13f, DmRim);
             DmDisc("Moto", dmBikeRim.transform, 9f, DmBike);
             dmBikeRim.gameObject.SetActive(false);

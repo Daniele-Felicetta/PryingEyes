@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Production.Economy;
 using PryingEyes.Cattedrale;
+using PryingEyes.Combat;
 using PryingEyes.Proc;
 using UnityEngine;
 using UnityEngine.AI;
@@ -174,13 +175,26 @@ namespace PryingEyes.Deserto
             {
                 TickWanderers(p, Time.deltaTime);
                 WakeTick(p, Time.deltaTime);
+                TickSnipers(Time.deltaTime);
                 BossWatch();
             }
             lootT -= Time.unscaledDeltaTime;
             if (lootT <= 0f) { lootT = 0.8f; OutdoorLoot(p); }
             LibraryTick(p);
             CleanTick();
-            if (DesertMode.Clock.day != day) { day = DesertMode.Clock.day; if (day > 0) Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Il sole sorge ancora sulla sabbia. I luoghi sono come li hai lasciati.")); }
+            if (DesertMode.Clock.day != day) NewDay();
+        }
+
+        /// <summary>Il giorno e' cambiato (a mezzanotte). Nel deserto fa le veci del piano nuovo: tornano le cose di una volta per piano
+        /// (FloorAllowances) e c'e' l'annuncio. Il primo fotogramma di un regista non e' un giorno nuovo: la sabbia si rifa' anche
+        /// uscendo da un dungeon.</summary>
+        void NewDay()
+        {
+            bool first = day < 0;
+            day = DesertMode.Clock.day;
+            if (first) return;
+            FloorAllowances.Renew();
+            Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Passata la mezzanotte: potenziamenti e rinascite tornano."));
         }
 
         // ------------------------------------------------------------------ il bordo del mondo
@@ -482,12 +496,13 @@ namespace PryingEyes.Deserto
             var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
             if (isl != null)
             {
-                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough
+                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough, and from
+                // DesertHome.ShowFrom on the golden arrow at the top says it with the distance (said twice, the line went on to a third line)
                 if (!isl.Carries(p) && gate.Length == 0)
                 {
                     Vector3 foot = isl.RopeFoot;
                     float df = Flat(p, foot);
-                    home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
+                    if (df < DesertHome.ShowFrom) home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
                 }
             }
             else
@@ -500,13 +515,16 @@ namespace PryingEyes.Deserto
                 }
             }
             string text = place + dung + gate + home;
-            if (dung.Length > 0 && text.Length > MaxWhere) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
+            var land = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
+            int room = MaxWhere - (land == Biome.Desert ? 0 : DesertMode.BiomeName(land).Length + 5);      // fuori dal deserto il nome del bioma sta nella stessa riga (FloorDirector.DesertObjective)
+            if (dung.Length > 0 && text.Length > room) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
             nearTexts[si] = text;
             return text;
         }
 
-        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e il bioma sta nei 110 che la scritta tiene.</summary>
-        const int MaxWhere = 84;
+        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e la fase (fino a 18) sta negli 88 che entrano nella scritta senza andare a capo
+        /// (e' stretta, per fermarsi prima dell'etichetta della freccia: HUD.cs).</summary>
+        const int MaxWhere = 70;
 
         /// <summary>Il dungeon non ancora vinto piu' vicino tra i luoghi noti (in 'dist' la distanza dal suo perimetro), o null.</summary>
         Site NearestDungeon(Vector3 p, out float dist)
@@ -558,6 +576,8 @@ namespace PryingEyes.Deserto
         /// <summary>A che distanza (m) si svegliano i nemici di giorno e di notte (misurata con il dislivello pesato: un nemico due piani sopra non sente chi e' fuori).
         /// Oltre <see cref="LeashDist"/> per <see cref="LeashSeconds"/> secondi chi e' sveglio rinuncia e torna a riposare dov'era.</summary>
         public const float WakeDay = 30f, WakeNight = 48f, LeashDist = 130f, LeashBoss = 220f, LeashSeconds = 7f, VerticalWeight = 2.2f;
+        /// <summary>Le pattuglie armate in giro (non chi e' di guardia in un luogo) tengono d'occhio il largo: si svegliano da piu' lontano.</summary>
+        public const float WakePatrolDay = 55f, WakePatrolNight = 62f;
         float wakeT;
         readonly List<Enemy> wakeList = new List<Enemy>(), dozeList = new List<Enemy>();
 
@@ -587,6 +607,7 @@ namespace PryingEyes.Deserto
                 if (e.dormant)
                 {
                     float wake = baseWake * (Enemy.IsFlying(e.type) ? 1.25f : 1f) * (Enemy.IsBoss(e.type) ? 0.85f : 1f);
+                    if (Enemy.IsGunman(e.type) && wanderers.Contains(e)) wake = DesertMode.Clock.IsNight ? WakePatrolNight : WakePatrolDay;
                     if (d < wake) wakeList.Add(e);
                 }
                 else
@@ -635,6 +656,12 @@ namespace PryingEyes.Deserto
             else back = new Vector3(-Mathf.Sin(others[turn - 1].yaw), 0f, -Mathf.Cos(others[turn - 1].yaw));       // dietro le spalle del compagno (yaw: 0 verso +z)
             back.y = 0f;
             if (back.sqrMagnitude < 0.01f) back = Vector3.back;
+            // ogni tanto, al posto di uno solo, una pattuglia armata
+            if (Random.value < GunmanMix.PatrolChance(danger) && GunmenAbroad() < GunmanMix.PatrolCap(players))
+            {
+                SpawnPatrol(centre, back.normalized, danger, night, players);
+                return;
+            }
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 // di giorno gruppi fermi in giro (li si incontra davanti come dietro); di notte chi caccia arriva da dietro e di lato
@@ -642,7 +669,7 @@ namespace PryingEyes.Deserto
                 Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back.normalized : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
                 Vector3 c = centre + dir * (awake ? Random.Range(46f, 64f) : Random.Range(40f, 72f));
                 if (players > 1 && DesertAnchors.NearestFlat(c) < 36f) continue;             // non sotto il naso di un altro giocatore
-                if (DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;
+                if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;     // (with the island there is no cathedral on the sand, nor a safe circle round where it was)
                 if (InSiteFootprint(c.x, c.z, 7f)) continue;
                 c.y = DesertWorld.Height(c.x, c.z);
                 if (!DesertNav.Covers(c)) continue;
@@ -669,6 +696,78 @@ namespace PryingEyes.Deserto
         {
             DesertWorld.SitesNearKnown(x, z, margin, tmp);
             return tmp.Count > 0;
+        }
+
+        // ------------------------------------------------------------------ le pattuglie armate (predoni e soldati: Rules/Combat/Gunmen.cs)
+        int GunmenAbroad()
+        {
+            int n = 0;
+            foreach (var e in wanderers) if (e != null && !e.IsDead && Enemy.IsGunman(e.type)) n++;
+            return n;
+        }
+
+        /// <summary>Il carattere di un tratto di sabbia per chi gira armato: le citta' morte sono dei soldati, i paesi e i luoghi sacri misti, il resto dei predoni.</summary>
+        static GunmanMix.Land LandAt(float x, float z)
+        {
+            var region = DesertWorld.RegionAt(x, z);
+            if (region == Region.DeadTown) return GunmanMix.Land.Town;
+            return region == Region.Hamlets || region == Region.Holy ? GunmanMix.Land.Village : GunmanMix.Land.Wild;
+        }
+
+        /// <summary>Una pattuglia di uno, due o tre della stessa risma, piu' lontano di chi gira disarmato: di giorno ferma nel suo tratto, di notte a volte gia' in caccia da
+        /// dietro o di lato. Non escono dalla sabbia: sono persone, sono gia' li'.</summary>
+        void SpawnPatrol(Vector3 centre, Vector3 back, float danger, bool night, int players)
+        {
+            int size = Mathf.Min(GunmanMix.PatrolSize(danger, Random.value), GunmanMix.PatrolCap(players) - GunmenAbroad());
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                bool awake = night && Random.value < 0.5f;
+                Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                if (!PatrolSpot(centre + dir * Random.Range(62f, 95f), players, out Vector3 first)) continue;
+                var kind = GunmanMix.PatrolKind(LandAt(first.x, first.z), danger, Random.value);
+                for (int i = 0; i < size; i++)
+                {
+                    Vector3 spot = first;
+                    if (i > 0 && !PatrolSpot(first + Quaternion.Euler(0f, i * 137f + Random.Range(-30f, 30f), 0f) * Vector3.forward * Random.Range(2.2f, 4f), players, out spot)) continue;
+                    var e = Enemy.Spawn(Enemy.GunmanType(kind), spot);
+                    if (e == null) return;
+                    e.maxHp *= 0.85f + 0.30f * danger; e.hp = e.maxHp; e.speed *= 1f + 0.06f * (danger - 1f);
+                    if (!awake)
+                    {
+                        e.Doze();
+                        e.SetHome(new Vector2(first.x - 14f, first.z - 14f), new Vector2(first.x + 14f, first.z + 14f));
+                    }
+                    wanderers.Add(e);
+                }
+                if (GameManager.autoTest) Debug.Log($"[PryingEyes] deserto: pattuglia di {size} ({kind}) a {first}, {(awake ? "in caccia" : "ferma")}");
+                return;
+            }
+        }
+
+        /// <summary>Un punto della sabbia dove puo' stare una pattuglia: lontano dalla cattedrale (i loro fucili arrivano lontano), fuori dai luoghi, non sotto il naso di un
+        /// altro giocatore, con la navmesh.</summary>
+        bool PatrolSpot(Vector3 c, int players, out Vector3 at)
+        {
+            at = default;
+            if (players > 1 && DesertAnchors.NearestFlat(c) < 50f) return false;
+            if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius + 40f) return false;
+            if (InSiteFootprint(c.x, c.z, 7f)) return false;
+            c.y = DesertWorld.Height(c.x, c.z);
+            if (!DesertNav.Covers(c) || !NavMesh.SamplePosition(c + Vector3.up * 1.5f, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+            at = hit.position;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ i cecchini sulle torri (DesertSnipers, Enemy.Sniper.cs)
+        float sniperT;
+
+        /// <summary>Due volte al secondo: sulle torri vicine salgono i loro cecchini, da quelle lontane da tutti se ne vanno.</summary>
+        void TickSnipers(float dt)
+        {
+            sniperT -= dt;
+            if (sniperT > 0f) return;
+            sniperT = 0.5f;
+            foreach (var rt in rts.Values) DesertSnipers.Tick(rt);
         }
 
         // ------------------------------------------------------------------ i boss
@@ -727,7 +826,7 @@ namespace PryingEyes.Deserto
                     var rng = new Rng((int)(DesertNoise.Hash(cx, cz, DesertMode.Seed + 733) & 0x7fffffff));
                     if (!rng.Chance(0.40)) { emptyCells.Add(k); continue; }
                     float x = (cx + rng.Range(0.1f, 0.9f)) * CellSize, z = (cz + rng.Range(0.1f, 0.9f)) * CellSize;
-                    if (DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }
+                    if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }     // nothing lies inside the church, where it stands on the sand
                     if (InSiteFootprint(x, z, 9f)) { emptyCells.Add(k); continue; }
                     if (terrain != null && !terrain.Ready(new Vector3(x, 0f, z), 4f)) continue;         // la sabbia deve esserci, altrimenti si riprova
                     float y = GroundAt(x, z);

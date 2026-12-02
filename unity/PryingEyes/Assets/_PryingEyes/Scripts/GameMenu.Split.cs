@@ -173,10 +173,5 @@ namespace PryingEyes
         {
             if (SplitScreen.Active) leaveNote.text += "\nLo schermo condiviso si chiude per tutti i giocatori.";
         }
-
-        void SplitPauseText()
-        {
-            if (padHelp != null) padHelp.gameObject.SetActive(PadControls.Preferred || (SplitScreen.Active && PadControls.ConnectedMask() != 0));
-        }
     }
 }

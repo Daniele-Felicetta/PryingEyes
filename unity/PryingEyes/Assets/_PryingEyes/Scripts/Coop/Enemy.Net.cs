@@ -3,7 +3,9 @@ using UnityEngine;
 namespace PryingEyes
 {
     /// <summary>Cose che l'ospite racconta degli attacchi di un nemico, perche' gli altri ne mostrino animazione e suono.</summary>
-    public enum EnemyEvt : byte { Attack = 1, Strike, Cast, Hit, Whistle, Help, SentinelCharge, SentinelShot }
+    public enum EnemyEvt : byte { Attack = 1, Strike, Cast, Hit, Whistle, Help, SentinelCharge, SentinelShot,
+        // the gunmen (Enemy.Gunman.cs): the rifle comes up, a sniper's point stops following, a shot, the rifle goes down
+        GunAim, GunLock, GunShot, GunLower }
 
     /// <summary>Lo stato di un nemico come viaggia in rete (non affidabile, ~10 Hz): 18 byte piu' l'id. 'status' sono gli stati di magie e
     /// sigilli (EnemyStatus.NetFlags: fuoco, sangue, acido, stordito, lento, congelato), perche' i pupazzi li mostrino.</summary>
@@ -67,7 +69,7 @@ namespace PryingEyes
             {
                 pos = transform.position,
                 yaw = transform.eulerAngles.y * Mathf.Deg2Rad,
-                pitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x) * Mathf.Deg2Rad,
+                pitch = body != null ? aimPitch : Mathf.DeltaAngle(0f, transform.eulerAngles.x) * Mathf.Deg2Rad,
                 speed = vel.magnitude,
                 hp = maxHp > 0f ? Mathf.Clamp01(hp / maxHp) : 1f,
                 alert = alert, seeing = seeing, relentless = relentless,
@@ -189,6 +191,12 @@ namespace PryingEyes
             var want = Quaternion.Euler(Archetype == EnemyType.Occhio ? net.pitch * Mathf.Rad2Deg : 0f, net.yaw * Mathf.Rad2Deg, 0f);
             if (!IsFlying(type) || (atkLock <= 0 && !sentinelCharging))
                 transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-10f * dt));
+            if (body != null)
+            {
+                // a gunman: posed by code from what the host tells (Enemy.Gunman.cs)
+                UpdateGunPuppet(dt, to.sqrMagnitude <= 49f && dt > 0f ? to * ((1f - Mathf.Exp(-12f * dt)) / dt) : Vector3.zero);
+                return;
+            }
             speedSm = Mathf.Lerp(speedSm, net.speed, 1f - Mathf.Exp(-8f * dt));
             float v = speedSm;
             vel = transform.forward * v;
@@ -288,6 +296,12 @@ namespace PryingEyes
                     break;
                 case EnemyEvt.Help:
                     Sfx.At(SoundBank.AlertSting, transform.position + Vector3.up * 2f, 0.9f, 0.62f, 4f, 55f);
+                    break;
+                case EnemyEvt.GunAim:
+                case EnemyEvt.GunLock:
+                case EnemyEvt.GunShot:
+                case EnemyEvt.GunLower:
+                    PuppetGun(evt, pos, extra);
                     break;
             }
         }

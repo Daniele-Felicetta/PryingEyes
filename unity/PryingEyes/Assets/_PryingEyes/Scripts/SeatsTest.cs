@@ -55,7 +55,7 @@ namespace PryingEyes
         protected override void Finish()
         {
             foreach (var s in Seats.All) PadControls.Inject(s.pad, null);
-            PadControls.Inject(null); PadControls.Disable();
+            PadControls.Inject(null); PadControls.TestPoll = null; PadControls.Disable();
             Check("nessuna eccezione runtime", exceptions == 0);
             Check("nessun errore nel registro", errors == 0);
             foreach (var s in samples) Debug.Log("[PryingEyes] seatstest registro: " + s);
@@ -614,6 +614,7 @@ namespace PryingEyes
                 Check("prima della pausa il mondo gira", !GameMenu.Paused && !GameMenu.Blocked && Time.timeScale == 1f);
 
                 var asker = seats[n - 1];
+                PadControls.TestPoll = slot => slot == 3 ? Pad() : default;     // un controller collegato e fermo, che nessuno adotta
                 PadControls.Inject(asker.pad, Pad(PadControls.StartBtn));
                 yield return null; yield return null; yield return null;
                 PadControls.Inject(asker.pad, null);
@@ -622,6 +623,11 @@ namespace PryingEyes
                 foreach (var s in seats) { var c = s.hud.GetComponent<Canvas>(); huds &= c != null && !c.enabled; }
                 Check($"Start sul controller del giocatore {n}: la pausa e' di tutti (mondo fermo, comandi bloccati)", GameMenu.Paused && GameMenu.Blocked && Time.timeScale == 0f);
                 Check("in pausa gli HUD di tutti i giocatori sono nascosti", huds);
+                var sheet = typeof(GameMenu).GetField("padHelp", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(GameMenu.I) as Component;
+                bool sheetShown = sheet != null && sheet.gameObject.activeInHierarchy;
+                Check("in pausa, con un controller collegato, il suo foglio dei tasti si vede anche mentre le scritte nominano la tastiera",
+                    !PadControls.Preferred && sheetShown, $"scritte del controller {PadControls.Preferred}, foglio visibile {sheetShown}");
+                PadControls.TestPoll = null;
                 if (Seats.Monitors > 1)
                 {
                     bool covers = true;
