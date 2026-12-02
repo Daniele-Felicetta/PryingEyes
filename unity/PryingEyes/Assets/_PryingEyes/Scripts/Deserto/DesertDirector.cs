@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Production.Economy;
 using PryingEyes.Cattedrale;
+using PryingEyes.Combat;
 using PryingEyes.Proc;
 using UnityEngine;
 using UnityEngine.AI;
@@ -174,6 +175,7 @@ namespace PryingEyes.Deserto
             {
                 TickWanderers(p, Time.deltaTime);
                 WakeTick(p, Time.deltaTime);
+                TickSnipers(Time.deltaTime);
                 BossWatch();
             }
             lootT -= Time.unscaledDeltaTime;
@@ -574,6 +576,8 @@ namespace PryingEyes.Deserto
         /// <summary>A che distanza (m) si svegliano i nemici di giorno e di notte (misurata con il dislivello pesato: un nemico due piani sopra non sente chi e' fuori).
         /// Oltre <see cref="LeashDist"/> per <see cref="LeashSeconds"/> secondi chi e' sveglio rinuncia e torna a riposare dov'era.</summary>
         public const float WakeDay = 30f, WakeNight = 48f, LeashDist = 130f, LeashBoss = 220f, LeashSeconds = 7f, VerticalWeight = 2.2f;
+        /// <summary>Le pattuglie armate in giro (non chi e' di guardia in un luogo) tengono d'occhio il largo: si svegliano da piu' lontano.</summary>
+        public const float WakePatrolDay = 55f, WakePatrolNight = 62f;
         float wakeT;
         readonly List<Enemy> wakeList = new List<Enemy>(), dozeList = new List<Enemy>();
 
@@ -603,6 +607,7 @@ namespace PryingEyes.Deserto
                 if (e.dormant)
                 {
                     float wake = baseWake * (Enemy.IsFlying(e.type) ? 1.25f : 1f) * (Enemy.IsBoss(e.type) ? 0.85f : 1f);
+                    if (Enemy.IsGunman(e.type) && wanderers.Contains(e)) wake = DesertMode.Clock.IsNight ? WakePatrolNight : WakePatrolDay;
                     if (d < wake) wakeList.Add(e);
                 }
                 else
@@ -651,6 +656,12 @@ namespace PryingEyes.Deserto
             else back = new Vector3(-Mathf.Sin(others[turn - 1].yaw), 0f, -Mathf.Cos(others[turn - 1].yaw));       // dietro le spalle del compagno (yaw: 0 verso +z)
             back.y = 0f;
             if (back.sqrMagnitude < 0.01f) back = Vector3.back;
+            // ogni tanto, al posto di uno solo, una pattuglia armata
+            if (Random.value < GunmanMix.PatrolChance(danger) && GunmenAbroad() < GunmanMix.PatrolCap(players))
+            {
+                SpawnPatrol(centre, back.normalized, danger, night, players);
+                return;
+            }
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 // di giorno gruppi fermi in giro (li si incontra davanti come dietro); di notte chi caccia arriva da dietro e di lato
@@ -685,6 +696,78 @@ namespace PryingEyes.Deserto
         {
             DesertWorld.SitesNearKnown(x, z, margin, tmp);
             return tmp.Count > 0;
+        }
+
+        // ------------------------------------------------------------------ le pattuglie armate (predoni e soldati: Rules/Combat/Gunmen.cs)
+        int GunmenAbroad()
+        {
+            int n = 0;
+            foreach (var e in wanderers) if (e != null && !e.IsDead && Enemy.IsGunman(e.type)) n++;
+            return n;
+        }
+
+        /// <summary>Il carattere di un tratto di sabbia per chi gira armato: le citta' morte sono dei soldati, i paesi e i luoghi sacri misti, il resto dei predoni.</summary>
+        static GunmanMix.Land LandAt(float x, float z)
+        {
+            var region = DesertWorld.RegionAt(x, z);
+            if (region == Region.DeadTown) return GunmanMix.Land.Town;
+            return region == Region.Hamlets || region == Region.Holy ? GunmanMix.Land.Village : GunmanMix.Land.Wild;
+        }
+
+        /// <summary>Una pattuglia di uno, due o tre della stessa risma, piu' lontano di chi gira disarmato: di giorno ferma nel suo tratto, di notte a volte gia' in caccia da
+        /// dietro o di lato. Non escono dalla sabbia: sono persone, sono gia' li'.</summary>
+        void SpawnPatrol(Vector3 centre, Vector3 back, float danger, bool night, int players)
+        {
+            int size = Mathf.Min(GunmanMix.PatrolSize(danger, Random.value), GunmanMix.PatrolCap(players) - GunmenAbroad());
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                bool awake = night && Random.value < 0.5f;
+                Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                if (!PatrolSpot(centre + dir * Random.Range(62f, 95f), players, out Vector3 first)) continue;
+                var kind = GunmanMix.PatrolKind(LandAt(first.x, first.z), danger, Random.value);
+                for (int i = 0; i < size; i++)
+                {
+                    Vector3 spot = first;
+                    if (i > 0 && !PatrolSpot(first + Quaternion.Euler(0f, i * 137f + Random.Range(-30f, 30f), 0f) * Vector3.forward * Random.Range(2.2f, 4f), players, out spot)) continue;
+                    var e = Enemy.Spawn(Enemy.GunmanType(kind), spot);
+                    if (e == null) return;
+                    e.maxHp *= 0.85f + 0.30f * danger; e.hp = e.maxHp; e.speed *= 1f + 0.06f * (danger - 1f);
+                    if (!awake)
+                    {
+                        e.Doze();
+                        e.SetHome(new Vector2(first.x - 14f, first.z - 14f), new Vector2(first.x + 14f, first.z + 14f));
+                    }
+                    wanderers.Add(e);
+                }
+                if (GameManager.autoTest) Debug.Log($"[PryingEyes] deserto: pattuglia di {size} ({kind}) a {first}, {(awake ? "in caccia" : "ferma")}");
+                return;
+            }
+        }
+
+        /// <summary>Un punto della sabbia dove puo' stare una pattuglia: lontano dalla cattedrale (i loro fucili arrivano lontano), fuori dai luoghi, non sotto il naso di un
+        /// altro giocatore, con la navmesh.</summary>
+        bool PatrolSpot(Vector3 c, int players, out Vector3 at)
+        {
+            at = default;
+            if (players > 1 && DesertAnchors.NearestFlat(c) < 50f) return false;
+            if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius + 40f) return false;
+            if (InSiteFootprint(c.x, c.z, 7f)) return false;
+            c.y = DesertWorld.Height(c.x, c.z);
+            if (!DesertNav.Covers(c) || !NavMesh.SamplePosition(c + Vector3.up * 1.5f, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+            at = hit.position;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ i cecchini sulle torri (DesertSnipers, Enemy.Sniper.cs)
+        float sniperT;
+
+        /// <summary>Due volte al secondo: sulle torri vicine salgono i loro cecchini, da quelle lontane da tutti se ne vanno.</summary>
+        void TickSnipers(float dt)
+        {
+            sniperT -= dt;
+            if (sniperT > 0f) return;
+            sniperT = 0.5f;
+            foreach (var rt in rts.Values) DesertSnipers.Tick(rt);
         }
 
         // ------------------------------------------------------------------ i boss

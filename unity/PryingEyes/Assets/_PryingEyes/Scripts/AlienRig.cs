@@ -16,6 +16,8 @@ namespace PryingEyes
             EnemyType.Primario or EnemyType.Vigile or EnemyType.Cardinale => EnemyType.Abate,
             // le varianti dell'orda (Enemy.Varianti.cs) camminano e colpiscono come il monaco
             EnemyType.Appestato or EnemyType.Flagellante or EnemyType.Statua => EnemyType.Monaco,
+            // the gunmen walk like the monk (their own weapons, Enemy.Gunman.cs)
+            EnemyType.Predone or EnemyType.Soldato or EnemyType.PredoneCecchino or EnemyType.SoldatoCecchino => EnemyType.Monaco,
             _ => kind
         };
 

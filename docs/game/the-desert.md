@@ -139,7 +139,8 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    weapon. The store, the market and the other works are the usual ones, and everything you pick up goes **directly to the store** (as in
    direct play): there is no satchel to bring home.
 8. **Enemies.** Monks mostly, and the farther from the cathedral the tougher and the more varied (abbots, eyes, flagellants, plague bearers,
-   statues; theatres and sanatoria have their own): their health and speed grow with the distance (`DesertMode.Danger`: 1 at the cathedral,
+   statues, and from 150 m on the **people with guns**: raiders and soldiers among the guards and in patrols on the sand, snipers on some towers,
+   [gunmen.md](gunmen.md); theatres and sanatoria have their own): their health and speed grow with the distance (`DesertMode.Danger`: 1 at the cathedral,
    4 at 4.5 km). **There is no stealth in the desert** (the floors' cones of sight, hearing, footstep noise and the takedown are off): whoever is born
    there **rests** (`Enemy.dormant`), wandering in their zone without noticing anything, until you come within 30 m (48 at night), or someone hits
    them, or one beside them (16 m) wakes; then they know where you are and come for you, like the enemies of the rounds. If you run farther than
@@ -844,6 +845,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 & $exe -batchmode -autotest -desertotest -desertonly tracce -desertshots -seed 1000         # the tyre tracks: the counts, the ground, the wind and four photos
 & $exe -batchmode -autotest -desertotest -desertonly motonemici -seed 1000                  # shooting from the saddle at real enemies: a monk standing and a monk the bike passes
 & $exe -batchmode -nographics -autotest -desertotest -desertonly motoinvesti -seed 1000     # the bike against enemies on foot: a monk, a row of five, an abbot, a monk at 11 km/h and a long frame (no graphics card)
+& $exe -batchmode -nographics -autotest -desertotest -desertonly armati -noisola -seed 1000 # the people who shoot: the four kinds, the aim and its warning, patrols, a tower sniper (no graphics card; with -desertshots, photographs)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly motopiano -seed 1000       # the bike ridden blind over flat sand at 83 and 112 km/h: crashes, dips, seams, streaming (add -motofar 5000 -motofps 90: far from the origin, at 90 frames a second)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly scale -seed 1000           # the stair of the cathedral: the physics against the drawn stone, four walks, the camera's jump (add -desertshots for the eight photographs)
 & $exe -batchmode -nographics -autotest -desertotest -desertonly ombre -seed 1000           # the distance of the sun's shadows under a roof and out again, read at every frame (add -legacyshadows to see the jump of 140 m)
@@ -883,7 +885,7 @@ and `-wallcell 3,-3` (split complex, ground floor, room 18 south). The original 
 reattaching after a leftward leap. These routes should now report zero crossings from a clear start.
 
 Several phases are long (or are only photographs) and run only when asked by name (`-desertonly parkour`, `parkourwalls`, `soak`, `varieta`, `prestazioni`, `costi`, `esterni`, `rovine`, `muri`, `portale`, `orizzonte`,
-`paesaggio`, `nuvole`, `cose`, `galleria`, `rilievi`, `look`, `suolo`, `orme`, `creste`, `salina`, `cammino`, `percorso`, `vita`, `moto`, `motosuono`, `motourto`, `motocattedrale`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `torreombre`, `garage`, `menu`, `negozio` or `cabina`, one or more per run, separated by commas), since the default run would double in time. Most are the ones of the livelier desert,
+`paesaggio`, `nuvole`, `cose`, `galleria`, `rilievi`, `look`, `suolo`, `orme`, `creste`, `salina`, `cammino`, `percorso`, `vita`, `moto`, `motosuono`, `motourto`, `motocattedrale`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `torreombre`, `garage`, `menu`, `negozio`, `cabina` or `armati` ([gunmen.md](gunmen.md)), one or more per run, separated by commas), since the default run would double in time. Most are the ones of the livelier desert,
 to be run with `-desertshots` and looked at: **`nuvole`** (photos only) shoots the sky from the churchyard with three covers (`DesertSky.CloudOverride`: 0.12, 0.27 and 0.45) at noon, 16:24 and
 17:54, once away from the sun and once into it: it is how the shape and the light of the clouds and the rays were judged; **`paesaggio`** (photos only) takes the first look from the churchyard at dawn, noon, dusk, night and in a storm and, from a
 vantage point of the dunes, the badlands and the holy land (the highest spot of the area with a gentle slope, looking where the ground rises most), the landscape by day, with

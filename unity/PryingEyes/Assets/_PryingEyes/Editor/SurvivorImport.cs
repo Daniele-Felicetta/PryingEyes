@@ -8,17 +8,32 @@ using UnityEngine.Rendering.Universal;
 
 namespace PryingEyes.EditorTools
 {
-    /// <summary>Importa i quattro sopravvissuti esportati da Blender (modelli/personaggi/genera_personaggi.py -- export): texture,
-    /// materiali URP Lit (pelle, vestiti, capelli, occhi), rig Generic senza clip (si anima da codice, SurvivorRig) e prefab in
-    /// Resources/Survivors/&lt;id&gt;. Shot() li fotografa a riposo in una scena vuota (non salvata).
+    /// <summary>Importa i modelli di persone esportati da Blender (modelli/personaggi/genera_personaggi.py -- export): i quattro
+    /// sopravvissuti (Models/Survivors) e i due nemici armati (Models/Gunmen, vedi gunmen.py): texture, materiali URP Lit, rig Generic
+    /// senza clip (si anima da codice, SurvivorBody) e prefab in Resources/Survivors/&lt;id&gt; e Resources/Gunmen/&lt;id&gt;. Ogni modello ha
+    /// i set di texture che ha (pelle, vestiti, capelli, occhi; i nemici anche 'armor' metallico e 'glow' luminoso). Shot() li fotografa
+    /// a riposo in una scena vuota (non salvata).
     /// Da CLI: Unity.exe -batchmode -projectPath ... -executeMethod PryingEyes.EditorTools.SurvivorImport.RunAndShot -quit</summary>
     public static class SurvivorImport
     {
-        const string Dir = "Assets/_PryingEyes/Models/Survivors";
-        const string TexDir = Dir + "/Textures";
-        const string MatDir = Dir + "/Materials";
-        const string ResDir = "Assets/_PryingEyes/Resources/Survivors";
-        static readonly string[] Groups = { "skin", "outfit", "hair", "eyes" };
+        sealed class Family
+        {
+            public string folder, prefix;
+            public string Dir => "Assets/_PryingEyes/Models/" + folder;
+            public string TexDir => Dir + "/Textures";
+            public string MatDir => Dir + "/Materials";
+            public string ResDir => "Assets/_PryingEyes/Resources/" + folder;
+        }
+
+        static readonly Family[] Families =
+        {
+            new Family { folder = "Survivors", prefix = "Survivor" },
+            new Family { folder = "Gunmen", prefix = "Gunman" },
+        };
+        static readonly string[] Groups = { "skin", "outfit", "armor", "hair", "eyes", "glow" };
+        /// <summary>Quanto brillano le parti 'glow' (visiere e spie): ben sopra 1 perche' il bloom le veda. La riga della visiera e' alta un
+        /// centimetro, meno di un pixel a distanza di combattimento: solo cosi' si legge in una sala buia.</summary>
+        const float GlowIntensity = 7f;
 
         public static void RunAndShot()
         {
@@ -26,9 +41,10 @@ namespace PryingEyes.EditorTools
             Shot();
         }
 
-        static IEnumerable<string> Ids()
+        static IEnumerable<string> Ids(Family f)
         {
-            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { Dir }))
+            if (!AssetDatabase.IsValidFolder(f.Dir)) yield break;
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { f.Dir }))
             {
                 string p = AssetDatabase.GUIDToAssetPath(guid);
                 if (p.EndsWith(".fbx")) yield return Path.GetFileNameWithoutExtension(p);
@@ -38,14 +54,18 @@ namespace PryingEyes.EditorTools
         public static void Run()
         {
             AssetDatabase.Refresh();
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { TexDir }))
-                ConfigureTexture((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)));
-            if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder(Dir, "Materials");
-            foreach (var id in Ids())
+            foreach (var f in Families)
             {
-                var mats = SetupMaterials(id);
-                SetupModel(id, mats);
-                BuildPrefab(id);
+                if (!AssetDatabase.IsValidFolder(f.Dir)) continue;
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { f.TexDir }))
+                    ConfigureTexture((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)));
+                if (!AssetDatabase.IsValidFolder(f.MatDir)) AssetDatabase.CreateFolder(f.Dir, "Materials");
+                foreach (var id in Ids(f))
+                {
+                    var mats = SetupMaterials(f, id);
+                    SetupModel(f, id, mats);
+                    BuildPrefab(f, id);
+                }
             }
             AssetDatabase.SaveAssets();
         }
@@ -69,30 +89,33 @@ namespace PryingEyes.EditorTools
         public static void Diag()
         {
             AssetDatabase.Refresh();
-            foreach (var id in Ids())
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ResDir}/{id}.prefab");
-                if (prefab == null) { Debug.Log($"[Survivor] {id}: prefab mancante"); continue; }
-                foreach (var r in prefab.GetComponentsInChildren<Renderer>(true))
-                    foreach (var m in r.sharedMaterials)
-                    {
-                        Texture bm = m != null && m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : null;
-                        Debug.Log($"[Survivor] {id}: {r.name} -> {(m != null ? m.name : "null")} shader={(m != null ? m.shader.name : "-")} base={(bm != null ? bm.name : "null")} asset={(m != null ? AssetDatabase.GetAssetPath(m) : "")}");
-                    }
-                foreach (var o in AssetDatabase.LoadAllAssetsAtPath($"{Dir}/{id}.fbx"))
-                    if (o is Material fm) Debug.Log($"[Survivor] {id}: l'FBX contiene il materiale '{fm.name}'");
-            }
+            foreach (var f in Families)
+                foreach (var id in Ids(f))
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{f.ResDir}/{id}.prefab");
+                    if (prefab == null) { Debug.Log($"[Survivor] {id}: prefab mancante"); continue; }
+                    foreach (var r in prefab.GetComponentsInChildren<Renderer>(true))
+                        foreach (var m in r.sharedMaterials)
+                        {
+                            Texture bm = m != null && m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : null;
+                            Debug.Log($"[Survivor] {id}: {r.name} -> {(m != null ? m.name : "null")} shader={(m != null ? m.shader.name : "-")} base={(bm != null ? bm.name : "null")} asset={(m != null ? AssetDatabase.GetAssetPath(m) : "")}");
+                        }
+                    foreach (var o in AssetDatabase.LoadAllAssetsAtPath($"{f.Dir}/{id}.fbx"))
+                        if (o is Material fm) Debug.Log($"[Survivor] {id}: l'FBX contiene il materiale '{fm.name}'");
+                }
         }
 
-        static Texture2D Tex(string name, string ext) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{name}.{ext}");
+        static Texture2D Tex(Family f, string name, string ext) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{f.TexDir}/{name}.{ext}");
 
-        static Dictionary<string, Material> SetupMaterials(string id)
+        static Dictionary<string, Material> SetupMaterials(Family f, string id)
         {
             var d = new Dictionary<string, Material>();
             foreach (var g in Groups)
             {
-                string name = $"Survivor_{id}_{g}";
-                string path = $"{MatDir}/{name}.mat";
+                var baseMap = Tex(f, $"{id}_{g}_base", "jpg");
+                if (baseMap == null) continue;                  // un modello ha solo i set che ha
+                string name = $"{f.prefix}_{id}_{g}";
+                string path = $"{f.MatDir}/{name}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null)
                 {
@@ -100,29 +123,36 @@ namespace PryingEyes.EditorTools
                     AssetDatabase.CreateAsset(m, path);
                 }
                 m.shader = Shader.Find("Universal Render Pipeline/Lit");
-                m.SetTexture("_BaseMap", Tex($"{id}_{g}_base", "jpg"));
+                m.SetTexture("_BaseMap", baseMap);
                 m.SetColor("_BaseColor", Color.white);
-                var n = Tex($"{id}_{g}_normal", "jpg");
+                var n = Tex(f, $"{id}_{g}_normal", "jpg");
                 if (n != null)
                 {
                     m.SetTexture("_BumpMap", n);
                     m.SetFloat("_BumpScale", 1f);
                     m.EnableKeyword("_NORMALMAP");
                 }
-                m.SetTexture("_MetallicGlossMap", Tex($"{id}_{g}_mask", "png"));
+                m.SetTexture("_MetallicGlossMap", Tex(f, $"{id}_{g}_mask", "png"));
                 m.EnableKeyword("_METALLICSPECGLOSSMAP");
                 m.SetFloat("_Metallic", 1f);
                 m.SetFloat("_Smoothness", 1f);
                 m.SetFloat("_SmoothnessTextureChannel", 0f);
+                if (g == "glow")
+                {
+                    m.SetTexture("_EmissionMap", baseMap);
+                    m.SetColor("_EmissionColor", Color.white * GlowIntensity);
+                    m.EnableKeyword("_EMISSION");
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                }
                 EditorUtility.SetDirty(m);
                 d[g] = m;
             }
             return d;
         }
 
-        static void SetupModel(string id, Dictionary<string, Material> mats)
+        static void SetupModel(Family f, string id, Dictionary<string, Material> mats)
         {
-            var mi = (ModelImporter)AssetImporter.GetAtPath($"{Dir}/{id}.fbx");
+            var mi = (ModelImporter)AssetImporter.GetAtPath($"{f.Dir}/{id}.fbx");
             mi.globalScale = 1f;
             mi.useFileScale = true;
             mi.bakeAxisConversion = true;
@@ -134,7 +164,7 @@ namespace PryingEyes.EditorTools
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             // i materiali dentro l'FBX portano il nome di Blender, spesso col suffisso .001 (ne esisteva gia' uno con quel nome): si
             // rimappa per nome ripulito, con il nome vero come sorgente (la mappa resta nell'importatore: le volte dopo non serve)
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath($"{Dir}/{id}.fbx"))
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath($"{f.Dir}/{id}.fbx"))
             {
                 if (!(o is Material fm)) continue;
                 string clean = System.Text.RegularExpressions.Regex.Replace(fm.name, @"\.\d+$", "");
@@ -158,24 +188,30 @@ namespace PryingEyes.EditorTools
             return null;
         }
 
-        static void BuildPrefab(string id)
+        static void BuildPrefab(Family f, string id)
         {
             if (!AssetDatabase.IsValidFolder("Assets/_PryingEyes/Resources")) AssetDatabase.CreateFolder("Assets/_PryingEyes", "Resources");
-            if (!AssetDatabase.IsValidFolder(ResDir)) AssetDatabase.CreateFolder("Assets/_PryingEyes/Resources", "Survivors");
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Dir}/{id}.fbx");
+            if (!AssetDatabase.IsValidFolder(f.ResDir)) AssetDatabase.CreateFolder("Assets/_PryingEyes/Resources", f.folder);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{f.Dir}/{id}.fbx");
             // radice pulita: la radice dell'FBX porta la conversione degli assi di Blender e non va toccata
-            var go = new GameObject("Survivor_" + id);
+            var go = new GameObject(f.prefix + "_" + id);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(model);
             inst.name = "Model";
             inst.transform.SetParent(go.transform, false);
             var eyes = FindRenderer(go, "_eyes");
-            Transform hips = null;
-            foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (t.name == "Hips") hips = t;
-            if (eyes != null && hips != null)
+            Transform hips = null, foot = null, toe = null;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
             {
-                // il volto deve guardare verso +Z: gli occhi stanno davanti al bacino
-                float dz = eyes.bounds.center.z - hips.position.z;
-                Debug.Log($"[Survivor] {id}: occhi davanti al bacino dz={dz:F3}");
+                if (t.name == "Hips") hips = t;
+                if (t.name == "Foot_L") foot = t;
+                if (t.name == "Toe_L") toe = t;
+            }
+            // il volto deve guardare verso +Z: gli occhi stanno davanti al bacino; chi non ha occhi (caschi, bende) ha le punte dei
+            // piedi davanti alle caviglie
+            if (eyes != null && hips != null || foot != null && toe != null)
+            {
+                float dz = eyes != null && hips != null ? eyes.bounds.center.z - hips.position.z : toe.position.z - foot.position.z;
+                Debug.Log($"[Survivor] {id}: avanti dz={dz:F3}");
                 if (dz < 0f) inst.transform.RotateAround(Vector3.zero, Vector3.up, 180f);
             }
             foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -189,8 +225,10 @@ namespace PryingEyes.EditorTools
             var bounds = rends[0].bounds;
             foreach (var r in rends) bounds.Encapsulate(r.bounds);
             var smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>();
-            Debug.Log($"[Survivor] {id}: bounds={bounds.size} mesh={smrs.Length} ossa={smrs[0].bones.Length}");
-            PrefabUtility.SaveAsPrefabAsset(go, $"{ResDir}/{id}.prefab");
+            int tris = 0;
+            foreach (var s in smrs) if (s.sharedMesh != null) tris += (int)(s.sharedMesh.GetIndexCount(0) / 3);
+            Debug.Log($"[Survivor] {id}: bounds={bounds.size} mesh={smrs.Length} triangoli={tris} ossa={smrs[0].bones.Length}");
+            PrefabUtility.SaveAsPrefabAsset(go, $"{f.ResDir}/{id}.prefab");
             Object.DestroyImmediate(go);
         }
 
@@ -214,7 +252,7 @@ namespace PryingEyes.EditorTools
             Object.DestroyImmediate(tex);
         }
 
-        /// <summary>Foto a riposo di ogni sopravvissuto: davanti, tre quarti, dietro e il volto. hotel_build/survivors/&lt;id&gt;_*.png</summary>
+        /// <summary>Foto a riposo di ogni modello: davanti, tre quarti, dietro e il volto. hotel_build/survivors/&lt;id&gt;_*.png</summary>
         public static void Shot()
         {
             ShaderUtil.allowAsyncCompilation = false;
@@ -243,31 +281,32 @@ namespace PryingEyes.EditorTools
             ad.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             var rt = new RenderTexture(900, 1100, 24);
             cam.targetTexture = rt;
-            foreach (var id in Ids())
-            {
-                var prefab = Resources.Load<GameObject>("Survivors/" + id);
-                if (prefab == null) continue;
-                var go = Object.Instantiate(prefab);
-                var views = new (string name, Vector3 pos, Vector3 look, float fov)[]
+            foreach (var f in Families)
+                foreach (var id in Ids(f))
                 {
-                    ("fronte", new Vector3(0f, 1.0f, 4.6f), new Vector3(0f, 0.9f, 0f), 32f),
-                    ("tre_quarti", new Vector3(3.0f, 1.2f, 3.5f), new Vector3(0f, 0.9f, 0f), 32f),
-                    ("retro", new Vector3(-1.2f, 1.2f, -4.2f), new Vector3(0f, 0.9f, 0f), 32f),
-                    ("volto", new Vector3(0.3f, 1.66f, 1.3f), new Vector3(0f, 1.62f, 0f), 30f),
-                };
-                bool warm = false;
-                foreach (var v in views)
-                {
-                    camGo.transform.position = v.pos;
-                    camGo.transform.LookAt(v.look);
-                    cam.fieldOfView = v.fov;
-                    if (!warm) { cam.Render(); warm = true; }
-                    cam.Render();
-                    Save(rt, $"{outDir}/{id}_{v.name}.png");
+                    var prefab = Resources.Load<GameObject>(f.folder + "/" + id);
+                    if (prefab == null) continue;
+                    var go = Object.Instantiate(prefab);
+                    var views = new (string name, Vector3 pos, Vector3 look, float fov)[]
+                    {
+                        ("fronte", new Vector3(0f, 1.0f, 4.6f), new Vector3(0f, 0.9f, 0f), 32f),
+                        ("tre_quarti", new Vector3(3.0f, 1.2f, 3.5f), new Vector3(0f, 0.9f, 0f), 32f),
+                        ("retro", new Vector3(-1.2f, 1.2f, -4.2f), new Vector3(0f, 0.9f, 0f), 32f),
+                        ("volto", new Vector3(0.3f, 1.66f, 1.3f), new Vector3(0f, 1.62f, 0f), 30f),
+                    };
+                    bool warm = false;
+                    foreach (var v in views)
+                    {
+                        camGo.transform.position = v.pos;
+                        camGo.transform.LookAt(v.look);
+                        cam.fieldOfView = v.fov;
+                        if (!warm) { cam.Render(); warm = true; }
+                        cam.Render();
+                        Save(rt, $"{outDir}/{id}_{v.name}.png");
+                    }
+                    Debug.Log("[Survivor] foto: " + id);
+                    Object.DestroyImmediate(go);
                 }
-                Debug.Log("[Survivor] foto: " + id);
-                Object.DestroyImmediate(go);
-            }
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
         }

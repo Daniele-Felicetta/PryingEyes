@@ -1,3 +1,4 @@
+using PryingEyes.Combat;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -148,11 +149,13 @@ namespace PryingEyes.Proc
                 for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i-1], corners[i]);
                 if (length > pathMax || (attempt < unseenTries && Targets.AnySees(q + Vector3.up))) continue;
                 var type = PickSurvivalType(room);
+                // chi ha un'arma e' una persona: non sale dal pavimento, arriva solo dove nessuno guarda; qui si vede, e al suo posto sale un altro dell'ondata
+                if (Enemy.IsGunman(type) && Targets.AnySees(q + Vector3.up)) type = FloorDirector.I.PickRoundType(room);
                 if (Enemy.IsFlying(type)) q.y += 1.8f;
                 if (Physics.CheckSphere(q + Vector3.up * 0.6f, 0.4f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
                 var e = Enemy.Spawn(type, q);
                 if (e == null) continue;
-                if (!Enemy.IsFlying(type)) e.RiseFromGround(Random.Range(1.0f, 1.35f));     // sale dal pavimento
+                if (!Enemy.IsFlying(type) && !Enemy.IsGunman(type)) e.RiseFromGround(Random.Range(1.0f, 1.35f));     // sale dal pavimento
                 Scale(e); e.MakeRelentless(); mine.Add(e); RoundFlare.At(q);
                 if (branchBossPending) { branchBossPending = false; MarkBranchBoss(e); }
                 return true;
@@ -161,8 +164,8 @@ namespace PryingEyes.Proc
         }
 
         /// <summary>Chi nasce in un'ondata: il Cardinale apre le ondate ottave (una volta), poi le varianti a percentuali che salgono con
-        /// le ondate (flagellanti dalla terza, appestati dalla quarta, al massimo una statua viva dalla sesta), altrimenti il tipo del
-        /// piano (monaci, abati, volanti, costumi a tema). La Processione resta delle falene.</summary>
+        /// le ondate (dalla terza qualche predone o soldato armato, pochi alla volta, e i flagellanti; dalla quarta gli appestati; al massimo
+        /// una statua viva dalla sesta), altrimenti il tipo del piano (monaci, abati, volanti, costumi a tema). La Processione resta delle falene.</summary>
         Enemy.EnemyType PickSurvivalType(Room room)
         {
             if (branchBossPending && System.Enum.TryParse(Cattedrale.Rami.BossDi(FloorDirector.I.floor).bossTipo, out Enemy.EnemyType bt)) return bt;
@@ -170,6 +173,9 @@ namespace PryingEyes.Proc
             if (moth) return Enemy.EnemyType.Veglia;
             float r = Random.value;
             if (Round >= 6 && r < 0.05f && CountAlive(Enemy.EnemyType.Statua) == 0) return Enemy.EnemyType.Statua;
+            // la gente armata (Rules/Combat/Gunmen.cs)
+            if (Random.value < GunmanMix.WaveChance(Round) && CountAlive(Enemy.EnemyType.Predone) + CountAlive(Enemy.EnemyType.Soldato) < GunmanMix.WaveAlive(Round))
+                return Enemy.GunmanType(GunmanMix.WaveKind(Random.value));
             r = Random.value;
             float flag = Round >= 3 ? Mathf.Min(0.20f, 0.08f + 0.012f * Round) : 0f;
             float plague = Round >= 4 ? Mathf.Min(0.14f, 0.05f + 0.010f * Round) : 0f;

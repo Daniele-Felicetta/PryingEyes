@@ -364,6 +364,11 @@ namespace PryingEyes.Cattedrale
             ["Flagellante"] = new Coppia { comuni = T(0.26, E(Risorse.Legno, 5, 1, 2), E(Risorse.Ossa, 5)), rare = T(0.06, E(Risorse.Sangue, 1)) },
             ["Statua"] = new Coppia { comuni = T(0.75, E(Risorse.Acciaio, 5, 3, 5), E(Risorse.Ossa, 5, 3, 5)), rare = T(0.15, E(Risorse.Brace, 5), E(Risorse.Cuori, 5)) },
             ["Cardinale"] = new Coppia { comuni = T(1.0, E(Risorse.Ossa, 3, 6, 10), E(Risorse.Legno, 3, 6, 10), E(Risorse.Acciaio, 3, 6, 10)), rare = T(1.0, E(Risorse.Brace, 1, 1, 2), E(Risorse.Cuori, 1, 1, 2), E(Risorse.Sangue, 1, 1, 2)) },
+            // the people with guns (Rules/Combat): what they carry is wood and steel more than bones; a tower's sniper is worth the climb
+            ["Predone"] = new Coppia { comuni = T(0.30, E(Risorse.Legno, 5, 1, 2), E(Risorse.Acciaio, 3), E(Risorse.Ossa, 2, 1, 2)), rare = T(0.03, E(Risorse.Sangue, 3), E(Risorse.Brace, 2), E(Risorse.Cuori, 2)) },
+            ["Soldato"] = new Coppia { comuni = T(0.38, E(Risorse.Acciaio, 7, 1, 2), E(Risorse.Legno, 2), E(Risorse.Ossa, 2, 1, 2)), rare = T(0.05, E(Risorse.Brace, 4), E(Risorse.Cuori, 3), E(Risorse.Sangue, 2)) },
+            ["PredoneCecchino"] = new Coppia { comuni = T(0.60, E(Risorse.Legno, 5, 2, 3), E(Risorse.Acciaio, 5, 2, 3)), rare = T(0.10, E(Risorse.Brace, 5), E(Risorse.Sangue, 3)) },
+            ["SoldatoCecchino"] = new Coppia { comuni = T(0.65, E(Risorse.Acciaio, 7, 2, 4), E(Risorse.Legno, 3, 1, 2)), rare = T(0.12, E(Risorse.Brace, 5), E(Risorse.Cuori, 4)) },
         };
         static readonly Coppia nessuno = new Coppia { comuni = T(0.12, E(Risorse.Ossa, 1)), rare = T(0.02, E(Risorse.Sangue, 1)) };
 

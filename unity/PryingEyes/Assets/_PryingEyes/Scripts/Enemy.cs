@@ -13,7 +13,9 @@ namespace PryingEyes
     {
         public enum EnemyType { Occhio, Abate, Monaco, Veglia, Medusa, Portachiavi, Maschera, Direttore, Infermiere, Primario, Spazzino, Vigile,
             // varianti dell'orda (Enemy.Varianti.cs): sempre in fondo, il numero viaggia in rete
-            Appestato, Flagellante, Statua, Cardinale, Sentinella }
+            Appestato, Flagellante, Statua, Cardinale, Sentinella,
+            // people who shoot back (Enemy.Gunman.cs): desert raiders, soldiers in powered suits and the snipers of both (Deserto/Enemy.Sniper.cs)
+            Predone, Soldato, PredoneCecchino, SoldatoCecchino }
         public EnemyType type;
 
         public float hp, maxHp, speed;
@@ -53,7 +55,7 @@ namespace PryingEyes
         /// (l'origine e' ai piedi: prima mirava sempre 80 cm sopra l'origine e mancava l'occhio di mezzo metro).</summary>
         public Vector3 AimPoint => Archetype == EnemyType.Occhio
             ? transform.position
-            : transform.position + Vector3.up * (Archetype == EnemyType.Abate ? 1.1f : 0.8f);
+            : transform.position + Vector3.up * (body != null ? (crouched ? 0.8f : 1.15f) : Archetype == EnemyType.Abate ? 1.1f : 0.8f);
 
         /// <summary>I volanti (occhio, falena, medusa) puntano al petto del giocatore e lo scarto dai muri (SphereCast su EnvMask) non ne vede la
         /// capsula, che sta sullo strato Ignore Raycast: i loro collider si infilavano nel CharacterController e a ogni fotogramma il recupero
@@ -111,15 +113,16 @@ namespace PryingEyes
             Material glow;
             List<Material> flashes;
             EnemyType archetype = BaseType(t);
-            GameObject go = t == EnemyType.Sentinella ? BuildSentinel(out glow, out flashes)
+            GameObject go = IsGunman(t) ? BuildGunman(t, out glow, out flashes)
+                : t == EnemyType.Sentinella ? BuildSentinel(out glow, out flashes)
                 : IsVariant(t) ? BuildVariant(t, out glow, out flashes)
                 : IsThemed(t) ? BuildThemed(t, out glow, out flashes)
                 : t == EnemyType.Medusa ? BuildMedusa(out glow, out flashes)
                 : IsAlien(t) ? BuildAlien(t, out glow, out flashes)
                 : t == EnemyType.Occhio ? BuildOcchio(out glow, out flashes)
                 : t == EnemyType.Abate ? BuildAbate(out glow, out flashes) : BuildMonaco(out glow, out flashes);
-            // chi cammina nasce sulla navmesh (lo spawn sullo scalone finiva dentro i gradini)
-            if (!puppet && archetype != EnemyType.Occhio && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
+            // chi cammina nasce sulla navmesh (lo spawn sullo scalone finiva dentro i gradini); a sniper stays exactly on the roof or balcony given
+            if (!puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
                 pos = nh.position;
             go.transform.position = pos;
             foreach (var tr in go.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = HotelNav.EnemyLayer;
@@ -146,7 +149,7 @@ namespace PryingEyes
             e.jelly = go.GetComponent<JellyRig>();
             e.sentinel = go.GetComponent<SentinelRig>();
             if (e.eye != null) e.eye.lookAt = Stealth.Enabled ? null : GameManager.I.player.cam;
-            if (!puppet && archetype != EnemyType.Occhio && HotelNav.Ready) e.AddAgent();
+            if (!puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready) e.AddAgent();
             // suoni attaccati: il monaco lo senti prima di vederlo, l'occhio ha un ronzio umido (con effetto Doppler)
             e.basePitch = t == EnemyType.Monaco ? Random.Range(0.92f, 1.06f)
                 : t == EnemyType.Abate ? Random.Range(0.58f, 0.66f)       // la litania dell'abate e' un'ottava sotto
@@ -156,8 +159,9 @@ namespace PryingEyes
             else if (IsAlien(t)) e.SetAlienStats();
             else if (IsThemed(t)) e.SetThemedStats();
             else if (IsVariant(t)) e.SetVariantStats();
+            else if (IsGunman(t)) e.SetGunmanStats();
             if (IsBoss(t) && !puppet) { Boss = e; BossTitle = null; }     // il Cardinale delle ondate ottave; il boss di un ramo lo rinomina (MakeBranchBoss)
-            if (Proc.SurvivalMode.Enabled) e.speed *= Proc.SurvivalMode.SpeedMultiplier(Proc.RoundDirector.Round, IsFlying(t));
+            if (Proc.SurvivalMode.Enabled && !IsGunman(t)) e.speed *= Proc.SurvivalMode.SpeedMultiplier(Proc.RoundDirector.Round, IsFlying(t));
             if (t == EnemyType.Portachiavi) e.loop = Sfx.Loop(go, SoundBank.KeeperKeys, 0.38f, 1.5f, 22f, 1f);
             else if (t == EnemyType.Veglia) e.loop = Sfx.Loop(go, SoundBank.VigilBreath, 0.30f, 1.5f, 24f, 1f);
             else if (archetype == EnemyType.Occhio) e.loop = Sfx.Loop(go, SoundBank.EyeHum, 0.30f, 1.5f, 24f, e.basePitch, 1f, 1f);
@@ -179,14 +183,14 @@ namespace PryingEyes
         {
             agent = gameObject.AddComponent<NavMeshAgent>();
             agent.radius = type == EnemyType.Cardinale ? 0.62f : Archetype == EnemyType.Abate ? 0.5f : type == EnemyType.Direttore ? 0.42f : 0.35f;
-            agent.height = type == EnemyType.Cardinale ? 2.9f : Archetype == EnemyType.Abate ? 2.4f : type == EnemyType.Direttore ? 2.5f : 2f;
+            agent.height = type == EnemyType.Cardinale ? 2.9f : Archetype == EnemyType.Abate ? 2.4f : type == EnemyType.Direttore ? 2.5f : IsGunman(type) ? 1.8f : 2f;
             agent.baseOffset = 0f;
             agent.speed = speed;
-            agent.acceleration = Archetype == EnemyType.Abate ? 4f : 6f;
+            agent.acceleration = Archetype == EnemyType.Abate ? 4f : IsGunman(type) ? 8f : 6f;
             agent.angularSpeed = 0f;
             agent.updateRotation = false;           // la rotazione la decide Face(): verso il giocatore da vicino
             agent.autoBraking = true;
-            agent.stoppingDistance = Archetype == EnemyType.Abate ? 1.8f : 1.3f;
+            agent.stoppingDistance = Archetype == EnemyType.Abate ? 1.8f : IsGunman(type) ? 0.35f : 1.3f;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedQualityObstacleAvoidance;
             agent.avoidancePriority = Random.Range(30, 70);
             agent.areaMask = HotelNav.EnemyMask;     // a serrande calate le soglie sigillate non sono percorribili
@@ -198,7 +202,7 @@ namespace PryingEyes
         /// <summary>Litania del monaco; quella dell'abate e' piu' forte e si sente da piu' lontano.</summary>
         void AttachChant()
         {
-            if (type == EnemyType.Statua) return;              // la pietra non canta: gratta, e solo quando si muove
+            if (type == EnemyType.Statua || IsGunman(type)) return;   // la pietra non canta: gratta, e solo quando si muove; the gunmen do not chant
             if (IsThemed(type)) { AttachThemedLoop(); return; }
             var chant = SoundBank.Chant;
             if (chant == null) return;
@@ -232,6 +236,7 @@ namespace PryingEyes
             if (riseT >= 0f) { RiseTick(dt); return; }      // sta salendo dal pavimento (Enemy.Rise.cs)
             atkCd -= dt;
             repathT -= dt;
+            if (body != null && IsSniper(type)) { UpdateSniper(dt); return; }       // on a tower, with eyes and rules of their own (Deserto/Enemy.Sniper.cs)
             // la litania si calcola in un thread: il monaco nato prima che fosse pronta la attacca adesso
             if (loop == null && (type == EnemyType.Monaco || type == EnemyType.Abate)) AttachChant();
 
@@ -278,6 +283,7 @@ namespace PryingEyes
             // furtivita' (Enemy.Stealth.cs): vista, udito, stato di allerta e dove andare
             SenseTick(dt, gp);
             PlanMove(dt, gp, feet);
+            if (body != null) { UpdateGunman(dt, transform.position); return; }       // the gunmen shoot instead of striking (Enemy.Gunman.cs)
             if (IsVariant(type) && VariantTick(dt, gp, chest, hd, dy)) return;
             if (Archetype == EnemyType.Occhio) UpdateOcchio(dt, gp, chest, sep, enraged);
             else if (Archetype == EnemyType.Monaco) UpdateMonaco(dt, gp, feet, chest, toP, hd, dy, sep, enraged);
@@ -591,6 +597,7 @@ namespace PryingEyes
             if (awardPoints && hp - dmg > 0f) PayPoints(claimer, Punti.Colpo);
             hp -= dmg;
             if (!quiet) BeginHitFlash();
+            if (body != null && !quiet && hp > 0f) GunHit();          // a gunman's aim is spoiled
             if (claimer == 0 && (!quiet || hp <= 0f))
             {
                 GameManager.I.hud?.Hitmarker(hp <= 0f, headshot);
@@ -645,14 +652,17 @@ namespace PryingEyes
             {
                 // niente detriti: crolla con l'animazione e sparisce dopo qualche secondo
                 dead = true;
-                Sfx.At(type == EnemyType.Portachiavi ? SoundBank.KeeperKeys : SoundBank.MonkDeath, transform.position + Vector3.up, 0.8f, basePitch, 2f, 30f);
+                Sfx.At(type == EnemyType.Portachiavi ? SoundBank.KeeperKeys : SoundBank.MonkDeath, transform.position + Vector3.up, 0.8f,
+                       basePitch * (body != null ? 1.12f : 1f), 2f, 30f);
                 foreach (var m in flashMats) m.SetColor("_EmissionColor", Color.black);
                 foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
                 var fl = GetComponent<EnemyFlinch>();
                 if (fl != null) fl.enabled = false;                // la molla lascia il corpo al ragdoll
+                if (body != null) GunDown(carried);                // the weapon leaves the hands before the body falls
                 // cade come un corpo vero spinto dal colpo (EnemyRagdoll); oltre il tetto dei corpi fisici, l'animazione di caduta
                 var rag = BeginRagdoll(src, carried);
                 if (rag == null && anim != null) anim.SetBool("Morto", true);
+                if (rag == null && body != null) gunFalls = true;       // no physical body: the code poses the fall
                 if (BloodTint.a > 0f)
                 {
                     Color tint = BloodTint;
@@ -677,17 +687,17 @@ namespace PryingEyes
                 foreach (var m in flashMats) m.SetColor("_EmissionColor", Color.black);
                 foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
                 // il corpo continua a cadere come un oggetto fisico, ma i proiettili e il giocatore lo ignorano
-                var body = GetComponent<SphereCollider>();
+                var ball = GetComponent<SphereCollider>();
                 var rb = GetComponent<Rigidbody>();
-                if (body != null && rb != null)
+                if (ball != null && rb != null)
                 {
                     foreach (var tr in GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 2;
-                    body.enabled = true;
+                    ball.enabled = true;
                     Seats.Players(bodyList);
                     foreach (var pl in bodyList)
                     {
                         var cc = pl != null ? pl.GetComponent<CharacterController>() : null;
-                        if (cc != null) Physics.IgnoreCollision(body, cc);
+                        if (cc != null) Physics.IgnoreCollision(ball, cc);
                     }
                     rb.isKinematic = false;
                     rb.useGravity = true;

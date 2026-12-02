@@ -158,8 +158,27 @@ namespace PryingEyes
             go.transform.localPosition = Vector3.zero;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one;
+            return Finish(go, slot, id, layer, SurvivorLight.BodyMask(slot));
+        }
+
+        /// <summary>The body of a human enemy (Resources/Gunmen/&lt;id&gt;, 'predone' or 'soldato'), under 'parent' on 'layer': the survivors' skeleton and
+        /// animation, lit like the rest of the world (so that the players' torches fall on it). Null if the model is missing.</summary>
+        public static SurvivorBody CreateGunman(Transform parent, string id, int layer)
+        {
+            var prefab = Resources.Load<GameObject>("Gunmen/" + id);
+            if (prefab == null) return null;
+            var go = Instantiate(prefab, parent);
+            go.name = "Gunman " + id;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            return Finish(go, 0, id, layer, 1u);
+        }
+
+        static SurvivorBody Finish(GameObject go, int slot, string id, int layer, uint light)
+        {
             var b = go.AddComponent<SurvivorBody>();
-            b.Slot = slot; b.Id = id;
+            b.Slot = slot; b.Id = id; b.lightMask = light;
             if (!b.Setup())
             {
                 if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
@@ -167,6 +186,17 @@ namespace PryingEyes
             }
             b.Retag(layer);
             return b;
+        }
+
+        uint lightMask;
+        /// <summary>The weapon in hand: lets go of it (it becomes a loose object under 'to', or is returned as it stands), or null.</summary>
+        public GameObject DropWeapon(Transform to)
+        {
+            var w = weaponGo;
+            if (w == null) return null;
+            w.transform.SetParent(to, true);
+            weaponGo = null; weaponRig = null; weaponDef = null; grips = Grips.None;
+            return w;
         }
 
         bool Setup()
@@ -257,7 +287,7 @@ namespace PryingEyes
             foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
-                r.renderingLayerMask = SurvivorLight.BodyMask(Slot);
+                r.renderingLayerMask = lightMask;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
             }
@@ -286,7 +316,7 @@ namespace PryingEyes
             foreach (var t in weaponGo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
             foreach (var r in weaponGo.GetComponentsInChildren<Renderer>(true))
             {
-                r.renderingLayerMask = SurvivorLight.BodyMask(Slot);
+                r.renderingLayerMask = lightMask;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
             }

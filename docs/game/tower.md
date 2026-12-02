@@ -133,6 +133,7 @@ The procedural mode works like Call of Duty: Zombies. There are no candles to li
 - Appestato from wave 4: 5% plus 1% per wave, up to 14%.
 - Sentinella from wave 4: 13%, up to two alive. Its amber iris opens before a shot, giving players time to dodge or take cover. See [horde-variants.md](horde-variants.md).
 - Statua from wave 6: 5% chance, at most one alive at a time.
+- Raiders and soldiers with guns from wave 3: 6% growing to 22%, two to four alive, only where nobody is looking. See [gunmen.md](gunmen.md).
 - Otherwise the floor's usual types (section 12 for themed ones).
 
 **Shops and perks.** `F` opens areas, buys perks at the Biblioteca (section 8), and opens the Scrigno and the altar (section 8). Points come from kills, waves and descents.
@@ -233,6 +234,8 @@ They drop from kills with a 4.5% chance (double with the knife, four times with 
 - **Veglia**: a candle hung in a torn votive veil. Fragile and fast, it shows its weak point as two embers in its wax face.
 - **Portachiavi**: the reception key cabinet turned into a small walking reliquary: tarnished brass, four articulated keys and a bell that warns before the blow. The glowing lock is its weak point.
 - **Medusa**: a flying jellyfish with a torn translucent bell lit green from inside, a ring of fangs and dozens of dripping tentacles. Slower than the Veglia (speed 1.9 against 3.5) and sturdier (140 hit points). Its mouth is its weak point. Before the blow its tentacles curl up, the bell flares and the organs blaze, then it lunges with a jet of mucus. See [medusa.md](medusa.md).
+- **Predone** and **Soldato**: people, a dune raider and an armoured soldier, who shoot with the player's own weapons; in the wave cycle from
+  the third wave. See [gunmen.md](gunmen.md).
 
 ## 10. Themed enemies
 
