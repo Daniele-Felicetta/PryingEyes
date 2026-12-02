@@ -153,7 +153,7 @@ namespace PryingEyes
             string pen = GameManager.proc ? Proc.FloorDirector.I?.DeathPenalty() : null;
             hud?.Banner("Sei morto", string.IsNullOrEmpty(pen) ? "L'hotel ti riporta all'ingresso." : pen);
             hud?.SetPrompt("");
-            if (!Seats.Split) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }     // nello split screen il mouse e' di tutti: non si sblocca per uno che muore
+            // the mouse stays locked: there is nothing to click before the respawn, and a freed pointer could click on another monitor
         }
 
         /// <summary>In piedi: c'e' un compagno a terra qui vicino? Tenendo Usa lo si rialza in ReviveTime secondi. Nello schermo condiviso

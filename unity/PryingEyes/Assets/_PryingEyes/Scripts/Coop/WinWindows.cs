@@ -8,7 +8,8 @@ namespace PryingEyes
     /// <summary>Le finestre del gioco su Windows, per lo schermo condiviso su piu' monitor. Quando Unity accende un monitor (Display.Activate) apre
     /// una seconda finestra senza bordi: qui si trova la finestra del gioco (per rimetterla davanti se Windows ha dato il fuoco alla nuova, altrimenti
     /// tastiera e mouse non arriverebbero al giocatore 1 e il gioco andrebbe in pausa) e si nascondono le finestre dei monitor accesi quando lo
-    /// schermo condiviso finisce (Unity non le chiude). Fuori dal gioco per Windows (editor, altri sistemi) non fa niente.</summary>
+    /// schermo condiviso finisce (Unity non le chiude). It also keeps the pointer inside the game while the game holds the mouse
+    /// (KeepCursorInside). Fuori dal gioco per Windows (editor, altri sistemi) non fa niente.</summary>
     static class WinWindows
     {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -28,6 +29,12 @@ namespace PryingEyes
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowEx(uint exStyle, string className, string windowName, uint style,
             int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
         [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out Rc rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hWnd, ref Pt point);
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out Pt point);
+        [DllImport("user32.dll")] static extern bool GetClipCursor(out Rc rect);
+        [DllImport("user32.dll")] static extern bool ClipCursor(ref Rc rect);
+        [DllImport("user32.dll", EntryPoint = "ClipCursor")] static extern bool UnclipCursor(IntPtr none);
 
         [StructLayout(LayoutKind.Sequential)] struct Rc { public int left, top, right, bottom; }
         [StructLayout(LayoutKind.Sequential)] struct Pt { public int x, y; }
@@ -184,6 +191,46 @@ namespace PryingEyes
             foreach (var w in Own(true)) if (IsGameWindow(w) && OnTop(w)) n++;
             return n;
         }
+
+        static IntPtr holder;       // the last game window that held the pointer
+        static Rc shutIn;           // the area this class confined it to
+        static bool shutting;
+
+        static bool Same(Rc a, Rc b) => a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+
+        /// <summary>While the game holds the mouse the pointer must not be able to leave the window: a click on another monitor takes the focus and
+        /// pauses the game. Unity applies its lock when asked and does not notice if Windows drops it afterwards: here, if the pointer is free to
+        /// leave the game's foreground window, it is shut in again. Unity's own area, inside the window, is left alone. True when it had to be.</summary>
+        public static bool KeepCursorInside()
+        {
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero || !IsOurs(fg)) return false;
+            holder = fg;
+            if (!GetWindowRect(fg, out Rc win) || !GetClipCursor(out Rc area)) return false;
+            if (area.left >= win.left && area.top >= win.top && area.right <= win.right && area.bottom <= win.bottom) return false;
+            var corner = default(Pt);
+            if (!GetClientRect(fg, out Rc client) || !ClientToScreen(fg, ref corner)) return false;
+            var inside = new Rc { left = corner.x, top = corner.y, right = corner.x + client.right, bottom = corner.y + client.bottom };
+            if (!ClipCursor(ref inside)) return false;
+            shutting = GetClipCursor(out shutIn);
+            return true;
+        }
+
+        /// <summary>Frees the pointer, if it is this class that shut it in and nobody has changed the area since (another program may own it now).</summary>
+        public static void ReleaseCursor()
+        {
+            if (!shutting) return;
+            shutting = false;
+            if (GetClipCursor(out Rc area) && Same(area, shutIn)) UnclipCursor(IntPtr.Zero);
+        }
+
+        /// <summary>For the player log: where the pointer is against the window that held it (was the focus lost to a click outside?).</summary>
+        public static string CursorReport()
+        {
+            if (holder == IntPtr.Zero || !GetCursorPos(out Pt p) || !GetWindowRect(holder, out Rc w)) return "mouse in posizione ignota";
+            bool inside = p.x >= w.left && p.x < w.right && p.y >= w.top && p.y < w.bottom;
+            return "mouse a " + p.x + "," + p.y + (inside ? " dentro" : " FUORI DA") + " la finestra " + w.left + "," + w.top + " " + (w.right - w.left) + "x" + (w.bottom - w.top);
+        }
 #else
         public static void RememberMain() { }
         public static void ShowSecondary() { }
@@ -195,6 +242,9 @@ namespace PryingEyes
         public static string Report() => "";
         public static int VisibleCount() => 0;
         public static int OnTopCount() => 0;
+        public static bool KeepCursorInside() => false;
+        public static void ReleaseCursor() { }
+        public static string CursorReport() => "";
 #endif
     }
 }
