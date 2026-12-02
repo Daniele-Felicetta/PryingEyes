@@ -9,6 +9,7 @@ namespace PryingEyes
     /// LateUpdate, dopo l'Animator, come rotazione nel mondo attorno all'asse orizzontale perpendicolare al colpo; per ogni osso si
     /// ricorda la posa dell'Animator, cosi' se in un fotogramma l'Animator non la riscrive (fuori inquadratura) la piega non si
     /// accumula. Oltre 35 m dalla camera si ferma. La statua di pietra non reagisce; l'abate, piu' pesante, al 70%.</summary>
+    [DefaultExecutionOrder(1100)]           // after the bodies posed in code (SurvivorBody, 1000), as after the Animator
     public sealed class EnemyFlinch : MonoBehaviour
     {
         const float Stiff = 120f, Damp = 15f, MaxDeg = 28f;
@@ -44,9 +45,9 @@ namespace PryingEyes
                 if (t.GetComponent<Renderer>() != null) continue;
                 switch (t.name)
                 {
-                    case "bacino": if (f.pelvis.t == null) f.pelvis.t = t; break;
-                    case "petto": if (f.chest.t == null) f.chest.t = t; break;
-                    case "testa": if (f.head.t == null) f.head.t = t; break;
+                    case "bacino": case "Hips": if (f.pelvis.t == null) f.pelvis.t = t; break;
+                    case "petto": case "Chest": if (f.chest.t == null) f.chest.t = t; break;
+                    case "testa": case "Head": if (f.head.t == null) f.head.t = t; break;
                 }
             }
             if (f.pelvis.t == null || f.chest.t == null || f.head.t == null) { f.chest.t = null; f.enabled = false; return null; }

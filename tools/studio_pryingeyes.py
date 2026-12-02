@@ -388,6 +388,11 @@ def magic_state(job):
     run_lab(job, "magic", "tools/magiclab", REPORT)
 
 
+def combat_state(job):
+    """The combat rules lab: the weapons of the human enemies (each one a weapon of the catalog), who comes in the waves and on the sand, how they aim, hit and take turns, and the snipers of the desert towers, compiled from the game's own files."""
+    run_lab(job, "combat", "tools/combatlab", CATALOG, REPORT)
+
+
 def plan_findings(computed, fixture):
     """The findings of the floor generator's fingerprint: one per plan, the hash computed now (observed) against the one in the fixture (expected), and one for
     CoopProtocol.Revision, the one read from CoopWire.cs now (observed) against the one the fixture was made at (expected)."""
@@ -613,6 +618,8 @@ class PryingEyes(Project):
                                  about="Getting into a co-op session: the host's gate, the token a guest sends and the roster of seats; and the perks a player carries"),
               "magic": Suite(lambda ctx, runtime: magic_state(ctx.job), kind="lab", seconds=3,
                              about="The two grimoires and a player's magic: prices and locks of the nodes, essence, spells, seals, cooldowns and what a run saves"),
+              "combat": Suite(lambda ctx, runtime: combat_state(ctx.job), kind="lab", seconds=3,
+                              about="The human enemies: their weapons, who comes, aim, hits, turns to fire, and the snipers of the desert towers"),
               "compile": Suite(lambda ctx, runtime: compile_scripts(ctx.job, ctx.tools["unity"]), kind="editor", needs=("editor",), seconds=15,
                                about="The scripts compile: the editor, started with no method, compiles them and quits; each compiler error is a finding with its file and line"),
               **{name: player_suite(entry) for name, entry in PLAYER_ENTRIES.items()}}

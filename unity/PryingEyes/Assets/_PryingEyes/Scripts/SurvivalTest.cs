@@ -22,6 +22,7 @@ namespace PryingEyes
         protected override string Suite { get { return "survivaltest"; } }
         protected override string ExceptionCheck { get { return null; } }       // la prova non ne ha mai avuto uno
         protected override bool HoldFire { get { return true; } }               // the bot of the automatic run does not shoot by itself (-survivaltest was in the no-fire flags of GameManager)
+        protected override string PhotoFlag { get { return "-survivalshots"; } }
         protected override void Finish() { Time.timeScale = 1f; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -57,7 +58,7 @@ namespace PryingEyes
             Check(tag + (moth ? "e' una Processione" : "non e' una Processione"), rd.Moth == moth);
             int scoreBefore = gm.score, statBefore = Drops.statSpawned, medalsBefore = Medals.Points, hitsBefore = Punti.paidForHits;
             var seen = new HashSet<Enemy>();
-            int outside = 0, notHunting = 0, tooClose = 0, wrongType = 0, wrongSpeed = 0, maxAlive = 0;
+            int outside = 0, notHunting = 0, tooClose = 0, wrongType = 0, wrongSpeed = 0, maxAlive = 0, armed = 0;
             float killT = 0f, started = Time.time;
             while (rd.Fighting && Time.time - started < 150f)
             {
@@ -70,6 +71,7 @@ namespace PryingEyes
                     if (e.alert != Alert.Hunting || !e.relentless) notHunting++;
                     if (Targets.NearestDistance(e.transform.position) < 3f) tooClose++;
                     if (moth && e.type != Enemy.EnemyType.Veglia) wrongType++;
+                    if (Enemy.IsGunman(e.type)) armed++;
                     if (e.type == Enemy.EnemyType.Monaco)
                     {
                         float multiplier = SurvivalMode.SpeedMultiplier(round, false);
@@ -81,7 +83,7 @@ namespace PryingEyes
                 if (killT <= 0f) { killT = 0.4f; KillAll(); }
                 yield return null;
             }
-            Check(tag + "finisce", !rd.Fighting, $"{Time.time - started:F0} s, {seen.Count} nati");
+            Check(tag + "finisce", !rd.Fighting, $"{Time.time - started:F0} s, {seen.Count} nati, {armed} armati");
             Check(tag + "nascono tutti", seen.Count == expectedTarget && rd.Spawned == expectedTarget, $"{seen.Count}/{expectedTarget}, contati {rd.Spawned}");
             Check(tag + "mai in un'area chiusa", outside == 0, $"{outside} fuori");
             Check(tag + "sempre all'attacco", notHunting == 0, $"{notHunting} no");
@@ -213,6 +215,125 @@ namespace PryingEyes
             rd.SurvivalNextWaveIn(0f);
             int mothTarget = Mathf.Min(100, Mathf.RoundToInt(RoundDirector.SurvivalTarget(5, 1) * RoundRules.MothCountMul));
             yield return PlayWave(5, true, mothTarget, RoundDirector.SurvivalCap(5, 1) + RoundRules.MothAliveBonus);
+
+            // ---- la gente armata nella torre, solo se chiesta (-survivalarmed)
+            if (TestRun.Has("-survivalarmed")) yield return ArmedInTheTower();
+        }
+
+        /// <summary>The longest clear stretch from a spawn point of the floor (navmesh all along, nothing at chest height), up to 'most' metres.</summary>
+        static float LongStretch(out Vector3 from, out Vector3 forward, float most)
+        {
+            from = forward = Vector3.zero;
+            float best = 0f;
+            foreach (var point in FloorDirector.I.cur.groundSpawns)
+            {
+                if (point.y > 0.5f) continue;
+                for (int i = 0; i < 16; i++)
+                {
+                    Vector3 direction = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
+                    float d = 0f;
+                    while (d + 0.5f <= most)
+                    {
+                        Vector3 at = point + direction * (d + 0.5f);
+                        if (!NavMesh.SamplePosition(at, out var sample, 0.35f, NavMesh.AllAreas) || Mathf.Abs(sample.position.y - point.y) > 0.2f ||
+                            Physics.CheckCapsule(at + Vector3.up * 0.5f, at + Vector3.up * 1.6f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) break;
+                        d += 0.5f;
+                    }
+                    if (d > best) { best = d; from = point; forward = direction; }
+                }
+            }
+            return best;
+        }
+
+        static void LookAt(PlayerController pl, Vector3 at)
+        {
+            Vector3 d = at - pl.cam.position;
+            pl.yaw = Mathf.Atan2(d.x, d.z);
+            pl.pitch = Mathf.Atan2(-d.y, new Vector2(d.x, d.z).magnitude);
+        }
+
+        static IEnumerator Looking(PlayerController pl, Enemy e, float seconds)
+        {
+            float t = Time.time;
+            while (Time.time - t < seconds && e != null) { LookAt(pl, e.AimPoint); yield return null; }
+        }
+
+        static Enemy ArmedAt(Enemy.EnemyType type, Vector3 at)
+        {
+            if (NavMesh.SamplePosition(at, out var hit, 0.8f, HotelNav.EnemyMask)) at = hit.position;
+            var e = Enemy.Spawn(type, at);
+            if (e != null) e.MakeRelentless();
+            return e;
+        }
+
+        /// <summary>-survivalarmed: the people with guns in the tower. A soldier and a raider put at the far end of the longest clear stretch of the floor take aim,
+        /// shoot and hurt a player who stands there; with -survivalshots (graphics card) two photographs from the player's eyes.</summary>
+        IEnumerator ArmedInTheTower()
+        {
+            var pl = GameManager.I.player;
+            SurvivalMode.Hold(true);
+            KillAll();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(5f);        // il cartello di fine ondata se ne va, per le foto
+            float length = LongStretch(out Vector3 spot, out Vector3 forward, 14f);
+            Check("armati nella torre: c'e' un tratto libero di almeno 7 m", length >= 7f, $"{length:F1} m");
+            if (length < 7f) yield break;
+            PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
+            pl.Teleport(spot);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            var soldier = ArmedAt(Enemy.EnemyType.Soldato, spot + forward * (length - 0.4f) + right * 0.3f);
+            var raider = ArmedAt(Enemy.EnemyType.Predone, spot + forward * (length - 1.8f) - right * 0.5f);
+            LookAt(pl, spot + forward * length + Vector3.up * 1.2f);
+            yield return new WaitForSeconds(0.1f);
+            Check("armati nella torre: un soldato e un predone col loro corpo e un'arma in mano",
+                soldier != null && raider != null && soldier.GunBody != null && raider.GunBody != null && soldier.GunId != null && raider.GunId != null,
+                $"{soldier?.GunId}, {raider?.GunId}");
+            if (soldier == null || raider == null) yield break;
+
+            Enemy aiming = null;
+            float t0 = Time.time;
+            while (Time.time - t0 < 10f && aiming == null)
+            {
+                aiming = soldier.TakingAim ? soldier : raider.TakingAim ? raider : null;
+                LookAt(pl, soldier.AimPoint);
+                yield return null;
+            }
+            int before = soldier.ShotsFired + raider.ShotsFired;
+            float aimedAt = Time.time;
+            Check("armati nella torre: prendono di mira", aiming != null, $"dopo {Time.time - t0:F1} s");
+            if (aiming != null)
+            {
+                yield return Looking(pl, aiming, 0.25f);
+                LookAt(pl, soldier.AimPoint + right * 0.9f + Vector3.down * 0.4f);       // di lato: il mirino non copra la visiera nella foto
+                yield return null;
+                Photo("armati_torre_01_mira");
+            }
+            pl.invulnerable = false; pl.hp = 100f; pl.shield = 50f;
+            float life = pl.hp + pl.shield, firstShot = -1f;
+            t0 = Time.time;
+            while (Time.time - t0 < 14f && pl.alive && !pl.Downed && pl.hp + pl.shield > life - 15f)
+            {
+                LookAt(pl, soldier.AimPoint);
+                yield return null;
+                // dopo il fotogramma, non prima: il colpo che chiude l'attesa va contato anche lui
+                if (firstShot < 0f && soldier.ShotsFired + raider.ShotsFired > before) firstShot = Time.time - aimedAt;
+            }
+            float lost = life - pl.hp - pl.shield;
+            int shots = soldier.ShotsFired + raider.ShotsFired - before;
+            pl.invulnerable = true; pl.hp = 100f; pl.shield = 50f;
+            Photo("armati_torre_02_sparo");
+            Check("armati nella torre: sparano e colpiscono chi sta fermo", shots > 0 && lost > 5f, $"{shots} colpi, -{lost:F0}, primo colpo dopo {firstShot:F2} s di mira");
+            if (TestRun.Has(PhotoFlag) && !soldier.IsDead)
+            {
+                // da pochi passi, nel buio della sala: la visiera e le spie del soldato
+                Vector3 toward = soldier.transform.position - pl.transform.position; toward.y = 0f; toward.Normalize();
+                pl.Teleport(soldier.transform.position - toward * 4f);
+                float since = Time.time;
+                while (Time.time - since < 0.8f) { LookAt(pl, soldier.AimPoint + Vector3.Cross(Vector3.up, toward) * 0.7f + Vector3.down * 0.3f); yield return null; }
+                Photo("armati_torre_03_vicino");
+            }
+            Enemy.Remove(soldier); Enemy.Remove(raider);
+            SurvivalMode.Hold(false);
         }
     }
 }

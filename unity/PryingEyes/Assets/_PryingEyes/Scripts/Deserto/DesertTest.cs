@@ -356,6 +356,7 @@ namespace PryingEyes.Deserto
             if (Explicit("tracce")) yield return Phase("tracce", MotoTracks());
             if (Explicit("motonemici")) yield return Phase("motonemici", MotoEnemies());
             if (Explicit("motoinvesti")) yield return Phase("motoinvesti", MotoRoadkill());
+            if (Explicit("armati")) yield return Phase("armati", ArmedFolk());
             if (Explicit("motopiano")) yield return Phase("motopiano", MotoFlat());
             if (Explicit("scale")) yield return Phase("scale", CathedralStairsAudit());
             if (Explicit("ombre")) yield return Phase("ombre", ShadowRangeAudit());

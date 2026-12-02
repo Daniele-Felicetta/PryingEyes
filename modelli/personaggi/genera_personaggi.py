@@ -1,5 +1,6 @@
 """
 Survivors: procedural characters for Blender 4.5 (headless). Four players, four looks, one shared skeleton.
+The human enemies (gunmen.py: <id> 'predone' or 'soldato') go through the same build and export stages, into Models/Gunmen.
 
 Usage (from this folder; run one Blender at a time: each one wants every core):
   blender -b -P genera_personaggi.py -- body            nude proxy, head, hands: clay previews -> render/body_*.png
@@ -19,12 +20,17 @@ import face as fc
 import hair as hr
 import mats
 import characters as ch
+import gunmen as gu
 import export as ex
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 RENDER_DIR = os.path.join(DIR, 'render')
 EXPORT_DIR = os.path.join(DIR, 'export')
 WORK_DIR = os.path.join(DIR, 'work')
+
+
+def build_parts(name, **kw):
+    return (gu if name in gu.ORDER else ch).build(name, **kw)
 
 
 def clay_material():
@@ -89,7 +95,7 @@ def stage_build(name):
     reset()
     setup_cycles(40, (900, 1100))
     t = time.time()
-    parts, P = ch.build(name)
+    parts, P = build_parts(name)
     print('[info] built in %.1fs' % (time.time() - t), [(o.name, g, len(o.data.polygons)) for o, g in parts])
     for o, g in parts:
         o['group'] = g
@@ -111,7 +117,7 @@ def stage_head(name):
     """Face, hair, cap, collar and scarf only, from five sides at low quality: a quick look at a face or a hairstyle (about a minute)."""
     reset()
     setup_cycles(20, (800, 800))
-    parts, P = ch.build(name, head_only=True)
+    parts, P = build_parts(name, head_only=True)
     for o, g in parts:
         o['group'] = g
     studio()

@@ -241,6 +241,7 @@ namespace PryingEyes
             _ = Bell; _ = Ding; _ = Doors; _ = Creak; _ = Whisper; _ = Wind; _ = RoomTone;
             _ = Tap; _ = Strike; _ = MonkDeath; _ = EyeHum; _ = EyeStare; _ = EyeBurst;
             WarmImpacts();          // i colpi dei proiettili sulle superfici (SoundImpatti.cs)
+            WarmGunmen();           // the bullets going by and the sniper's ring (SoundGunmen.cs)
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Web non supporta i thread C#; genera questi suoni durante il caricamento.
             if (chants == null)
