@@ -195,7 +195,7 @@ There are four slots and four prices, depending on how many perks you already ha
 **Downed and revive** (0.7.2). At zero health, unless the Rinascita book lifts you, you do not die at once: you go down. Down, you crawl
 at 0.85 m/s with the view low and tilted, you can still fire the weapon in hand, and you cannot run, jump, slide, use the knife, cast,
 throw, buy or use things; enemies ignore you (`ITarget.Alive` is false) and look for someone else. A teammate standing within 1.8 m
-revives you by holding Use (`F`, controller X held) for 3 s; once per floor you can get up by yourself by holding Use for 5 s. You get up
+revives you by holding Use (`F`, controller X held) for 3 s; once per floor (in [the desert](the-desert.md), once a day) you can get up by yourself by holding Use for 5 s. You get up
 with half your health and 2.5 s of grace. If nobody can revive you (alone with the floor's self-revive spent, or every teammate down or
 dead) you die at once; otherwise after 30 s you bleed out and die as described above. Going down to the next floor puts a downed player
 back on their feet. The HUD line says how long is left and what to hold; teammates see a red card in their HUD, a red name with the

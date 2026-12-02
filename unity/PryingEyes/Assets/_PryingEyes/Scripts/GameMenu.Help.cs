@@ -47,9 +47,20 @@ namespace PryingEyes
         };
         static readonly string[] PadCross =
         {
-            "#CROCE", "Su|Torcia", "(tenuto)|Cambia la pila", "Giù|Carillon", "(tenuto)|Mina", "Sinistra|Mostra le porte", "(tenuto)|Velo, con il perk",
-            "Destra|Magia seguente", "(tenuto)|Sigillo seguente", "", "#ALTRO", "Back|Mappa", "(tenuto)|Tabellone", "Start|Pausa",
+            "#CROCE", "Su|Torcia", "(tenuto)|Cambia la pila", "Giù|Carillon", "(tenuto)|Mina", "Sinistra|Sigillo seguente", "(tenuto)|Velo, con il perk",
+            "Destra|Magia seguente", "(tenuto)|Mostra le porte", "", "#ALTRO", "Back|Mappa", "(tenuto)|Tabellone", "Back|Select in superficie", "Start|Pausa",
         };
+
+        // la prima pagina dice la partita che si sta giocando: nel deserto (anche dentro un dungeon) non ci sono piani ne' ascensori
+        static string HelpTitle(bool desert) => desert ? "Il deserto" : "La Torre";
+        static string HelpGoalText(bool desert) => desert ? "Esplora le terre attorno alla cattedrale: scala le torri, scendi nelle catacombe, vinci i dungeon e abbatti i boss."
+            : Cattedrale.Catacombe.Attive ? "Sopravvivi alle ondate. Dopo tre ondate il cancello si apre e puoi scendere."
+            : "Sopravvivi alle ondate. Dopo tre ondate puoi raggiungere l’ascensore e scendere.";
+        static string HelpResourcesText(bool desert) => "ESPLORA E SCEGLI\n" + (desert
+            ? "Fuori trovi armi modeste, munizioni, medicine, essenza e gli scrigni delle torri; armi e libri si comprano alla cattedrale. Se muori perdi metà dei punti e l'ultimo perk."
+            : "Compra armi ai muri, cerca pile e libri nei santuari. Se muori perdi metà dei punti e l'ultimo perk acquistato.");
+
+        Text helpTitle, helpGoal, helpResources;
 
         RectTransform[] helpPages;
         Button[] helpTabs;
@@ -60,7 +71,7 @@ namespace PryingEyes
         void BuildHelp()
         {
             helpPanel = Stretch(backdrop, "Guida");
-            Label(helpPanel, "Titolo", new Vector2(-330, 246), new Vector2(440, 62), 43, TextAnchor.MiddleLeft, "La Torre", Ink, FontStyle.Normal);
+            helpTitle = Label(helpPanel, "Titolo", new Vector2(-330, 246), new Vector2(440, 62), 43, TextAnchor.MiddleLeft, HelpTitle(false), Ink, FontStyle.Normal);
             Label(helpPanel, "Sottotitolo", new Vector2(330, 241), new Vector2(440, 42), 17, TextAnchor.MiddleRight,
                 "COME SI GIOCA  /  GUIDA DELL'OSPITE", Dim, FontStyle.Normal);
             helpPages = new RectTransform[HelpNames.Length];
@@ -79,12 +90,10 @@ namespace PryingEyes
 
             // pagina 1: l'obiettivo
             var goal = helpPages[0];
-            Label(goal, "Obiettivo", new Vector2(0, 96), new Vector2(1000, 60), 23, TextAnchor.MiddleCenter,
-                "Sopravvivi alle ondate. Dopo tre ondate puoi raggiungere l’ascensore e scendere.", Ink, FontStyle.Normal);
-            helpMove = Label(goal, "Furtivo", new Vector2(0, 20), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft, HelpMoveText(false), Dim, FontStyle.Normal);
-            helpRound = Label(goal, "Round", new Vector2(0, -68), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft, HelpRoundText(false), Dim, FontStyle.Normal);
-            Label(goal, "Risorse", new Vector2(0, -156), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft,
-                "ESPLORA E SCEGLI\nCompra armi ai muri, cerca pile e libri nei santuari. Se muori perdi metà dei punti e l'ultimo perk acquistato.", Dim, FontStyle.Normal);
+            helpGoal = Label(goal, "Obiettivo", new Vector2(0, 96), new Vector2(1000, 60), 23, TextAnchor.MiddleCenter, HelpGoalText(false), Ink, FontStyle.Normal);
+            helpMove = Label(goal, "Furtivo", new Vector2(0, 20), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft, HelpMoveText(false, false), Dim, FontStyle.Normal);
+            helpRound = Label(goal, "Round", new Vector2(0, -68), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft, HelpRoundText(false, false), Dim, FontStyle.Normal);
+            helpResources = Label(goal, "Risorse", new Vector2(0, -156), new Vector2(1000, 76), 21, TextAnchor.MiddleLeft, HelpResourcesText(false), Dim, FontStyle.Normal);
 
             // pagina 2: la tastiera, tre colonne
             HelpColumn(helpPages[1], "Movimento e combattimento", -335f, KeysMove);

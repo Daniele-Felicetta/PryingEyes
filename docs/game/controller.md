@@ -58,7 +58,8 @@ and RB does not throw holy water. The tap of Back that closes the panel ends wit
 On 17 November 2026 the seal and the doors changed places. The seal (the enhancement of the weapon in hand) was *D-pad right held*, which
 nobody found, while the D-pad left seemed to do nothing (the ping needs doors still to buy, the veil needs its perk). The seal is now a plain
 tap on the D-pad left, in the same order as the two icons of the HUD (seal on the left, spell on the right: `CAMBIA: ← sigillo · magia →`),
-the ping took the held right, and the veil stays on the held left.
+the ping took the held right, and the veil stays on the held left. The controller page of **Come si gioca** and one tip of the main menu went
+on naming the old places until 2 December 2026.
 
 Crouching and leaning are switches in the controller translator (`Mapper.Crouching`): a menu opened in between does not change them (B
 going back in a menu does not crouch, L3 does not start running), they are restored by `SuppressGameplay`.

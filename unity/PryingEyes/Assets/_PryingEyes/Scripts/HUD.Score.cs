@@ -7,7 +7,7 @@ namespace PryingEyes
     /// <summary>Tabellone (tenendo premuto Tab; F8 sulla sabbia): la partita in cifre, al centro dello schermo su un pannello scuro dal filo d'oro.
     /// Dove si e' (<see cref="PlaceLine"/>), punti, uccisioni e quante alla testa, precisione, prove superate, morti, tempo, equipaggiamento,
     /// occhi di vetro e, in cooperativa, quanti siete. Nel deserto, dove non ci sono prove di ondata ne' occhi da cercare, al loro posto i
-    /// dungeon vinti e i boss abbattuti. Si aggiorna mentre lo guardi.</summary>
+    /// dungeon vinti e i boss abbattuti. Si aggiorna mentre lo guardi; mentre e' aperto, il cartello d'uso e l'annuncio al centro si fanno da parte.</summary>
     public partial class HUD
     {
         Image scoreBack, scoreFrame;
@@ -61,8 +61,13 @@ namespace PryingEyes
             return round > 0 ? $"Ondata {Roman(round)}{sep}Piano {floor}" : $"Piano {floor}";
         }
 
+        /// <summary>Quanto si vede una scritta che il tabellone copre (si moltiplica col suo colore, che resta di chi la scrive).</summary>
+        static void StandAside(Graphic g, float seen) { if (g != null) g.canvasRenderer.SetAlpha(seen); }
+
         /// <summary>Il tabellone e' aperto (per le prove).</summary>
         public bool ScoreboardOpen => scoreA > 0.5f;
+        /// <summary>Quanto si vedono il cartello d'uso e l'annuncio al centro, 1 col tabellone chiuso (per le prove).</summary>
+        public float CentreWritingSeen => promptText != null ? promptText.canvasRenderer.GetAlpha() : 0f;
         /// <summary>Le prove lo aprono senza tastiera.</summary>
         public static bool forceScoreboard;
 
@@ -73,6 +78,8 @@ namespace PryingEyes
             bool want = forceScoreboard || (!GameMenu.Blocked && (SeatInput.GetKey(scoreKey) || TouchControls.Held(TouchControls.Action.Scoreboard)));
             scoreA = Mathf.MoveTowards(scoreA, want ? 1f : 0f, Time.unscaledDeltaTime * 8f);
             SetScoreAlpha(scoreA);
+            // il cartello d'uso ("... [F]") e l'annuncio al centro stanno dove si apre il tabellone: gli cedono il posto, e tornano quando si chiude
+            StandAside(promptText, 1f - scoreA); StandAside(bannerText, 1f - scoreA); StandAside(bannerSub, 1f - scoreA);
             if (scoreA <= 0f) return;
             var gm = GameManager.I;
             if (gm == null) return;

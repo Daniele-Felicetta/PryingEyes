@@ -653,10 +653,10 @@ namespace PryingEyes
             Kick(1.2f, Random.Range(-1f, 1f) * 1.2f, 10f);
             if (hp <= 0f && PerkState.TakeRevive())
             {
-                // Rinascita: ti rialzi sul posto con meta' vita e tre secondi di tregua; il libro si riaprira' al piano dopo
+                // Rinascita: ti rialzi sul posto con meta' vita e tre secondi di tregua; il libro si riaprira' al piano (o al giorno) dopo
                 hp = MaxHp * 0.5f; shield = 50f; reviveInv = 3f;
                 hud?.SetBars(hp, shield);
-                hud?.Banner("Rinascita", "Il libro ti rialza. Una volta per piano.");
+                hud?.Banner("Rinascita", $"Il libro ti rialza: {FloorAllowances.Once}.");
                 hud?.Flash(new Color(0.55f, 1f, 0.62f), 0.9f, 0.65f);
                 Sfx.UI(SoundBank.PerkRevive, 0.85f);
                 return;

@@ -183,13 +183,16 @@ namespace PryingEyes.Deserto
             if (DesertMode.Clock.day != day) NewDay();
         }
 
-        /// <summary>Un giorno nuovo (e il primo fotogramma di un regista): l'annuncio, dal secondo giorno, e il tetto dei potenziamenti che si
-        /// riapre. Nel deserto il giorno fa le veci del piano nuovo: senza, dopo quattro potenziamenti non ne sarebbe caduto piu' nessuno.</summary>
+        /// <summary>Il giorno e' cambiato (a mezzanotte). Nel deserto fa le veci del piano nuovo: tornano le cose di una volta per piano
+        /// (FloorAllowances) e c'e' l'annuncio. Il primo fotogramma di un regista non e' un giorno nuovo: la sabbia si rifa' anche
+        /// uscendo da un dungeon.</summary>
         void NewDay()
         {
+            bool first = day < 0;
             day = DesertMode.Clock.day;
-            Drops.ResetCap();
-            if (day > 0) Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Il sole sorge ancora sulla sabbia. I luoghi sono come li hai lasciati."));
+            if (first) return;
+            FloorAllowances.Renew();
+            Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Passata la mezzanotte: potenziamenti e rinascite tornano."));
         }
 
         // ------------------------------------------------------------------ il bordo del mondo

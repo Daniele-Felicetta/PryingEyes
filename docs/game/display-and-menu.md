@@ -129,7 +129,10 @@ checks: [controller.md](controller.md).
 ## Guide, tips and the pause screen
 
 **Come si gioca** opens the guide, now three pages with tabs (`GameMenu.Help.cs`): **Obiettivo** (what the game asks), **Tastiera** and
-**Controller** (a three-column list of keys and actions each, written from the bindings found in the code). From the settings, **Elenco dei
+**Controller** (a three-column list of keys and actions each, written from the bindings found in the code). The first page tells the game being
+played (`RefreshHints` in `GameMenu.Pad.cs`): in a desert game, dungeons included, its title is *Il deserto* and it speaks of the towers, the
+catacombs, the dungeons and the bosses instead of floors, bought areas and the lift; on the sand it says that the monks come once you are near
+and give up if you run far, and the pause's controller sheet says that **Back** opens the Select menu. From the settings, **Elenco dei
 comandi** opens it on the page of the device in use. Under the quote *Voi guardate. Lui vi vede.* the main menu shows a **CONSIGLIO**: one of
 13 sentences about the game, changed every 8 seconds with a half-second fade (still when the visual motion is at zero), in its controller
 wording when a controller is the device in use (`Tips`, `TipFor` in `GameMenu.Design.cs`; every sentence restates something the game says

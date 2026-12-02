@@ -125,6 +125,7 @@ namespace PryingEyes.Proc
             FloorMap.Clear(); map = null;
             Enemy.ClearAll();
             Drops.NewFloor();
+            FloorAllowances.Renew();          // fuori dal dungeon la sabbia ricomincia come un piano nuovo
             WallBuy.ClearAll();
             Interact.Clear();
             LightPool.Clear();

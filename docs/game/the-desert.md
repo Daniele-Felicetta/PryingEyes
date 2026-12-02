@@ -181,6 +181,11 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
 The exceptions are the ancient chests of the towers (a free weapon of grade 3 or 4) and the floors of a dungeon, which are the standard game with its own areas to buy, Library and chests
 ("The towers and the dungeons" below).
 
+**Once a floor, once a day.** The sand never changes floor, so what the standard game gives once a floor it gives once a day (`Proc/FloorAllowances`): the four power-up drops, the rebirth of
+the *Libro della Fenice* and getting up by yourself when down. They come back at midnight, which a banner announces (**GIORNO N**), and on coming out of a dungeon; on the sand the sentences on
+screen say *al giorno* and *oggi* where a floor's say *a piano* and *su questo piano*. Until 2 December 2026 the rebirth and getting up by yourself never came back on the sand (getting up by
+yourself was remembered by the number of the floor, which also carried it into a new expedition of the standard game).
+
 ## The towers and the dungeons
 
 Request of 28 November 2026: the towers should look more like the dungeons of the standard game, in size and in the feeling of being shut in. The towers as they are are about right, as long as there is no
