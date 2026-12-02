@@ -204,6 +204,9 @@ those (8,307 lines) are compiled without the engine by a lab, from the same path
 They import only `System`, the `Production.*` packages and each other, and all their top-level types are public. Engine-free but
 compiled by no lab: `Magia/Grimoire.cs` and `Magia/MagicState.cs` (389 lines of magic rules), `Coop/WinWindows.cs`, `Proc/TrailerJob.cs`.
 
+**The magic rules on 2 December 2026.** `Grimoire.cs` and `MagicState.cs` have a lab, `tools/magiclab` (105 assertions), and live in
+`Rules/Magic`, in the assembly `PryingEyes.Rules`.
+
 The procedural audio is close to the same state: the 18 `SoundGen` files (3,987 lines of filters, envelopes and the sounds themselves)
 use the engine for `Mathf` (405 uses) and two other calls.
 

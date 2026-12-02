@@ -129,7 +129,7 @@ of the older tests do not move. `-chartest` deletes the test folder first and re
 | The pure parts of the game side: looks, names, level curve, the character and the run records, the old file's import | `Rules/Characters/CharacterLooks.cs`, `CharacterRecord.cs`, `Leveling.cs`, `CathedralJson.cs`, `RunRecord.cs` (compiled by `tools/saveslab` too) |
 | The list, creation, choice, deletion, writing, the suspended run's files, the test profile | `Scripts/Characters/Roster.cs` |
 | Experience and play time; the autosave | `Scripts/Characters/Progress.cs`, `CharacterAutosave.cs` |
-| What a run keeps and puts back (weapons, perks, magic, equipment) | `Scripts/Characters/RunSave.cs`, `Scripts/Weapon.Run.cs`, `Scripts/Magia/MagicState.cs` (`Capture`, `RestoreFrom`) |
+| What a run keeps and puts back (weapons, perks, magic, equipment) | `Scripts/Characters/RunSave.cs`, `Scripts/Weapon.Run.cs`, `Rules/Magic/MagicState.cs` (`Capture`, `RestoreFrom`) |
 | Suspend and resume | `Scripts/Proc/FloorDirector.Run.cs`, `Scripts/Cattedrale/Fabbrica.cs` (`Riprendi`, `Sospendi`) |
 | The cathedral of each character | `Scripts/Cattedrale/Fabbrica.cs` (`Apri`, `Seleziona`, `Usa`, `Dimentica`) |
 | The menu: list, creation, deletion, *Chi gioca?*; the expedition panel and the three-button leave | `Scripts/GameMenu.Characters.cs`, `GameMenu.Run.cs`, `GameMenu.Split.cs`, `GameMenu.cs` |

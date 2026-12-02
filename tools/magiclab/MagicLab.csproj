@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="GrimoireChecks.cs" />
+    <Compile Include="MagicStateChecks.cs" />
+    <Compile Include="BookTextChecks.cs" />
+    <Compile Include="SaveChecks.cs" />
+    <Compile Include="../../unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/Grimoire.cs" />
+    <Compile Include="../../unity/PryingEyes/Assets/_PryingEyes/Rules/Magic/MagicState.cs" />
+    <Compile Include="../../unity/PryingEyes/Packages/com.pryingeyes.saves/Runtime/Json.cs" />
+  </ItemGroup>
+</Project>

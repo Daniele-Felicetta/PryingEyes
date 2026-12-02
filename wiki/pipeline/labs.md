@@ -5,14 +5,14 @@ mode: none
 summary: The engine-free .NET labs that run the rules of the packages and of the game's pure code without the editor, listed by the studio's suites command and run by its test command.
 image: img/pipeline/labs.webp
 caption: The labs, on a card.
-sources: tools/planlab, tools/weaponslab, tools/survivallab, tools/economylab, tools/saveslab, tools/tracklab, tools/desertlab, tools/studio.py, tools/studio_pryingeyes.py, docs/engineering/testing.md
+sources: tools/planlab, tools/weaponslab, tools/survivallab, tools/economylab, tools/saveslab, tools/tracklab, tools/desertlab, tools/admissionlab, tools/magiclab, tools/studio.py, tools/studio_pryingeyes.py, docs/engineering/testing.md
 ---
 
 # Labs
 
 ![Card: the labs, one rule package each, compiled from the same source](../img/pipeline/labs.webp)
 
-A lab is a small .NET program that compiles the source of a package, or of the game's engine-free files, from its own path and runs its rules, with no Unity and no editor. A lab is a folder `tools/<name>lab`: `planlab` for the layout and the floor generator, `weaponslab` for the weapons, `survivallab` for the survival budget, `economylab` for the economy, `saveslab` for the saves, `tracklab` for the track mode and `desertlab` for the desert.
+A lab is a small .NET program that compiles the source of a package, or of the game's engine-free files, from its own path and runs its rules, with no Unity and no editor. A lab is a folder `tools/<name>lab`: `planlab` for the layout and the floor generator, `weaponslab` for the weapons, `survivallab` for the survival budget, `economylab` for the economy, `saveslab` for the saves, `tracklab` for the track mode, `desertlab` for the desert, `admissionlab` for the entry into a co-op session and `magiclab` for the grimoires and the magic.
 
 ## How to run them
 
