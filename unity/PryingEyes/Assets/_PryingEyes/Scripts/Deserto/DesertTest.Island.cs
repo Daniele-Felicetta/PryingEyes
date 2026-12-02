@@ -255,7 +255,7 @@ namespace PryingEyes.Deserto
             Vector3 landed = isl.LocalOf(p);
             Check("isola: in cima la corda posa sul molo, a terra, sull'isola", !pl.OnRope && cc.enabled && cc.isGrounded && isl.Carries(p) && Mathf.Abs(landed.y - DesertIsland.DeckY) < 0.4f && Flat(landed, new Vector3(DesertIsland.RopeX, 0f, DesertIsland.LandingZ)) < 1.6f, $"in {up:F0} s, sull'isola a {landed:F1}");
             Check("isola: lungo tutta la salita il corpo e' rimasto sulla corda", worst[0] < 0.55f, $"al piu' {worst[0]:F2} m dalla corda");
-            Check("isola: la salita e' piu' lenta della discesa", up > down * 1.2f, $"salita {up:F0} s, discesa {down:F0} s");
+            Check("isola: in salita e in discesa la corda porta in meno di 20 s", up < 20f && down < 20f, $"salita {up:F0} s, discesa {down:F0} s");
             if (shots) yield return Snap("isola_07_il_molo_e_la_cattedrale", 9.5f, isl.WorldOf(new Vector3(18f, 11f, 22f)), 1.6f);
 
             // ---------------------------------------------------------------- the bell: the first man

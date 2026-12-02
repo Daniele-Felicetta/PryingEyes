@@ -7,6 +7,8 @@ reaches the ground.
 Second request, 30 November 2026, after the first one had been played: the island is a little lower; the rope glitches a lot when one climbs it; it is not clear how to buy the men who pull the island; and
 the bikes and the plane should live on the island, with a way to take them up (a lift) and a way to go down (a slide, which is risky: it has to be thought through and done well).
 
+Third request, 2 December 2026: on the rope one has to do buggy parkour; use it as if it were a wire, taking the grappling hook as the model. Since then the rope is not climbed: it is ridden.
+
 This page says how it plays, what is decided, the code and how to check it. Everything the requests did not say (how many men, what they cost, how fast the island goes, what the island looks like,
 what happens to the garage and to the dungeons, how the lift and the slide work) was left to the developer: the list of decisions is below, so that each one can be changed.
 
@@ -22,9 +24,11 @@ what happens to the garage and to the dungeons, how the lift and the slide work)
    Far away he is a plain figure; within 130 m of a player he is a real survivor's body (`SurvivorBody`) that walks at the island's speed. He cannot be hurt and he does not block anybody: it is a sight, not a fight.
 3. **The lever** (stone stand with a timber handle, F) **stops the men and lets them go again.** The island slows gently (a man hired is not a jolt) and stays where it is.
 4. **The rope.** At the end of a stone **jetty** that leaves the south edge of the plateau, a davit holds a pulley, and from it hangs a rope that **always reaches the ground**: it is let out or taken in as
-   the sand under it rises and falls, and over a lake it stops at the water. Press F beside it, on the jetty, to go down; press F beside its end, on the sand, to climb up. W/S (the stick) climb and descend, the run key
-   goes faster, **Space lets go** with a small hop (a long fall is a long fall: it kills as everywhere). At the top, with the feet level with the jetty, you step off by yourself; at the bottom, with the feet on the ground, you let go.
-   The rope sways a little and trails behind the island when it goes, and the hands stay on it.
+   the sand under it rises and falls, and over a lake it stops at the water. It is not climbed: it is **a line one hooks onto**, as with the grappling hook. **F** where you look at it (up or down along it), or the **grapple's key aimed at it** from up to 72 m
+   (the hook flies to it and the winch of the harness pulls you over, no faster than the grapple does), clamps the winch on the rope, and from there it **goes by itself**, with the pull, the top speed (20 m/s) and the brake of the grapple's reel: **from the island down, from anywhere else up**
+   (about 9 s for the 177 m; from the island the winch first brings you beside the rope, past the end of the jetty, and only then lets you down). The weapon stays in your hands: you can aim, fire and reload and look all round (the body hangs beside the rope, which runs in front on the left as you took it, and does not swing round with the look). **W/S** (the stick)
+   choose the way, and it stays chosen; **C held holds still** (B on the pad, which switches); **Space or the grapple's key let go** with a small hop that keeps some of the speed upwards (a long fall is a long fall: it kills as everywhere). At the top, with
+   the feet level with the jetty, you are swung onto it; at the bottom you are set down on your feet. The rope sways a little and trails behind the island when it goes, and you go with it; a seat beside yours sees you hang from it with the winch and the strap.
 5. **The way home.** From the sand, the golden arrow at the top centre points at the foot of the rope (`DesertHome`), and so do the minimap and the Select map; on the island you are home, and the arrow is off.
    The island is a sanctuary: nothing hunts on it and nothing that flies stays over it, and while you are more than 45 m over the ground the desert stops sending wanderers to look for you.
 6. **The hangar and the runway.** The garage is up here now. East of the cathedral, on the strip between its wall and the east edge, a tin roof on steel posts covers a **bay for every bike** (ten, with the name board and the night lamps of the old garage on the sand);
@@ -107,8 +111,9 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - **The deck** is slabs of stone round the cathedral and turf and bare earth towards the edge; the top of the jetty is paved in the same way. The twelve cleats are iron bollards with a bar across the top, each with a small roller on the post at the edge.
 - **From the ground the island is a dark mass in the sky**: the sun cannot reach what looks down, and the standard fog of the desert (a layer of dust on the ground) would turn it into a pale cut-out. So the island keeps 40% of the low fog and is lit from
   below by the sand (`_FogMul` 0.4, `_Bounce` 0.55): it comes out as warm brown rock with relief, still hazy from far away.
-- **The ropes** have a shader of their own (`IslandRope.shader`): a rope is a line, and a lit line is black when one looks towards the sun. Up close (a climber's face is a hand's breadth from it) the rope has twisted strands, 7 cm to a turn, and looks round; from a distance the strands are finer than a pixel and fade out.
-  Every point of a rope is as wide as the eye that is nearest to that point can still make out (0.32% of the distance, about three pixels, never under 5 cm and never over 1.1 m): a rope of 5 cm in the hands and half a metre across 150 m below the climber, both a thread to the eye.
+- **The ropes** have a shader of their own (`IslandRope.shader`): a rope is a line, and a lit line is black when one looks towards the sun. Up close (a rider's face is at arm's length from it) the rope has twisted strands, 7 cm to a turn, and looks round; from a distance the strands are finer than a pixel and fade out.
+  Every point of a rope is as wide as the eye that is nearest to that point can still make out (0.32% of the distance, about three pixels, never under 5 cm and never over 1.1 m): a rope of 5 cm beside the rider and half a metre across 150 m below, both a thread to the eye.
+- **On the rope** the winch of the harness (the grapple's, smaller) is clamped on it at the belt with a thin strap, out of the way until one looks down; taken from afar with the grapple's key, the strap is the cable that pulls the rider over.
 - **The hangar** is a roof of rusty tin on steel posts, with the bays marked on a slab and a name board over each; its lamps are lit at night. **The runway** is dark paving with a white centre line and an edge line, 7.2 m wide, painted up to 4 m before the edge.
 - **The lift** is a steel platform with yellow-and-black hazard stripes and rails, hanging from four cables from a gantry with a trolley, a lantern and a red light that can be seen from the sand; the console is a post with a lever and the words ASCENSORE on the rail side of the deck.
 - **The slide** is a dark deck with a dashed centre line, a hazard line along each wall and hazard stripes on the wall tops, lamps every 6 m, girders and cross-beams under it; at its mouth an arch of stone with the name SCIVOLO on both faces and two lamps, and a striped barrier arm; while it comes out or goes back a bar with two red lamps runs ahead of the pieces, with the sound of its winches.
@@ -121,27 +126,28 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 
 | File | What it does |
 | --- | --- |
-| `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs` | The pure rules, checked by `tools/desertlab`: the numbers above, the path (and the braking when the lift or the slide holds the island), the cost, the places of the ropes and of the men, the climbing rope (length, sway, speed), what the island carries and where it is a sanctuary; the shape of the rock (the deck, the lip and the long tapering body) as plain arrays. |
+| `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs` | The pure rules, checked by `tools/desertlab`: the numbers above, the path (and the braking when the lift or the slide holds the island), the cost, the places of the ropes and of the men, the rope (length, sway, the speed of the ride: `LineSpeed`, the grapple's reel, `GrappleReel.cs`), what the island carries and where it is a sanctuary; the shape of the rock (the deck, the lip and the long tapering body) as plain arrays. |
 | `Rules/Desert/DesertIslandYard.cs` | The hangar (bays and roof), the runway, and the rule that stops a bike at the edge (`LimitAtEdge`: it can still stop before the margin, with the open places of the lift and the slide left out). |
 | `Rules/Desert/DesertLift.cs` | The lift as numbers: the dock and the rail, the deck (what a bike may do on it: `LimitOnDeck`), the ride (`Advance`: gentle, at most 11 m/s and 2.4 m/s2, stopping on the mark), and where it can land and how long the ramp is (`Ground`). |
 | `Rules/Desert/DesertSlide.cs` | The slide as numbers: the shape (`Drop`: apron, crest, straight), the choice of a direction and a length from the ground (`Choose`, `Try`), the cross-sections (`Sections`), the funnel and the speed limit (`LimitAlong`). |
 | `Scripts/Deserto/DesertIslandBody.cs` | The root that moves (a kinematic body with the colliders of the rock, the jetty and, once docked, the whole cathedral), the carrying of every player on it, docking the cathedral, hiring, the edge of the plateau for a bike (`RideEdgeLimited`). |
 | `Scripts/Deserto/DesertIslandBody.Rock.cs`, `IslandMesh.cs` | The rock (a mesh that is seen and walked on), the jetty, the davit and the twelve cleats; a small mesh builder for what is fixed on it. |
 | `Resources/Shaders/DesertProp.shader` | The shader of the things of the desert, with five properties that only the island turns on (their defaults leave every other prop as it was, and the island phase checks it): `_DetailScale` stretches the grain (patches, layers, the distance at which the fine grain fades) so that a cliff of a hundred metres has patches of a few metres; `_Paving` turns the vertex alpha from the wind into the amount of paving, drawn as slabs of 1.8 x 1.2 m in courses that break joint, lighter or darker one from the next, with joints that fade out when they are thinner than a pixel; `_FogFloor` and `_FogMul` say how much of the low fog the island keeps over the sand; `_Bounce` lights the faces that look down with the light of the sand. |
-| `Scripts/Deserto/DesertIslandBody.Rope.cs`, `Resources/Shaders/IslandRope.shader` | The climbing rope: its length that follows the ground, its sway, the points where it is taken and left, its width at every point (`RopeWidthFor`). The ropes (this one and the men's) are lines, and a lit line comes out black when one looks towards the sun: their shader gives them a colour of their own, darker at night, the strands, and the desert's low fog. |
+| `Scripts/Deserto/DesertIslandBody.Rope.cs`, `Resources/Shaders/IslandRope.shader` | The rope: its length that follows the ground, its sway, what F takes where one looks (`RopeInSight`) and the grapple's sight on it (`RopeAimed`), its width at every point (`RopeWidthFor`). The ropes (this one and the men's) are lines, and a lit line comes out black when one looks towards the sun: their shader gives them a colour of their own, darker at night, the strands, and the desert's low fog. |
 | `Scripts/Deserto/DesertIslandBody.Men.cs` | The men on the sand and their ropes: the plain figure from far, the survivor's body from near. |
 | `Scripts/Deserto/DesertIslandBody.Posts.cs` | The bell and its board, the lever and the grip of the rope, and the console, the pedestal, the bell-pull and the lever of the slide (`IslandPost`, an `IInteract`, one kind for each); the objective lines. |
 | `Scripts/Deserto/DesertIslandBody.Hangar.cs` | The hangar and the runway: the roof, the bays, the name boards, the lamps. |
 | `Scripts/Deserto/DesertIslandBody.Lift.cs`, `.LiftBuild.cs` | How the lift works (one trip, the three calls, the island held, the safety) and what it is made of (platform, cables, gantry and rail, legs, the two leaves, the ramp, the console, the pedestal and the bell-pull). |
 | `Scripts/Deserto/DesertIslandBody.Slide.cs`, `.SlideBuild.cs` | How the slide works (the lever, the plan, the chute coming out and going back, the barrier, the speed on it, the idle time) and what it is made of (the lever, the pieces with their colliders, the arch, the barrier arm, the head bar). |
 | `Scripts/Deserto/DesertBike.cs`, `DesertBikes.cs`, `DesertGarage.cs` | A bike has the frame of its bay (the island's or the world's), `AttachToCarrier` makes a parked bike a child of whatever carries that place, and the garage puts the bays and the planes on the island. |
-| `Scripts/PlayerController.Rope.cs` | The climb as a scripted state of the body, like a mantle: the controller is switched off, the body goes where the hands go (in the frame of the island, which moves), and `CarryBy` moves a player with the island or with the platform. |
+| `Scripts/PlayerController.Rope.cs` | The ride on the rope: the controller is switched off, the winch takes the body beside the rope (pulling it over from where it was), the keys, letting go, the swing onto the jetty and the winch clamped on the rope (`GrappleVisual.DrawClamped`). `CarryBy` moves a player with the island or with the platform. |
+| `Scripts/PlayerController.Grapple.cs`, `GrappleVisual.cs` | The grapple's key aimed at the rope: the hook flies to it and the player is on it. |
 | `Scripts/PlayerController.Ride.cs` | The ride: the edge of the island for a grounded bike, the speed of the slide, the hint for the plane on the runway. |
 
 Changes elsewhere: `FloorDirector.Catacombe.cs` (`GoToHub` builds the cathedral at the origin and docks it; the spawn is on the island), `FloorDirector.Desert.cs` (the island is created with the desert, the objective line, the fall guard keeps no place on the island),
 `FloorDirector.Dungeon.cs` (`Suspend` / `Resume`), `FloorBuilder.cs` (`FloorInstance.frame`: `RoomAt` and `CeilingAt` know the offset), `WallBuy.cs` (the armoury panels are captured to go up with the cathedral), `HubInteract.cs` (the points of use follow the island),
 `DesertCathedral.cs` (`BuildIsland`: no plinth and no stairs; the braziers and banners are on the island; the library renews under `WithHubAtOrigin`), `DesertDirector.cs` (sanctuary, navmesh blockers, the wanderers pause), `DesertHome.cs`, `HUD.DesertMap.cs` and `HUD.DesertHub.Map.cs`
-(home is the island or the foot of the rope; the garage is marked in the hangar), `LightShafts.cs` (the dust motes live in the island's space), `SeatAvatar.cs` (the climbing pose of a companion), `PlayerController.cs`, `.Mantle.cs` and `.Parkour.cs`, `DesertTerrain.cs` (`Pins`:
+(home is the island or the foot of the rope; the garage is marked in the hangar), `LightShafts.cs` (the dust motes live in the island's space), `SeatAvatar.cs` (a companion on the rope hangs with the weapon, as on the grapple), `PlayerController.cs`, `.Mantle.cs`, `.Parkour.cs` and `.Slide.cs`, `DesertTerrain.cs` (`Pins`:
 places where the sand is kept built although nobody is near: the landing of the lift and the foot of the slide), `Interact.cs` (a thing parked on the island is chosen by the collider that is hit, not by the body that holds it).
 
 ## How to check
@@ -149,7 +155,7 @@ places where the sand is kept built although nobody is near: the landing of the 
 ```powershell
 dotnet run --project tools/desertlab -c Release                      # the pure rules of the island, the lift and the slide, no Unity
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola      # the island in the real game: the start, the rope both ways, the men and their prices, the speeds, the lever, a work built while it goes, the Library
-& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly corda      # the climb as the climber sees it: jumps of the camera, how much of the view the rope takes
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly corda      # the ride as the rider sees it: F wherever one looks along the rope, up and down by itself, the keys, the grapple's key aimed at it, jumps of the camera, how much of the view the rope takes
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly hangar     # the bays, the bikes bought, the plane, the edge, Use at speed refused, a rider carried by the island
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly ascensore  # a bike onto the platform, down, the ramp, up again, the safety
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly scivolo    # the lever, the chute out, its shape with rays, a bike at 79 km/h down it, a person, eight tries of Use at speed (no leap), the chute back
@@ -187,12 +193,33 @@ What the runs found on the way, and what was done:
 - **The first photograph of the board, hung on the gallows, showed the bell in front of it**, hiding part of the text (the bell is three quarters of a metre across and hangs a hand's breadth in front of the board). The board now stands on its own beside the gallows.
 - **The split-screen test looked for the words of the old objective line** and teleported the seats to the height of the sand for the photographs of the bikes, under an island that is 170 m up: both are changed, and the objective line, with four seats, is checked for the first time on the island.
 
+### The rope as a line (2 December 2026)
+
+The third request was measured first, with the new `corda` phase on the build before the change: 13 of 38 checks failed. Climbing used the hands of the parkour, which changed their hold ten to twenty-nine times a second; the body swung 68 cm round the rope with the look; Space let go and in the same frame jumped again in the air; the 177 m were climbed by holding W for half a minute; and F did not answer when one looked up or down along the rope.
+
+Reading the new change before the commit found one more fault, in a case no check covered: hooked with the grapple's key from across the island, the rider began to go down while still being pulled towards the jetty, and was pulled faster than the grapple does (the pull was cut to 1.2 s).
+Now the pull is never faster than the grapple's, from the island the ride starts only beside the rope, and `corda` checks it from the forecourt, 30 m away.
+
+On the build of the branch, seed 1000:
+
+| What | How | Result |
+| --- | --- | --- |
+| The ride: F wherever one looks, down and up by itself in under 10 s with the weapon in hand, the keys, Space and the hook key, the grapple's key aimed at it from 13 m on the sand and from 30 m on the forecourt, the island at 4.4 m/s | `-desertonly corda`, without a window and with the photographs | 39 of 39 both ways |
+| The island, the lift, the hangar and the slide | `-desertonly isola`, `ascensore`, `hangar`, `scivolo` | 77 of 77, 44 of 44, 35 of 35, 36 of 36 |
+| The grappling hook itself | `-grappletest` | 20 of 20 |
+| Split screen, two seats on the island | `run_split.ps1 -Players 2 -Desert` | 73 of 73 |
+| The rules, no Unity (the line pulls like the grapple's winch: `ISLAND_LINE_PULLS_LIKE_THE_GRAPPLE`) | `python tools/studio.py test desert` | all pass |
+
+One run of `ascensore` on the same build gave 42 of 44: just after a frame of 0.16 s the scripted rider, coming back from the sand, missed the ramp (the second failure follows from the first). It passed when run again, as it had twice before the last fix; the lift's code did not change.
+
+The photographs (`corda_*` in `hotel_build/deserto/`) show the rope in front on the left when it is taken, the sights clear, the winch at the belt when one looks down, in the third person a survivor who hangs beside the rope and, hooked from the forecourt, the thin cable that pulls one along the jetty. Nobody has ridden it by hand, and no pad was held.
+
 ### Not verified
 
 - **Nobody has played it by hand.** Every run above drives the game by script (the same code as a player's, not a player's hands): how the climb feels, how heavy the island is to set going, how long the first hour of hiring takes, whether 18,000 points for the twelve men is a goal or a wall,
   and how the lift and above all the slide feel to ride are guesses. The slide in particular was checked with rays, with numbers and with a scripted rider at 49 km/h, but a person on the controller may find it too fast, too slow, too long or the walls too high or too low.
 - **The numbers are guesses** (the height, the price, the speeds, the 17 km, the 24 degrees and the 49 km/h of the slide, the 25 s of the lift); they are checked to be coherent (the rock clears the towers, a walker catches up with the rope, a bike is never braked harder than a crash costs), not to be fun.
-- **Sound.** The bell, the refusal and the lever use sounds that already exist; the climbing rope, the men's steps and the island moving make no sound of their own. The lift and the slide use the sounds of the doors, the creak, the toll and a hum.
+- **Sound.** The bell, the refusal and the lever use sounds that already exist; the rope has the clank of the grapple's hook when one takes it and no sound while it runs; the men's steps and the island moving make no sound of their own. The lift and the slide use the sounds of the doors, the creak, the toll and a hum.
 - **A real game controller** on the rope, the lift and the slide: the keys and the pad share the same code, but no pad was held.
 - **Three seats** on the island (four were run on 30 November, by the step of the works: all four on foot, born on the churchyard, and the island taking them with it), and the island moving with a seat riding a bike or on a rope; the test has the seats on foot. The lift and the slide are looked after for every seat (`LiftPlayers`), but only one player was on them in the tests.
 - **Co-op over the network** has no island (it keeps the cathedral on the sand), and so does `-noisola`: see the decisions above.

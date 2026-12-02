@@ -52,8 +52,50 @@ namespace PryingEyes.Deserto
         /// <summary>The point of the rope nearest to a world point, and how far down it is.</summary>
         public Vector3 NearestRope(Vector3 p, out float depth)
         {
-            depth = Mathf.Clamp(RopeTop.y - p.y, 0.6f, Mathf.Max(0.6f, ropeLength - 0.2f));
+            depth = DepthAt(p.y);
             return RopePointAt(depth);
+        }
+
+        float DepthAt(float y) => Mathf.Clamp(RopeTop.y - y, 0.6f, Mathf.Max(0.6f, ropeLength - 0.2f));
+
+        /// <summary>Is someone whose feet are here up on the island (not on the platform of the lift down on the sand)? The rope takes him down; anyone else it takes up.</summary>
+        public bool OnTopOf(Vector3 feet) => Carries(feet) && LocalOf(feet).y > DesertIsland.DeckY - 1.5f;
+
+        /// <summary>The point of the rope that a line of sight passes nearest to: the rope is a line from the sand to the pulley, and one looks up or down along it. 'depth' is how far down.</summary>
+        Vector3 RopeAlong(Vector3 eye, Vector3 look, float range, out float depth)
+        {
+            depth = DepthAt(eye.y);
+            var flat = new Vector2(look.x, look.z);
+            if (flat.sqrMagnitude < 1e-4f) return RopePointAt(depth);          // straight up or down: the rope at the height of the eye
+            for (int i = 0; i < 4; i++)                                          // the rope sways: the point of it at the height where the sight passes it is looked for again
+            {
+                Vector3 r = RopePointAt(depth);
+                float t = Mathf.Clamp(Vector2.Dot(new Vector2(r.x - eye.x, r.z - eye.z), flat) / flat.sqrMagnitude, 0f, range);
+                depth = DepthAt(eye.y + look.y * t);
+            }
+            return RopePointAt(depth);
+        }
+
+        /// <summary>What F takes: the point of the rope that one who looks from 'eye' along 'look' sees, kept within 'reach' of the eye (and, for one up on the island, above its deck).</summary>
+        public Vector3 RopeInSight(Vector3 eye, Vector3 look, float reach, bool onTop, out float depth)
+        {
+            Vector3 seen = RopeAlong(eye, look, reach * 4f, out depth);
+            float flat = new Vector2(seen.x - eye.x, seen.z - eye.z).magnitude;
+            float rise = flat < reach ? Mathf.Sqrt(reach * reach - flat * flat) * 0.96f : 0f;
+            float y = Mathf.Clamp(seen.y, eye.y - rise, eye.y + rise);
+            if (onTop) y = Mathf.Max(y, position.y + DesertIsland.DeckY + 0.4f);
+            depth = DepthAt(y);
+            return RopePointAt(depth);
+        }
+
+        /// <summary>Is the sight on the rope, within 'range' (the grapple's key aimed at it)? Within half a metre of it near by, a little wider far away.</summary>
+        public bool RopeAimed(Ray aim, float range, out float depth, out Vector3 point)
+        {
+            point = RopeAlong(aim.origin, aim.direction, range, out depth);
+            Vector3 to = point - aim.origin;
+            float ahead = Vector3.Dot(to, aim.direction);
+            if (ahead <= 0f || to.magnitude > range) return false;
+            return (to - aim.direction * ahead).magnitude <= Mathf.Max(0.5f, to.magnitude * 0.025f);
         }
 
         void BuildRope()

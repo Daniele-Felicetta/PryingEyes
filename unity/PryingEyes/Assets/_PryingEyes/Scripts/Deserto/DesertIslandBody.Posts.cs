@@ -54,7 +54,7 @@ namespace PryingEyes.Deserto
         public string GroundObjective(Vector3 from)
         {
             string special = LiftOneLiner(from, false) ?? SlideOneLiner(from, false);
-            return special ?? "La corda dell'isola pende dal suo molo: afferrala e sali  ·  con la moto: maniglia dell'ascensore";
+            return special ?? "La corda dell'isola pende dal molo: agganciati e ti tira su  ·  moto: maniglia dell'ascensore";
         }
 
         void BuildPosts()
@@ -218,10 +218,16 @@ namespace PryingEyes.Deserto
                 if (island == null) return transform.position;
                 if (follow != null) return follow.TransformPoint(local);
                 if (kind != Kind.Rope) return island.WorldOf(local);
-                var p = Me;
-                Vector3 from = p != null && p.cam != null ? p.cam.position : island.RopeTop;
-                return island.NearestRope(from, out _);
+                return RopeLooked(out _);
             }
+        }
+
+        /// <summary>The point of the rope that the player looks at, and how far down it is.</summary>
+        Vector3 RopeLooked(out float depth)
+        {
+            var p = Me;
+            if (p == null || p.cam == null) return island.NearestRope(island.RopeTop, out depth);
+            return island.RopeInSight(p.cam.position, p.cam.forward, radius, island.OnTopOf(p.transform.position), out depth);
         }
 
         public float Radius => radius;
@@ -263,9 +269,9 @@ namespace PryingEyes.Deserto
                     {
                         var p = Me;
                         if (p == null || p.OnRope || !p.alive || p.Downed) return null;
-                        bool onIsland = island.Carries(p.transform.position);
+                        bool onIsland = island.OnTopOf(p.transform.position);
                         string len = $"{Mathf.RoundToInt(island.RopeLength)} m";
-                        return onIsland ? $"SCENDI PER LA CORDA — {len} FINO A TERRA" : $"AFFERRA LA CORDA E SALI ALL'ISOLA — {len}";
+                        return onIsland ? $"AGGANCIATI ALLA CORDA E SCENDI — {len} FINO A TERRA" : $"AGGANCIATI ALLA CORDA E SALI ALL'ISOLA — {len}";
                     }
                 }
             }
@@ -312,8 +318,7 @@ namespace PryingEyes.Deserto
                 {
                     var p = Me;
                     if (p == null) return;
-                    Vector3 from = p.cam != null ? p.cam.position : p.transform.position;
-                    island.NearestRope(from, out float depth);
+                    RopeLooked(out float depth);
                     p.BeginRope(island, depth);
                     break;
                 }

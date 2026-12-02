@@ -176,21 +176,22 @@ namespace PryingEyes.Deserto
         /// <summary>The height of the deck of the jetty over the end of the rope: a climber whose feet are this high steps off onto the jetty.</summary>
         public static float DeckAlong(float groundY) => FloorY + DeckY - RopeBottom(groundY);
 
-        /// <summary>How fast a climber goes (m/s): up 5.8, with the run key 11; down 9, with the run key 16. Hanging still, 0.</summary>
-        public static float ClimbTarget(float input, bool fast)
+        /// <summary>The rope is ridden like the cable of the grappling hook: the winch of the harness clamps on it and takes the rider along it, with the pull, the top speed and the brake of the
+        /// grapple's reel (<see cref="GrappleReel"/>). 'speed' is the speed along the rope (m/s, positive up, towards the pulley); 'way' is 1 (up), -1 (down) or 0 (held still); 'left' is how far
+        /// the end of the line is that way (m). Returns the speed after dt seconds: the reel brakes into the end.</summary>
+        public static float LineSpeed(float speed, int way, float left, float dt)
         {
-            if (input > 0.05f) return (fast ? 11f : 5.8f) * Math.Min(1f, input);
-            if (input < -0.05f) return -(fast ? 16f : 9f) * Math.Min(1f, -input);
-            return 0f;
+            if (dt <= 0f) return speed;
+            if (way == 0)
+            {
+                float step = GrappleReel.Brake * dt;
+                return speed > 0f ? Math.Max(0f, speed - step) : Math.Min(0f, speed + step);
+            }
+            return way * GrappleReel.Advance(way * speed, Math.Max(0f, left) + GrappleReel.StopDistance, dt);
         }
 
-        /// <summary>The climber's speed follows the wish with a short ramp (m/s^2), and stops at once when the hands let go of the wish.</summary>
-        public static float ClimbSpeed(float current, float input, bool fast, float dt)
-        {
-            float target = ClimbTarget(input, fast);
-            float rate = target == 0f ? 30f : 22f;
-            return current + Math.Max(-rate * dt, Math.Min(rate * dt, target - current));
-        }
+        /// <summary>The ride has arrived at an end of the line when so little of it is left (m).</summary>
+        public const float LineEnd = 0.05f;
 
         /// <summary>A hand's reach for the rope (m, horizontal): a player on the sand this close to the line of the rope, and no higher than <see cref="GrabHeight"/> over its end, can take it.
         /// The rope end is dragged over the sand at the speed of the island, so the reach is generous.</summary>

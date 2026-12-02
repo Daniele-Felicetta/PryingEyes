@@ -430,15 +430,29 @@ static class Program
             shortest = Math.Min(shortest, len); longest = Math.Max(longest, len);
         }
         Check("ISLAND_ROPE_ALWAYS_REACHES_THE_GROUND", reaches && longest < 260f && shortest > 100f,
-            $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; {longest / 5.8f:F0} s to climb it at a walk, {longest / 11f:F0} s running");
-        float sp = 0f; float timeUp = 0f;
-        while (sp < 5.79f && timeUp < 5f) { sp = DesertIsland.ClimbSpeed(sp, 1f, false, 0.01f); timeUp += 0.01f; }
-        float spStop = sp, tStop = 0f, over = 0f;
-        while (spStop != 0f && tStop < 3f) { spStop = DesertIsland.ClimbSpeed(spStop, 0f, false, 0.01f); tStop += 0.01f; }
-        for (float v = 0f, t = 0f; t < 3f; t += 0.01f) { v = DesertIsland.ClimbSpeed(v, 1f, true, 0.01f); over = Math.Max(over, v); }
-        Check("ISLAND_CLIMB_FOLLOWS_THE_HANDS", DesertIsland.ClimbTarget(1f, false) == 5.8f && DesertIsland.ClimbTarget(1f, true) == 11f && DesertIsland.ClimbTarget(-1f, false) == -9f && DesertIsland.ClimbTarget(-1f, true) == -16f
-            && DesertIsland.ClimbTarget(0.02f, true) == 0f && timeUp < 0.4f && spStop == 0f && tStop < 0.3f && over <= 11f + 1e-4f,
-            $"up 5.8 m/s (11 running), down 9 (16), still when the hands let go; full speed in {timeUp:F2} s, a stop in {tStop:F2} s");
+            $"hanging from its davit the rope is between {shortest:F0} and {longest:F0} m long all along the path and its end is always within half a metre of the sand or the water; at most {longest / GrappleReel.TopSpeed:F0} s up or down it at the full speed of the winch");
+        // ridden as the grapple's cable: pulls hard, never past its top speed, brakes into the end without running past it, holds still, turns round through standstill
+        float longestRide = 0f, fastest = 0f, arrival = 0f, pulled = 0f; bool arrives = true;
+        foreach (int fps in new[] { 30, 60, 240 })
+        {
+            float dt = 1f / fps, left = longest, v = 0f, t = 0f;
+            while (left > DesertIsland.LineEnd && t < 60f)
+            {
+                v = DesertIsland.LineSpeed(v, 1, left, dt);
+                left -= v * dt; t += dt;
+                fastest = Math.Max(fastest, v);
+                if (pulled == 0f && v >= GrappleReel.TopSpeed - 0.1f) pulled = t;
+            }
+            arrives &= left <= DesertIsland.LineEnd && left > -DesertIsland.LineEnd;
+            arrival = Math.Max(arrival, v); longestRide = Math.Max(longestRide, t);
+        }
+        float held = GrappleReel.TopSpeed, heldT = 0f;
+        while (held != 0f && heldT < 3f) { held = DesertIsland.LineSpeed(held, 0, 0f, 0.01f); heldT += 0.01f; }
+        float turned = GrappleReel.TopSpeed, turnT = 0f, biggest = 0f;
+        while (turned > -GrappleReel.TopSpeed + 0.1f && turnT < 5f) { float was = turned; turned = DesertIsland.LineSpeed(turned, -1, 100f, 0.01f); biggest = Math.Max(biggest, Math.Abs(turned - was)); turnT += 0.01f; }
+        Check("ISLAND_LINE_PULLS_LIKE_THE_GRAPPLE", arrives && fastest <= GrappleReel.TopSpeed + 1e-3f && pulled > 0f && pulled < 0.7f && arrival < 3f && longestRide < longest / GrappleReel.TopSpeed + 1.5f
+            && held == 0f && heldT < 0.4f && turnT < 1.4f && biggest <= GrappleReel.Brake * 0.01f + 1e-3f && DesertIsland.LineSpeed(5f, 1, 10f, 0f) == 5f,
+            $"full speed ({fastest:F0} m/s) in {pulled:F2} s, {longest:F0} m in {longestRide:F1} s arriving at {arrival:F1} m/s without running past the end (30, 60 and 240 frames a second), still in {heldT:F2} s, round the other way in {turnT:F2} s");
         float sx0, sz0, sx1, sz1;
         DesertIsland.RopeSway(1f, 3.1f, 0f, out sx0, out sz0); DesertIsland.RopeSway(0f, 3.1f, 4f, out sx1, out sz1);
         DesertIsland.RopeSway(1f, 3.1f, 4.4f, out float fx, out float fz);
