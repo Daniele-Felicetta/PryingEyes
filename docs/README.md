@@ -72,7 +72,6 @@ Pages are grouped by who needs them: what the game is (`game/`), how it is built
 | [agent-tooling.md](engineering/agent-tooling.md) | The command line and the data formats for AI agents: one entry point, the list of suites, the manifest of the in-player tests, results as data, the compile check, the state of a checkout, worktrees, hazards declared and enforced. A design, with what exists marked. |
 | [modular-tasks.md](engineering/modular-tasks.md) | The 23 tasks of the plan, each with its reason, steps, acceptance criteria and verification, written to be carried out by an agent alone, and the rules for carrying one out. |
 | [plan-method.md](engineering/plan-method.md) | How the plan is run when tasks go side by side: the roles (maintainer, lead, task session), the cycle, what a brief holds and how a report is checked, the order of merges, when to stop and ask, and what the first wave showed. |
-| [unreal-prototype.md](engineering/unreal-prototype.md) | The Unreal Engine 5.8 feasibility prototype: one generated room exported from Unity and rebuilt in Unreal from the command line (no Blueprints), how the Unity look is matched, how frames are timed, results and traps. |
 
 The reusable C# packages have their own READMEs:
 [layout](../unity/PryingEyes/Packages/com.pryingeyes.layout/README.md),
@@ -86,7 +85,7 @@ The reusable C# packages have their own READMEs:
 
 | Page | What it covers |
 | --- | --- |
-| [legacy-versions.md](history/legacy-versions.md) | The earlier versions kept for reference: the Three.js prototype, the Unreal Engine 5 prototype, and the first Unity hall. |
+| [legacy-versions.md](history/legacy-versions.md) | The earlier versions: the Three.js prototype, the Unreal Engine 5 prototypes and the first Unity hall, and how to read the code that has left the tree. |
 | [quality-audit.md](history/quality-audit.md) | The log of the quality passes of 12 to 15 November 2026: what was changed, measured and left open (Italian, long). |
 | [zombies-redesign.md](history/zombies-redesign.md) | The record, pass by pass, of the redesign that made the wave cycle the default (Italian). |
 

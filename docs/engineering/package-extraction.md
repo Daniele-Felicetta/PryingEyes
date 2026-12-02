@@ -92,6 +92,9 @@ presenting it as the rule of the game.
 
 ## Inventory of candidates
 
+Note (2 December 2026): the "Unreal export" listed among the consumers of the floor plans left the tree with the Unreal prototype
+([legacy-versions.md](../history/legacy-versions.md)); the rows below are left as they were measured.
+
 Lines are those of the census at commit `4042709`, but for the rows of the weapons (added on 25 November 2026 with the census at commit `839571c`, and the rows of the weapons rewritten on 26 November 2026 with the files as they are in the second pull request of T23) and the two rows of the track rules (T22, 26 November 2026, with the census at the head of its pull request).
 
 | Candidate | Files, lines | Engine-free today | Consumers | What is the game's in it | Rung now | Verdict |
