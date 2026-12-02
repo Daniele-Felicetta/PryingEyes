@@ -66,8 +66,8 @@ steel than bones; a sniper more still (`Rules/Cathedral/Catalogo.cs`, `Bottino`)
 
 From the third wave (`RoundDirector.PickSurvivalType`, numbers in `GunmanMix`): 6% of the spawns, growing to at most 22%, two alive at once
 (three from wave 6, four from wave 10), 65% soldiers. A person does not rise from the floor like the others: they arrive only where nobody is
-looking; where someone looks, another enemy of the wave comes instead. The candle cycle (`-candles`) has none. The floors of a dungeon in the
-desert are the standard game and have them too.
+looking; where someone looks, another enemy of the wave comes instead. The floors of a dungeon in the desert are the standard game and have
+them too.
 
 ## Co-op
 

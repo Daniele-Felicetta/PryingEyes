@@ -14,7 +14,7 @@ sources: docs/history/zombies-redesign.md, unity/PryingEyes/Assets/_PryingEyes/S
 
 On 13 November 2026 the maintainer asked for the Tower to play at the pace of Call of Duty Zombies. The request was to remove the candles to light and the stealth mechanics, to have fewer and larger rooms on each floor, to open areas by paying points, and to make the enemies faster. [docs/history/zombies-redesign.md](../../docs/history/zombies-redesign.md) keeps the seventeen passes that carried it out, from the scale and the vertical routes to the wave cycle.
 
-The result is the [wave cycle](../cycles/wave-cycle.md). The candle cycle was kept for a while behind the `-candles` flag, with the [stealth](../systems/stealth.md) rules that belonged to it; both were removed in December 2026, and the last commit that has them is `7046ae1`.
+The result is the [wave cycle](../cycles/wave-cycle.md). The candle cycle was kept for a while behind the `-candles` flag, with the [stealth](../systems/stealth.md) rules that belonged to it; both were removed in December 2026, and the last commit that has them is `ee23d802`.
 
 ## Passes
 

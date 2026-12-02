@@ -680,7 +680,9 @@ and what was checked that day is worth keeping.
   2. The candle cycle: the candles to light, the Fantasma bonus, the old round director and its zone shutters, the old floor population, the
      candle messages' senders and handlers (their numbers stay).
   3. Stealth: sensing, hearing, noise, the grab from behind, the awareness interface, `Enemy.debugNoSense`. The class and the folder `Stealth`
-     keep their names (they also hold the torch, the batteries and the ping).
+     keep their names (they also hold the torch, the batteries and the ping). The gunmen (#113, merged after this card was written) set and read
+     the awareness state (`alert`: `Alert.Patrol`, `Alert.Hunting`) in `Enemy.Gunman.cs` and `Deserto/Enemy.Sniper.cs`: keep what they use,
+     or give them their own.
   4. The perks Velo and Passi di cenere, with a migration of the run save (`pryingeyes.run` v2, rule 14, no refund).
   5. The wing plan (the generator code behind `-oldplan`); the fingerprint of the floor generator does not change.
   6. Optional: the grid of the old cycle (`SurvivalLayout=false`) and its 24 rows of the fingerprint.
@@ -694,7 +696,7 @@ and what was checked that day is worth keeping.
   `-zombies`; `Enabled` is `GameManager.proc`. The flags `-candles`, `-legacycycle`, `-oldplan`, `-roundtest`, `-roundshots` and `-zombies` are
   gone, with `check_navigation.py --legacy`/`--oldplan` and `run_split.ps1 -Candles`; so are the suites `roundtest` and `coop-b-ali` and the test
   code that only the old cycle reached (the candle and round steps of `CoopTest` and its late join, the sight and takedown checks, the old Provoke
-  branch of `SeatsTest`). `6c8baf45` is the last commit where the old cycle can be run. Re-pointed to the wave cycle, with the checks about removed
+  branch of `SeatsTest`). `ee23d802` (the head of `preview` the slice was merged onto) is the last commit where the old cycle can be run. Re-pointed to the wave cycle, with the checks about removed
   things cut out or replaced: `stealthtest` (12 to 10), `knifetest` (35 to 9), `droptest` (26 to 19; the procession is played by `survivaltest`),
   `gridtest` (26 to 15: the guards and the secret room do not exist in the wave layout; crawling through a low passage is checked by `magiatest`),
   `temitest` (11, the whistle and the call by waking the enemy), `booktest` (75, the power switched on), `refshot` (5, on a nave of the grid
@@ -707,3 +709,6 @@ and what was checked that day is worth keeping.
   that calls), so it is kept as code and tested by waking the enemy; the Maschera's whistle is live in the desert. `refshot`'s four checks are
   covered nowhere else, so it was re-pointed rather than dropped; on seed 1000 floor 1 the plan has no presbytery, so it takes four of its six
   photographs (the committed ones under `hotel_build/` are left alone).
+  **Merged** on 3 December 2026 after #108, #109, #110, #112 and #113: on a full build of the merged tree the ten rule labs, the smoke walk and 23
+  in-player suites passed (among them `survivaltest` 91, `survivalarmed` 95, `desertotest` 172, `seatstest` 95, the five co-op scenarios and the
+  re-pointed ones with the counts above).

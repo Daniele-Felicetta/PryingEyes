@@ -6,7 +6,7 @@ namespace PryingEyes.Proc
     /// <summary>The cycle of the Tower: global waves that start by themselves, areas to open with points, faster enemies; no candles to light and no stealth
     /// (CoD Zombies style, the user's request of 2026-11-13). It is the only cycle of the procedural mode. The old candle cycle (candles to light, zone shutters,
     /// stealth) was switched on by a list of legacy flags that only its own tests used; T24 removed the flags (its code goes in the later slices of the task), and
-    /// <c>6c8baf45</c> is the last commit where that cycle can still be run. -nowaves keeps the waves still: the plan, the doors and the points stay the ones of the
+    /// <c>ee23d802</c> is the last commit where that cycle can still be run. -nowaves keeps the waves still: the plan, the doors and the points stay the ones of the
     /// wave cycle (it serves to photograph and to measure without enemies).</summary>
     public static class SurvivalMode
     {

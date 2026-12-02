@@ -240,7 +240,7 @@ A new test derives from `PlayerTest` and installs itself with one line (`Scripts
 One class, `StealthTest` (`Scripts/Stealth/StealthTest*.cs`, four files), runs all of these on the harness: the flag after `-stealthtest` names the suite, and each
 suite prints its own result line (`[PryingEyes] knifetest RISULTATO ...`) and writes `result.json` into `-testout DIR` or `unity_logs/<suite>/` (`unity_logs/stealthtest/`,
 `unity_logs/knifetest/`...). The family was written for the candle cycle and its stealth, which the maintainer decided on 27 November 2026 to remove; task T24 closed the only way into
-it in December 2026 (`6c8baf45` is the last commit where it can still be run, and its code goes in the later slices): the flag, the class and the names of the suites stay, and what each suite checks is what a run of the wave cycle still has. The class holds the waves still
+it in December 2026 (`ee23d802` is the last commit where it can still be run, and its code goes in the later slices): the flag, the class and the names of the suites stay, and what each suite checks is what a run of the wave cycle still has. The class holds the waves still
 (`SurvivalMode.Hold`: the suites were written for a floor where nothing starts by itself) and the suites that need a wave play it by hand. `hotel_build/furtivo/*.txt` keeps the narrative of the run and its closing verdict line (`ESITO: ok`, `fine: OK`, `alieni: OK`, `temi: OK`; `-refshot`
 writes none); the checks themselves are in the log and in `result.json`. Exit 0 ok, 1 failed, 2 the floor cannot host the test (`NotApplicable`: the check `il piano ospita la prova` fails with the
 reason and the seed is to be changed).

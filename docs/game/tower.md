@@ -23,7 +23,7 @@ back when playing.
 
 ## 1. Status: one cycle
 
-The Tower has one cycle, the **wave cycle** (`Proc/SurvivalMode.cs`, default since 13 November 2026): waves start on their own, areas are bought with points, there are no candles to light and no stealth. The older **candle cycle** (candles lit one by one, stealth, rounds sealed by shutters) can no longer be run: in December 2026 task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it, and its code goes in the later slices of that task. Section 6 says what it was; `6c8baf45` is the last commit where it can still be run.
+The Tower has one cycle, the **wave cycle** (`Proc/SurvivalMode.cs`, default since 13 November 2026): waves start on their own, areas are bought with points, there are no candles to light and no stealth. The older **candle cycle** (candles lit one by one, stealth, rounds sealed by shutters) can no longer be run: in December 2026 task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it, and its code goes in the later slices of that task. Section 6 says what it was; `ee23d802` is the last commit where it can still be run.
 
 Notes on the cycle (`Proc/SurvivalMode.cs`):
 
@@ -136,7 +136,7 @@ The procedural mode works like Call of Duty: Zombies. There are no candles to li
 
 ## 6. The candle cycle (removed)
 
-The first cycle of the Tower is gone from the game. The wave cycle replaced it on 13 November 2026; on 27 November 2026 the maintainer decided to remove it, and in December task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it: no player could choose it any more and only its own tests still ran it (its code is deleted by the later slices of the task). `6c8baf45` is the last commit where it can be run; `git show 6c8baf45:docs/game/tower.md` is this page as it described the cycle. In short, it was:
+The first cycle of the Tower is gone from the game. The wave cycle replaced it on 13 November 2026; on 27 November 2026 the maintainer decided to remove it, and in December task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it: no player could choose it any more and only its own tests still ran it (its code is deleted by the later slices of the task). `ee23d802` is the last commit where it can be run; `git show ee23d802:docs/game/tower.md` is this page as it described the cycle. In short, it was:
 
 - **Candles.** Two to four candelabra to light with `F` on each floor, one per arena (with the wing layout, four up to the second floor and then six). Lighting them called enemies. When all were lit the exit lift opened, with a bonus.
 - **Stealth.** Monks, abbots and eyes patrolled, heard noises and searched the last place they had seen you; the dark and crouching made you harder to notice and the torch easier; a knife strike from behind an enemy that had not seen you was a silent takedown.
