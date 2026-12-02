@@ -690,7 +690,7 @@ and what was checked that day is worth keeping.
   walk passes; no suite that checked something alive is lost; the census numbers (`sizes`, `flags`, `tests`, statics) are in each pull request.
 - **Not in scope**: the wave cycle, the paid areas and their shutters, `Rules/Plan/RoomAccessState.cs`, the city prototype, `unity/LayoutDemo`, the
   wardrobe (`gu_*`, `-guardaroba`), the knife's close strike (only the grab from behind is dead).
-- **Outcome, slice 1** (2 December 2026, this pull request): the door is closed. `SurvivalMode` lost `LegacyFlags`, its command-line reader and
+- **Outcome, slice 1** (2 December 2026, #111): the door is closed. `SurvivalMode` lost `LegacyFlags`, its command-line reader and
   `-zombies`; `Enabled` is `GameManager.proc`. The flags `-candles`, `-legacycycle`, `-oldplan`, `-roundtest`, `-roundshots` and `-zombies` are
   gone, with `check_navigation.py --legacy`/`--oldplan` and `run_split.ps1 -Candles`; so are the suites `roundtest` and `coop-b-ali` and the test
   code that only the old cycle reached (the candle and round steps of `CoopTest` and its late join, the sight and takedown checks, the old Provoke

@@ -72,7 +72,7 @@ are in [modular-tasks.md](modular-tasks.md).
 | T21 | The tables of testing.md from the manifest | 4 | T05, T06 | | todo, on its trigger |
 | T22 | The track rules as a package | 4 | T08 | editor, full build | done (#78) |
 | T23 | The weapon rules in the weapons package | 4 | T08, T22 | editor, build | done (#81) |
-| T24 | Remove the candle cycle and stealth | 4 | | editor, build | todo: slice 1 of 5 in its pull request; slices 2 to 5, and two optional ones, are in the [card](modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) |
+| T24 | Remove the candle cycle and stealth | 4 | | editor, build | todo: slice 1 of 5 done (#111); slices 2 to 5, and two optional ones, are in the [card](modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) |
 
 T08 is done except for two suites. `DisplayTest` and `PresentationTest` still define their own `Check` ("no test defines `Check`" holds for every other test): they change the registry of the game's
 settings, so they cannot be proved before and after without touching it (rule 6 of `AGENTS.md`), and they wait for T14 or for the maintainer's word. `GameManager.cs` names one test flag, `-guntest`,
