@@ -5,9 +5,10 @@ the standard game (the floors, the cathedral, the catacombs) and in the desert, 
 "graphically uninteresting" and "shows too much that is of no use, in the standard game and in the desert". This page says what is on screen and when, what was taken away, how the
 pictures are made and how the look is checked.
 
-**Status (30 November 2026).** Compiled, and rendered and checked in the editor by `HudReview` (531 checks, 0 failed) in six states and twelve pictures at 1280x720, 1920x1080 and 3440x1440; the
-pictures were looked at. Not tried: a session played by hand, a controller, co-op, and the split screen with the new HUD (the code path is the same, `Seats.Enter`, but nobody photographed it). The
-in-player tests that read the HUD (`-uitest`, the stealth test) were edited to match and compile, and were **not run**: `-uitest` changes the settings of the game in the registry.
+**Status (2 December 2026).** Compiled, and rendered and checked in the editor by `HudReview` (666 checks, 0 failed) in eight states and fifteen pictures at 1280x720, 1920x1080 and 3440x1440; the
+pictures of the desert by day were looked at again with the nearly white sky seen from the flying island behind them. Not tried: a session played by hand, a controller, co-op, and the split screen with
+the new HUD (the code path is the same, `Seats.Enter`, but nobody photographed it). The in-player tests that read the HUD (`-uitest`, the stealth test) were edited to match and compile, and were
+**not run**: `-uitest` changes the settings of the game in the registry.
 
 ## What it shows
 
@@ -22,7 +23,7 @@ Four things are always there. Everything else comes when it is needed and goes w
 
 | Only when it matters | When |
 | --- | --- |
-| The objective | A short line under the chip. It is read at full strength for 14 seconds after it changes and then rests at half. In the desert the second line (what to look for) fades out after the same 14 seconds; what counts as a change is that line, because the clock in the first one changes every minute. |
+| The objective | A short line under the chip. It is read at full strength for 14 seconds after it changes and then rests at half (in the desert by day at 85 %: at half it could not be read against the sky). In the desert the second line (what to look for) fades out after the same 14 seconds; what counts as a change is that line, because the clock in the first one changes every minute. What the arrow says the line does not say again: far from the flying island's rope its distance is the arrow's alone. In the desert the nearest place gives way to the nearest dungeon when the two do not fit; a line that is still too long takes two, stopping short of the arrow's label, and the second goes under it; pushed down so, it steps aside while the wave banner is there. |
 | Equipment | A dark pill with a brass edge for each thing you hold: holy water `Z`, music box `4`, mine `5`, with the key in small type, a bone-coloured symbol and the count. You hold none, there is none. |
 | Perks | Only the ones you own, in a row above the medallion: no empty places. A perk you have just taken swells and settles. The Veil shows its key `H` and a dark dial that empties with its cooldown. |
 | Spell and seal | The left hand's two icons above the equipment, with how to change them for 12 seconds when they first appear and for 5 seconds each time one changes. |
@@ -65,7 +66,8 @@ Units are those of the canvas: 1280x720 at the reference, and `Expand` scales it
 On a screen wider than 2:1 the corners move in: on a 21:9 monitor the health and the ammunition would otherwise sit at the far edges, a long way from where the eyes are. The pieces that live in a corner are
 children of a rectangle, `Quadro` (`HUD.Skin.cs`), that is the screen when it is 2:1 or narrower and is inset on each side by `(width - 2 x height) / 2` (at most 30 % of the width) when it is wider:
 140 units on 3440x1440. The layers of the whole screen are not in it: the red vignettes, the white flash, the fade, the damage arrows, the boss bar, the medal, the scoreboard and the map's big
-sheet are children of the root (`AtRoot(...)` while the HUD is built). `HUD.FrameInset` says how far the frame is in; the minimap and the speedometer read it.
+sheet are children of the root (`AtRoot(...)` while the HUD is built). `HUD.FrameInset` says how far the frame is in; the minimap and the speedometer read it. The shades behind the corners stay in the
+corners of the screen and reach that much further in, so that they are as dark under the writing as on 16:9 (until 2 December 2026 the objective on 21:9 sat on the bright part of its own shade).
 
 `HUD.Part(path)` finds a piece of the HUD by its name wherever it is (`Part("Health")`, `Part("Compagno0/CompagnoStato0")`), and the in-player tests use it: `transform.Find` sees only the direct children
 of the root, and most of the corners are one level down.
@@ -73,9 +75,11 @@ of the root, and most of the corners are one level down.
 ### The desert
 
 Bright sand and white salt are what the cream letters of the HUD have to be read on, so the three shades behind the corners follow the sun (`HUD.UpdateShades`, once a frame while the
-desert is on): the two at the bottom go from 55 % to 72 % opaque with the daylight, the one at the top left (the chip and the objective) from 20 % to 62 %; on the floors the top left one is clear and
-the bottom ones are at 55 %. The same dark pill that holds the equipment holds the guide arrow's label and the satchel. There is no black outline on any letter: the first desert HUD gave every text one, and it
-smudged the small letters on the pale paper of the store (see [the-desert.md](the-desert.md)).
+desert is on): the two at the bottom go from 55 % to 72 % opaque with the daylight, the one at the top left (the chip and the objective) from 20 % to 74 %; on the floors the top left one is clear and
+the bottom ones are at 55 %. The same dark pill that holds the equipment holds the guide arrow's label and the satchel. On the flying island the upper half of the view is a sky that is nearly white,
+and a half-black, blended in linear light, over it comes out pale grey. So with the daylight of the desert the arrow's pill goes from 50 % to 72 % opaque, and the satchel's plate, which has no shade
+behind it, from 55 % to 86 % (both 50 % on the floors). There is no black outline on any letter: the first desert HUD gave every text one, and it smudged the small letters on the pale paper of the
+store (see [the-desert.md](the-desert.md)).
 
 ## How it is drawn
 
@@ -102,13 +106,13 @@ Unity -batchmode -projectPath unity\PryingEyes -executeMethod PryingEyes.EditorT
 
 `Editor/HudReview.cs` builds the HUD in an empty scene, puts it over a photograph of the game and photographs it (it needs graphics, so no `-nographics`; about 20 seconds; it exits by itself). The
 backgrounds are PNGs named `hotel`, `navata`, `meadow`, `sand`, `salt` and `night` in the folder of `-hudBg`; without them a flat colour is used, which is enough for the checks and not for judging contrast.
-The photographs go to `unity_logs/hud-review/` (or `-hudOut`) with `result.txt`. The states are the standard game calm, in a fight and with a banner, and the desert at noon, on salt, at dusk and at night;
+The photographs go to `unity_logs/hud-review/` (or `-hudOut`) with `result.txt`. The states are the standard game calm, in a fight and with a banner, and the desert at noon, on salt, at dusk, at night and with the long objective of a dungeon far from the island;
 each is checked at the sizes given for it (the salt is the brightest background there is, at noon, the worst case for the cream letters; dusk is a daylight of about 0.4). What is checked:
 
 - **The information budget** of each state: what must be on screen (three perks, three kinds of equipment) and what must not (the words of the list above, a perk with none to show, a count of nine enemies, the equipment you do not hold).
 - That **no text overflows its box**, that every piece stays **inside the screen** and inside the safe frame, and that **no two texts overlap**.
 - That the medallion is clear of the edge of the frame, that the chip shows the right glyph (flame, sun, half sun, moon), that the top left shade is on in the desert and off on the floors, and that no letter has an outline.
-- That the second line of the desert's objective has no colour tag, is at full strength when it changes and is gone after the hold, and that the first line then rests at half strength.
+- That the second line of the desert's objective has no colour tag, is at full strength when it changes and is gone after the hold, and that the first line then rests at half strength by night and nearly whole by day.
 
 It cannot say that the HUD is pleasant: somebody has to look at the pictures. The backgrounds of the first review were cut from the photographs the desert runs leave in `hotel_build/` and the
 floor runs leave in `unity_logs/`, with the old HUD patched out; any clean frame of the game does.

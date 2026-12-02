@@ -1,3 +1,4 @@
+using PryingEyes.Deserto;
 using PryingEyes.Proc;
 using UnityEngine;
 
@@ -13,6 +14,9 @@ namespace PryingEyes
         Collider hookSurface;
         Vector3 hookLocalPoint, hookTip, hookFrom;
         float hookTravel, hookBlocked;
+        /// <summary>The hook is flying to the rope of the flying island, at this depth of it: on arrival the player is on the rope (PlayerController.Rope.cs), not reeled to a point.</summary>
+        DesertIslandBody hookRope;
+        float hookRopeDepth;
         GrappleVisual hookVisual;
         bool launchGrapple;
 
@@ -29,7 +33,18 @@ namespace PryingEyes
         Vector3 GrappleFacing => new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
         Vector3 GrappleMount => GrappleVisual.HarnessMount(transform.position, Right(), GrappleFacing, cc.height);
 
-        void ReadGrapple(bool inputEnabled, bool jumpPressed, float dt)
+        /// <summary>The grapple's key (or button) pressed in this frame. Read once: the rope of the flying island takes it first (to let go of it).</summary>
+        bool ReadGrappleKey(bool inputEnabled)
+        {
+            bool pressed = inputEnabled && (SeatInput.GetKeyDown(KeyCode.LeftAlt) || TouchControls.Down(TouchControls.Action.Grapple));
+#if !PE_DISTRIBUTION_BUILD
+            pressed |= inputEnabled && GameManager.autoTest && grappleTestPressed;
+            grappleTestPressed = false;
+#endif
+            return pressed;
+        }
+
+        void ReadGrapple(bool inputEnabled, bool pressed, bool jumpPressed, float dt)
         {
             if (!inputEnabled || Downed || CheatFlight || Mantling || !cc.enabled ||
                 (FloorDirector.I != null && FloorDirector.I.transitioning))
@@ -38,11 +53,6 @@ namespace PryingEyes
                 return;
             }
 
-            bool pressed = SeatInput.GetKeyDown(KeyCode.LeftAlt) || TouchControls.Down(TouchControls.Action.Grapple);
-#if !PE_DISTRIBUTION_BUILD
-            pressed |= GameManager.autoTest && grappleTestPressed;
-            grappleTestPressed = false;
-#endif
             if (GrappleLive && (pressed || jumpPressed))
             {
                 ReleaseGrapple();
@@ -64,7 +74,9 @@ namespace PryingEyes
             if (!GrappleLive) return;
 
             Vector3 target = hookLocalPoint;
-            if (hookSurface != null && hookSurface.enabled && hookSurface.gameObject.activeInHierarchy)
+            if (hookRope != null)
+                target = hookRope.RopePointAt(hookRopeDepth);          // the island moves and the rope sways while the hook flies
+            else if (hookSurface != null && hookSurface.enabled && hookSurface.gameObject.activeInHierarchy)
                 target = hookSurface.transform.TransformPoint(hookLocalPoint);
             else if (hookPhase == HookPhase.Attached || !ReferenceEquals(hookSurface, null))
             {
@@ -78,6 +90,11 @@ namespace PryingEyes
                 float length = Vector3.Distance(hookFrom, target);
                 hookTip = Vector3.Lerp(hookFrom, target, hookTravel / Mathf.Max(length, 0.01f));
                 if (hookTravel < length) return;
+                if (hookRope != null)
+                {
+                    if (!GrappleLineClear(GrappleLineOrigin, target) || !BeginRope(hookRope, hookRopeDepth)) ReleaseGrapple();
+                    return;
+                }
                 if (hookSurface == null || !GrappleLineClear(GrappleLineOrigin, target))
                 {
                     ReleaseGrapple();
@@ -105,7 +122,22 @@ namespace PryingEyes
             if (Mantling || !cc.enabled) return;
             Ray aim = new Ray(cam.position, cam.forward);
             hookTravel = hookBlocked = 0f;
+            hookRope = null;
             const QueryTriggerInteraction ignore = QueryTriggerInteraction.Ignore;
+            // the rope of the flying island has no collider (it is a line): the sight on it is looked for before anything else
+            var island = DesertIslandBody.Active ? DesertIslandBody.I : null;
+            if (island != null && island.RopeAimed(aim, GrappleRange, out float depth, out Vector3 onRope) &&
+                !Physics.Raycast(aim, Vector3.Distance(aim.origin, onRope) - 0.05f, HotelNav.EnvMask, ignore))
+            {
+                hookRope = island;
+                hookRopeDepth = depth;
+                hookSurface = null;
+                hookFrom = hookTip = GrappleVisual.Muzzle(GrappleMount, GrappleFacing, onRope);
+                StopWingsuit();
+                hookPhase = HookPhase.Flying;
+                Sfx.UI(SoundBank.KnifeSwish, 0.43f, 1.26f);
+                return;
+            }
             bool found = Physics.Raycast(aim, out var hit, GrappleRange, HotelNav.EnvMask, ignore);
             Vector3 target = found ? hit.point : aim.GetPoint(GrappleRange);
             hookFrom = hookTip = GrappleVisual.Muzzle(GrappleMount, GrappleFacing, target);
@@ -183,12 +215,14 @@ namespace PryingEyes
         {
             hookPhase = HookPhase.Returning;
             hookSurface = null;
+            hookRope = null;
         }
 
         void ClearGrapple()
         {
             hookPhase = HookPhase.Ready;
             hookSurface = null;
+            hookRope = null;
             launchGrapple = false;
             hookVisual?.Hide();
         }

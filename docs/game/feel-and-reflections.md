@@ -102,6 +102,8 @@ or jump to release and carry your momentum into the next move. A blocked cable r
 immediately, with unlimited uses. The harness-mounted winch leaves both hands free to aim, fire, reload or switch weapons
 while the hook is in flight or the cable is pulling. On a controller, hold **R3** even while aiming with **LT**. A quick tap
 of **R3** still leans right while aiming and uses the knife from the hip. Teammates see the gun, winch, cable and hook.
+In the desert, aimed at the rope of the [flying island](flying-island.md) (a line with no collider), the hook flies to it and the winch
+clamps on it: from there the rope is ridden, with the same pull and brake.
 
 A contact only blocks the winch; it never gives the body speed. The controller can push the capsule out of the floor or a wall,
 and reading that push back as velocity threw a grounded player upward when the frames were short (3.5 cm in a 0.7 ms frame is 50 m/s),

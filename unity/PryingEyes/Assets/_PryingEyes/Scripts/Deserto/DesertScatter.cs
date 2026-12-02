@@ -175,6 +175,69 @@ namespace PryingEyes.Deserto
 
         static long Key(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
 
+        // ------------------------------------------------------------------ the places kept clear
+        /// <summary>Strips of sand kept clear while something stands on them (the platform of the flying island's lift and its ramp, the foot of its chute): nothing is drawn there, nothing is bumped
+        /// into, no fire burns. A segment (world, flat) and half its width, kept under a key by who asks.</summary>
+        readonly Dictionary<string, (Vector2 a, Vector2 b, float half)> clearings = new Dictionary<string, (Vector2, Vector2, float)>();
+
+        public void Clear(string key, Vector3 from, Vector3 to, float halfWidth)
+        {
+            var strip = (new Vector2(from.x, from.z), new Vector2(to.x, to.z), halfWidth);
+            if (clearings.TryGetValue(key, out var old) && old.Equals(strip)) return;
+            clearings[key] = strip;
+            Swept();
+        }
+
+        public void Unclear(string key) { if (clearings.Remove(key)) Swept(); }
+
+        void Swept()
+        {
+            dirty = true; colT = 0f;
+            drop.Clear();
+            foreach (var kv in live) if (kv.Value != null && InClearing(kv.Value.transform.position.x, kv.Value.transform.position.z, kv.Value.radius)) drop.Add(kv.Key);
+            foreach (var k in drop) { var col = live[k]; live.Remove(k); col.gameObject.SetActive(false); free.Add(col); }
+        }
+
+        /// <summary>Is the point, with a thing that reaches 'reach' metres round it, in a place kept clear?</summary>
+        bool InClearing(float x, float z, float reach)
+        {
+            foreach (var c in clearings.Values) if (Near(c.a, c.b, c.half + reach, x, z)) return true;
+            return false;
+        }
+
+        static bool Near(Vector2 a, Vector2 b, float radius, float x, float z)
+        {
+            Vector2 ab = b - a, p = new Vector2(x, z) - a;
+            float t = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p, ab) / ab.sqrMagnitude) : 0f;
+            return (p - ab * t).sqrMagnitude < radius * radius;
+        }
+
+        /// <summary>How far (m) a thing reaches round its foot: its crown, its canvas, its stone.</summary>
+        static float Reach(Prop p, float scale)
+        {
+            switch (p)
+            {
+                case Prop.Windmill: return 2.6f * scale;
+                case Prop.Broadleaf: case Prop.Fir: case Prop.FrostFir: case Prop.Tent: case Prop.Wagon: return 2.0f * scale;
+                case Prop.BoulderTan: case Prop.BoulderDark: case Prop.BoulderRed: case Prop.DeadTree: case Prop.Slab: return 1.3f * scale;
+                default: return 0.8f * scale;
+            }
+        }
+
+        /// <summary>For the tests: is this point inside a strip that is kept clear?</summary>
+        internal bool KeptClear(Vector3 at) => InClearing(at.x, at.z, 0f);
+
+        /// <summary>For the tests: how many things grow there (whether kept clear or not), how many are drawn, and how many can be bumped into, with their foot within 'half' of the segment.</summary>
+        internal (int grow, int drawn, int solid) StandingOn(Vector3 from, Vector3 to, float half)
+        {
+            Vector2 a = new Vector2(from.x, from.z), b = new Vector2(to.x, to.z);
+            int grow = 0, drawn = 0, solid = 0;
+            foreach (var c in cells.Values) if (c.items != null) foreach (var it in c.items) if (Near(a, b, half, it.x, it.z)) grow++;
+            for (int k = 0; k < agg.Length; k++) for (int i = 0; i < aggCount[k]; i++) if (Near(a, b, half, agg[k][i].m03, agg[k][i].m23)) drawn++;
+            foreach (var col in live.Values) if (col != null && col.gameObject.activeSelf && Near(a, b, half, col.transform.position.x, col.transform.position.z)) solid++;
+            return (grow, drawn, solid);
+        }
+
         void Update()
         {
             if (player == null) return;
@@ -334,16 +397,20 @@ namespace PryingEyes.Deserto
             {
                 if (c.mats == null) continue;
                 float d = DistToViews(p, views, c.cx, c.cz);
+                float side = DesertScatterGen.Chunk;
+                bool swept = clearings.Count > 0 && InClearing((c.cx + 0.5f) * side, (c.cz + 0.5f) * side, side * 0.75f + DesertScatterGen.Leak + 6f);
                 for (int k = 0; k < c.mats.Length; k++)
                 {
                     var prop = PropOf(k);
                     if (c.mats[k] == null || d > DesertScatterGen.TierRadius[DesertScatterGen.Tier(prop)]) continue;
-                    if (!PropMeshes.HasLow(prop)) { gather[k].AddRange(c.mats[k]); continue; }
-                    if (d > LodNear) { gather[RenderKinds + k].AddRange(c.mats[k]); continue; }
-                    // un quadrato che arriva dentro l'anello vicino: ogni copia sceglie dalla sua distanza
+                    if (!swept && !PropMeshes.HasLow(prop)) { gather[k].AddRange(c.mats[k]); continue; }
+                    if (!swept && d > LodNear) { gather[RenderKinds + k].AddRange(c.mats[k]); continue; }
+                    // un quadrato che arriva dentro l'anello vicino, o che tocca un posto sgombro: ogni copia sceglie per se'
                     foreach (var m in c.mats[k])
                     {
-                        gather[NearestViewSqr(p, views, m.m03, m.m23) > LodNear * LodNear ? RenderKinds + k : k].Add(m);
+                        if (swept && InClearing(m.m03, m.m23, Reach(prop, new Vector3(m.m00, m.m10, m.m20).magnitude))) continue;
+                        bool low = PropMeshes.HasLow(prop) && NearestViewSqr(p, views, m.m03, m.m23) > LodNear * LodNear;
+                        gather[low ? RenderKinds + k : k].Add(m);
                     }
                 }
             }
@@ -363,6 +430,7 @@ namespace PryingEyes.Deserto
                 if (d > far) continue;
                 foreach (var it in c.items)
                 {
+                    if (clearings.Count > 0 && InClearing(it.x, it.z, Reach((Prop)it.kind, it.scale))) continue;
                     if (it.kind == (byte)Prop.FirePit)
                     {
                         if (NearestViewSqr(p, views, it.x, it.z) < FireRange * FireRange) fires.Add(new Vector3(it.x, it.y, it.z));
@@ -458,6 +526,7 @@ namespace PryingEyes.Deserto
                     DesertScatterGen.Solid((Prop)it.kind, out float r, out float h);
                     if (r <= 0f) continue;
                     if (!NearAny(p, others, it.x, it.z, ColliderIn) || live.ContainsKey((c.key, i))) continue;
+                    if (clearings.Count > 0 && InClearing(it.x, it.z, Reach((Prop)it.kind, it.scale))) continue;
                     CapsuleCollider col;
                     if (free.Count > 0) { col = free[free.Count - 1]; free.RemoveAt(free.Count - 1); }
                     else { var go = new GameObject("PropCol"); go.transform.SetParent(colRoot, false); col = go.AddComponent<CapsuleCollider>(); }

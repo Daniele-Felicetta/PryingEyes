@@ -137,8 +137,9 @@ namespace PryingEyes
             waveText = MakeText("Wave", new Vector2(0, 1), new Vector2(65, -38), new Vector2(120, 34), 28, TextAnchor.UpperLeft, "I", Ink, FontStyle.Bold);
             waveText.font = Serif();
             enemiesText = MakeText("Enemies", new Vector2(0, 1), new Vector2(190, -46), new Vector2(240, 20), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
-            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(28, -76), new Vector2(520, 36), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
-            objectiveSub = MakeText("ObjectiveSub", new Vector2(0, 1), new Vector2(28, -97), new Vector2(640, 20), 13, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            // The first line stops before the label of the guide arrow (top centre) and wraps if it says a lot; the second goes under it, wherever it ends (LayoutObjective).
+            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(28, ObjectiveTop), new Vector2(500, ObjectiveHeadMax), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            objectiveSub = MakeText("ObjectiveSub", new Vector2(0, 1), new Vector2(28, ObjectiveTop - 21f), new Vector2(640, 20), 13, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
             // I punti accanto al medaglione (il round rosso sta sopra, HUD.Round.cs); la vita e' nel medaglione (HUD.Corners.cs).
             scoreText = MakeText("Score", Vector2.zero, new Vector2(200, 44), new Vector2(260, 36), 28, TextAnchor.LowerLeft, "0", Ink, FontStyle.Bold);
             MakeText("ScoreLabel", Vector2.zero, new Vector2(202, 82), new Vector2(200, 14), 10, TextAnchor.LowerLeft, "PUNTI", Dim, FontStyle.Bold);
@@ -148,7 +149,8 @@ namespace PryingEyes
             reloadText = MakeText("Reload", new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(420, 24), 16, TextAnchor.MiddleCenter, "", Ink, FontStyle.Bold);
             weaponNameText = MakeText("WeaponName", new Vector2(1, 0), new Vector2(-28, 112), new Vector2(400, 26), 20, TextAnchor.LowerRight, "", Ink, FontStyle.Bold);
             // prompt delle armi sul muro (acquisto con F)
-            promptText = MakeText("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(900, 40), 18, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
+            // room for four lines (centred, so a prompt of one line stays where it was): at 40 px high the third line of the longer ones (the island's bells and levers) was cut off
+            promptText = MakeText("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(900, 92), 18, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
             MakeCrosshair();
             MakeHitmarker();
             AtRoot(BuildDamageDirections);
@@ -486,6 +488,8 @@ namespace PryingEyes
         public void SetWave(int w) { if (waveText != null) waveText.text = Roman(w); }
         public void SetPrompt(string s) { if (promptText != null) promptText.text = s ?? ""; }
         public string CurrentPrompt => promptText != null ? promptText.text : "";
+        /// <summary>The line in the message box at the bottom ("" when there is none).</summary>
+        public string CurrentToast => toastText != null ? toastText.text : "";
         public string CurrentAmmo => ammoText != null ? ammoText.text : "";
         public string CurrentReserve => reserveText != null ? reserveText.text : "";
         public string CurrentWeaponName => weaponNameText != null ? weaponNameText.text : "";

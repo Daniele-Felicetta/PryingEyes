@@ -494,12 +494,13 @@ namespace PryingEyes.Deserto
             var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
             if (isl != null)
             {
-                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough
+                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough, and from
+                // DesertHome.ShowFrom on the golden arrow at the top says it with the distance (said twice, the line went on to a third line)
                 if (!isl.Carries(p) && gate.Length == 0)
                 {
                     Vector3 foot = isl.RopeFoot;
                     float df = Flat(p, foot);
-                    home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
+                    if (df < DesertHome.ShowFrom) home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
                 }
             }
             else
@@ -512,13 +513,16 @@ namespace PryingEyes.Deserto
                 }
             }
             string text = place + dung + gate + home;
-            if (dung.Length > 0 && text.Length > MaxWhere) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
+            var land = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
+            int room = MaxWhere - (land == Biome.Desert ? 0 : DesertMode.BiomeName(land).Length + 5);      // fuori dal deserto il nome del bioma sta nella stessa riga (FloorDirector.DesertObjective)
+            if (dung.Length > 0 && text.Length > room) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
             nearTexts[si] = text;
             return text;
         }
 
-        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e il bioma sta nei 110 che la scritta tiene.</summary>
-        const int MaxWhere = 84;
+        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e la fase (fino a 18) sta negli 88 che entrano nella scritta senza andare a capo
+        /// (e' stretta, per fermarsi prima dell'etichetta della freccia: HUD.cs).</summary>
+        const int MaxWhere = 70;
 
         /// <summary>Il dungeon non ancora vinto piu' vicino tra i luoghi noti (in 'dist' la distanza dal suo perimetro), o null.</summary>
         Site NearestDungeon(Vector3 p, out float dist)
@@ -654,7 +658,7 @@ namespace PryingEyes.Deserto
                 Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back.normalized : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
                 Vector3 c = centre + dir * (awake ? Random.Range(46f, 64f) : Random.Range(40f, 72f));
                 if (players > 1 && DesertAnchors.NearestFlat(c) < 36f) continue;             // non sotto il naso di un altro giocatore
-                if (DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;
+                if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;     // (with the island there is no cathedral on the sand, nor a safe circle round where it was)
                 if (InSiteFootprint(c.x, c.z, 7f)) continue;
                 c.y = DesertWorld.Height(c.x, c.z);
                 if (!DesertNav.Covers(c)) continue;
@@ -739,7 +743,7 @@ namespace PryingEyes.Deserto
                     var rng = new Rng((int)(DesertNoise.Hash(cx, cz, DesertMode.Seed + 733) & 0x7fffffff));
                     if (!rng.Chance(0.40)) { emptyCells.Add(k); continue; }
                     float x = (cx + rng.Range(0.1f, 0.9f)) * CellSize, z = (cz + rng.Range(0.1f, 0.9f)) * CellSize;
-                    if (DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }
+                    if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(x, z) < 20f) { emptyCells.Add(k); continue; }     // nothing lies inside the church, where it stands on the sand
                     if (InSiteFootprint(x, z, 9f)) { emptyCells.Add(k); continue; }
                     if (terrain != null && !terrain.Ready(new Vector3(x, 0f, z), 4f)) continue;         // la sabbia deve esserci, altrimenti si riprova
                     float y = GroundAt(x, z);

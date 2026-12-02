@@ -161,6 +161,59 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => Flat(InIsland(starter), bay0) < 0.3f, 3f);
             Check("hangar: alla rinascita la moto lasciata lontano torna nella sua piazzola", Flat(InIsland(starter), bay0) < 0.3f && starter.transform.parent == isl.transform && starter.rider == null, $"a {InIsland(starter):F1}");
 
+            // ---------------------------------------------------------------- the bell by the corner of the roof calls home what was left about, on foot and from the saddle
+            var recall = isl.RecallSpot;
+            var walker = pl.GetComponent<CharacterController>();
+            pl.Teleport(isl.WorldOf(DesertIslandBody.RecallPosition + new Vector3(-1.5f, 0.06f, -0.2f)));
+            yield return null;
+            yield return WaitFor(() => walker.isGrounded, 3f);
+            Face(recall.Point);
+            yield return new WaitForSeconds(0.2f);
+            Face(recall.Point);
+            yield return null;
+            bool picked = Interact.Tick(pl.cam) && Interact.Current == (IInteract)recall;
+            string quiet = recall.Prompt;
+            Check("hangar: davanti al campanello F lo sceglie e, coi mezzi tutti a posto, dice che non c'e' niente da richiamare", picked && quiet.Contains("TUTTI AL LORO POSTO"), picked ? quiet : $"F userebbe {Interact.Current?.GetType().Name ?? "niente"}");
+            // the home bike left on the forecourt side, the plane left down on the sand, far from under the island
+            starter.Park(isl.WorldOf(new Vector3(36f, 0.05f, -12f)), 0f);
+            Vector3 sand = new Vector3(isl.Position.x - 70f, 0f, isl.Position.z - 70f);
+            sand.y = DesertWorld.Height(sand.x, sand.z) + 0.05f;
+            bp.Park(sand, 0f);
+            yield return null;
+            Face(recall.Point);
+            yield return null;
+            string calling = recall.Prompt;
+            bool again = Interact.Tick(pl.cam) && Interact.Current == (IInteract)recall;
+            if (again) Interact.TryUse();
+            yield return null;
+            Check("hangar: con la moto e l'aereo lasciati in giro (l'aereo sulla sabbia) il campanello dice quanti sono, e F li riporta nella piazzola e sulla pista",
+                again && calling.Contains("RICHIAMA 1 MOTO E L'AEREO") && Flat(InIsland(starter), bay0) < 0.3f && Flat(InIsland(bp), planeAt) < 0.3f && starter.transform.parent == isl.transform && bp.transform.parent == isl.transform
+                && recall.Prompt.Contains("TUTTI AL LORO POSTO"),
+                $"scritta '{calling.Replace("\n", " / ")}', moto a {InIsland(starter):F1}, aereo a {InIsland(bp):F1}, dopo: '{recall.Prompt.Replace("\n", " / ")}'");
+            // from the saddle: a bike standing short of the bell, muzzle to it; F rings it without getting off and brings back the other bike, not the one under the rider
+            starter.Park(isl.WorldOf(DesertIslandBody.RecallPosition + new Vector3(0f, 0.05f, -2.7f)), 0f);
+            bt.Park(isl.WorldOf(new Vector3(38f, 0.05f, 20f)), 0f);
+            yield return WaitFor(() => starter.Settled && bt.Settled, 5f);
+            bool saddled = false;
+            yield return MountByUse(starter, "hangar: la moto davanti al campanello", ok => saddled = ok);
+            if (saddled)
+            {
+                yield return new WaitForSeconds(0.4f);
+                Face(recall.Point);
+                yield return null;
+                yield return null;
+                bool aimed = Interact.Tick(pl.cam, DesertIslandBody.UsableFromSaddle, 0.9f) && Interact.Current == (IInteract)recall;
+                Vector3 under = isl.LocalOf(pl.transform.position);
+                pl.RideTestUse();
+                yield return null;
+                yield return null;
+                Check("hangar: in sella, a moto ferma, F suona il campanello senza far scendere: torna l'altra moto, quella sotto il pilota resta dov'e'",
+                    aimed && pl.Riding && pl.Bike == starter && Flat(isl.LocalOf(pl.transform.position), under) < 0.3f && Flat(InIsland(bt), bay1) < 0.3f,
+                    $"scelto {aimed}, in sella {pl.Riding}, il pilota si e' spostato di {Flat(isl.LocalOf(pl.transform.position), under):F2} m, l'altra moto a {InIsland(bt):F1} (la sua piazzola e' {bay1:F1})");
+                yield return LeaveVehicle();
+            }
+            yield return WaitFor(() => starter.Settled && bt.Settled && bp.Settled, 5f);
+
             // ---------------------------------------------------------------- the plane: along the runway and off the edge
             bool onPlane = false;
             yield return MountByUse(bp, "hangar: l'aereo", ok => onPlane = ok);
@@ -199,6 +252,23 @@ namespace PryingEyes.Deserto
                     float dropped = isl.Position.y - pl.transform.position.y;
                     Check("hangar: oltre il bordo l'aereo vola livellato (non precipita), a piu' di cento metri sopra la sabbia", pl.Riding && !pl.RideGrounded && dropped < 12f && pl.RideAltitude > 100f,
                         $"{dropped:F1} m sotto la quota della pista, {pl.RideAltitude:F0} m sulla sabbia, {pl.RideSpeed * 3.6f:F0} km/h");
+                    // the way back: near the island the plane climbs over the deck again, and lands on the runway from the south
+                    float deck = isl.Position.y + DesertIsland.DeckY, h0 = pl.transform.position.y - deck;
+                    DesertBike.botThrottle = 1f; DesertBike.botHandbrake = true;
+                    yield return new WaitForSeconds(2.5f);
+                    DesertBike.botHandbrake = false;
+                    float h1 = pl.transform.position.y - deck;
+                    Check("hangar: vicino all'isola, tenendo 'in salita', l'aereo risale sopra il piano dell'isola", pl.Riding && h1 > h0 + 8f && h1 > 6f, $"da {h0:F1} a {h1:F1} m sul piano");
+                    DesertBike.botThrottle = -1f;
+                    Vector3 approach = isl.WorldOf(new Vector3(DesertIslandYard.RunwayX, DesertIsland.DeckY + 5f, edge - 14f));
+                    pl.RideTestInAir(approach, 0f, 24f);
+                    float tl = Time.time;
+                    yield return WaitFor(() => !pl.Riding || pl.RideGrounded && Mathf.Abs(pl.RideSpeed) < 0.5f, 12f);
+                    Vector3 down = isl.LocalOf(pl.transform.position);
+                    Check("hangar: dal cielo a sud della pista l'aereo atterra sull'isola e si ferma", pl.Riding && pl.RideGrounded && isl.Carries(pl.transform.position) && down.z > edge && Mathf.Abs(down.x - DesertIslandYard.RunwayX) < DesertIslandYard.RunwayHalfWidth + 0.5f,
+                        $"fermo dopo {Time.time - tl:F1} s a ({down.x:F1}; {down.z:F1}) con {pl.RideSpeed * 3.6f:F0} km/h, in sella {pl.Riding}, a terra {pl.RideGrounded}");
+                    pl.RideTestInAir(pl.transform.position + Vector3.up * 30f, 0f, 20f);          // and up again, so that what follows is the plane lost in the air
+                    yield return null;
                 }
                 DesertBike.BotReset();
                 pl.AbortRide();                       // in the air: the plane goes back to where it was born (its home is the spot on the runway)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -35,8 +36,9 @@ namespace PryingEyes.Deserto
             rockMaterial.SetFloat("_Paving", 1f);
             rockMaterial.SetFloat("_DetailScale", RockDetailScale);
             rockMaterial.SetFloat("_FogMul", IslandFogMul);          // 200 m up it is over the dust: the island keeps its colours (and its shading) from far away
-            rockMaterial.SetFloat("_Bounce", 0.55f);          // the sun cannot reach what looks down: the sand lights it from below
+            rockMaterial.SetFloat("_Bounce", 0.5f);          // the sun cannot reach what looks down: the sand lights it from below
             rockMaterial.SetFloat("_Smooth", 0f);          // a wall seen at a glance reflects the whole sky when it has the least shine (Fresnel): rough rock, a hundred metres of it, came out the colour of the haze
+            rockMaterial.SetFloat("_Cliff", 1f);          // beds and cracks drawn per pixel on the faces that do not look up
             var body = DesertIslandGen.Build(seed);
             rockMesh = RockMesh(body);
             var go = new GameObject("Roccia");
@@ -50,41 +52,64 @@ namespace PryingEyes.Deserto
             go.AddComponent<MeshCollider>().sharedMesh = rockMesh;      // the deck is what the eye takes for ground, and it is ground
         }
 
-        /// <summary>The body as a Unity mesh: the colours of the shape, a normal for every vertex from the faces round it (the edge between the deck and the lip stays hard, because they do not
-        /// share vertices), the lip and the underside joined where they meet.</summary>
+        /// <summary>Two faces of the rock that meet at more than this angle (degrees) have a sharp edge between them (the ledges, the spurs, the lip); under it their normals are averaged.</summary>
+        const float CreaseDegrees = 40f;
+
+        /// <summary>The body as a Unity mesh: the colours of the shape, and normals that are smooth where the rock bends and sharp where it breaks (<see cref="CreaseDegrees"/>): a vertex is copied for each
+        /// side of a sharp edge. Vertices at the same place count as one (the deck and the lip, the lip and the underside).</summary>
         static Mesh RockMesh(DesertIslandGen.Body b)
         {
-            int nv = b.VertexCount;
-            var pos = new Vector3[nv];
-            var col = new Color32[nv];
-            var uv = new Vector2[nv];
-            var nrm = new Vector3[nv];
+            int nv = b.VertexCount, nt = b.TriangleCount;
+            var tri = b.tris;
+            var at = new Vector3[nv];
+            var places = new Dictionary<Vector3Int, int>(nv);
+            var place = new int[nv];
             for (int i = 0; i < nv; i++)
             {
-                pos[i] = new Vector3(b.x[i], b.y[i] + IslandMesh.Lift, b.z[i]);
-                col[i] = new Color(b.r[i], b.g[i], b.b[i], b.a[i]);          // linear colours, like the stones of the desert (PropMeshes): the generator picks them in that range; alpha is the amount of paving
-                uv[i] = new Vector2(0f, IslandMesh.Stone);
+                at[i] = new Vector3(b.x[i], b.y[i] + IslandMesh.Lift, b.z[i]);
+                var key = new Vector3Int(Mathf.RoundToInt(at[i].x * 1000f), Mathf.RoundToInt(at[i].y * 1000f), Mathf.RoundToInt(at[i].z * 1000f));
+                if (!places.TryGetValue(key, out int p)) { p = places.Count; places.Add(key, p); }
+                place[i] = p;
             }
-            var tri = b.tris;
-            for (int i = 0; i < tri.Length; i += 3)
+            // the faces and, for every place, the corners of the faces round it (a list per place)
+            var area = new Vector3[nt];
+            var face = new Vector3[nt];
+            var first = new int[places.Count];
+            for (int p = 0; p < first.Length; p++) first[p] = -1;
+            var next = new int[nt * 3];
+            for (int t = 0; t < nt; t++)
             {
-                Vector3 fn = Vector3.Cross(pos[tri[i + 1]] - pos[tri[i]], pos[tri[i + 2]] - pos[tri[i]]);
-                nrm[tri[i]] += fn; nrm[tri[i + 1]] += fn; nrm[tri[i + 2]] += fn;
+                area[t] = Vector3.Cross(at[tri[t * 3 + 1]] - at[tri[t * 3]], at[tri[t * 3 + 2]] - at[tri[t * 3]]);
+                face[t] = area[t].normalized;
+                for (int c = 0; c < 3; c++) { int corner = t * 3 + c, p = place[tri[corner]]; next[corner] = first[p]; first[p] = corner; }
             }
-            int around = DesertIslandGen.Around, lipTop = 1 + DesertIslandGen.DeckRings * around, lipBottom = lipTop + around, under = lipBottom + around;
-            for (int i = 0; i < around; i++)
+            float sharp = Mathf.Cos(CreaseDegrees * Mathf.Deg2Rad);
+            var pos = new List<Vector3>(nv * 2); var nrm = new List<Vector3>(nv * 2); var col = new List<Color32>(nv * 2); var uv = new List<Vector2>(nv * 2);
+            var made = new Dictionary<(int, Vector3Int), int>(nv * 2);
+            var idx = new int[nt * 3];
+            for (int corner = 0; corner < idx.Length; corner++)
             {
-                Vector3 sum = nrm[lipBottom + i] + nrm[under + i];
-                nrm[lipBottom + i] = sum; nrm[under + i] = sum;
+                int t = corner / 3, v = tri[corner];
+                Vector3 sum = Vector3.zero;
+                for (int o = first[place[v]]; o >= 0; o = next[o]) if (Vector3.Dot(face[o / 3], face[t]) >= sharp) sum += area[o / 3];
+                Vector3 n = sum.sqrMagnitude > 1e-12f ? sum.normalized : face[t].sqrMagnitude > 0.5f ? face[t] : Vector3.up;
+                var key = (v, new Vector3Int(Mathf.RoundToInt(n.x * 512f), Mathf.RoundToInt(n.y * 512f), Mathf.RoundToInt(n.z * 512f)));
+                if (!made.TryGetValue(key, out int i))
+                {
+                    i = pos.Count; made.Add(key, i);
+                    pos.Add(at[v]); nrm.Add(n);
+                    col.Add(new Color(b.r[v], b.g[v], b.b[v], b.a[v]));          // linear colours, like the stones of the desert (PropMeshes): the generator picks them in that range; alpha is the amount of paving
+                    uv.Add(new Vector2(0f, IslandMesh.Stone));
+                }
+                idx[corner] = i;
             }
-            for (int i = 0; i < nv; i++) nrm[i] = nrm[i].sqrMagnitude > 1e-12f ? nrm[i].normalized : Vector3.up;
             var mesh = new Mesh { name = "Isola: roccia" };
-            if (nv > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            if (pos.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(pos);
             mesh.SetNormals(nrm);
             mesh.SetColors(col);
             mesh.SetUVs(0, uv);
-            mesh.SetTriangles(tri, 0);
+            mesh.SetTriangles(idx, 0);
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -124,10 +149,8 @@ namespace PryingEyes.Deserto
             m.Frustum(new Vector3(x0 - 0.26f, wheelY, ropeZ), new Vector3(x0 + 0.26f, wheelY, ropeZ), 0.04f, 0.04f, 8, Iron);
             m.Box(new Vector3(x0 - 0.17f, (beamY + wheelY) * 0.5f, ropeZ), new Vector3(0.04f, beamY - wheelY + 0.1f, 0.14f), Iron);
             m.Box(new Vector3(x0 + 0.17f, (beamY + wheelY) * 0.5f, ropeZ), new Vector3(0.04f, beamY - wheelY + 0.1f, 0.14f), Iron);
-            // a lantern on each pillar: it is what one finds at night from far down
-            m.emit = 0.46f;
-            for (int s = -1; s <= 1; s += 2) m.Box(new Vector3(x0 + s * pillarX, top + 5.62f, pz), new Vector3(0.3f, 0.36f, 0.3f), Lamp);
-            m.emit = 0f;
+            // a lantern on each pillar, on top of the timber (at the pillar's own height it was buried inside it): it is what one finds at night from far down
+            for (int s = -1; s <= 1; s += 2) m.Lantern(new Vector3(x0 + s * pillarX, beamY + 0.17f, pz), 0.34f, 0.42f, Iron, Lamp);
 
             // the twelve cleats on the south edge and the post of each, where its rope turns over the edge
             for (int k = 0; k < DesertIsland.MaxMen; k++)

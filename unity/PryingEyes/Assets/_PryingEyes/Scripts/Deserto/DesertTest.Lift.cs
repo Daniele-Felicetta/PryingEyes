@@ -86,6 +86,55 @@ namespace PryingEyes.Deserto
             yield return null;
         }
 
+        /// <summary>The way a player takes the vehicle down and up without ever getting off: the bike stands on the deck where it stops after riding on, and the console at that end is pulled from the saddle,
+        /// twice (down, then up). The rider and the bike go with the platform all the way.</summary>
+        IEnumerator LiftFromTheSaddle(DesertBike bike)
+        {
+            var pl = Pl; var isl = Isl;
+            var east = isl.LiftConsoleEastSpot;
+            yield return WaitFor(() => isl.LiftState == DesertLift.State.Docked && !isl.RailBusy && isl.LiftWestOpen, 10f);
+            bike.Park(DeckAt(4.6f, 0f), Mathf.PI * 0.5f);          // where a bike ridden onto the platform comes to a stop, facing east
+            bike.Reattach();
+            yield return WaitFor(() => bike.Settled, 3f);
+            bool sat = false;
+            yield return MountFrom(bike, DeckAt(4.6f, 1.2f, 0.08f), "ascensore: la moto ferma sul ponte, per la leva dalla sella", ok => sat = ok);
+            if (!sat) yield break;
+            yield return new WaitForSeconds(0.4f);
+            for (int way = 0; way < 2; way++)
+            {
+                Face(east.Point);
+                yield return null;
+                yield return null;
+                string word = way == 0 ? "SCENDI CON L'ASCENSORE" : "SALI CON L'ASCENSORE";
+                bool aimed = Interact.Tick(pl.cam, DesertIslandBody.UsableFromSaddle, 0.9f) && Interact.Current == (IInteract)east && east.Prompt.StartsWith(word);
+                string why = aimed ? "" : WhyNot(east);
+                pl.RideTestUse();
+                yield return null;
+                yield return null;
+                bool asked = way == 0 ? isl.LiftAsked : isl.RaiseAsked;
+                Check(way == 0 ? "ascensore: in sella, ferma sul ponte, la leva all'estremita' est si sceglie guardandola e F avvia la discesa senza scendere dalla moto"
+                    : "ascensore: giu', dalla stessa sella, la leva dice che porta su e F avvia la risalita", aimed && asked && pl.Riding && pl.Bike == bike, $"scelta {aimed}, richiesta {asked}, in sella {pl.Riding}{why}");
+                var goal = way == 0 ? DesertLift.State.Grounded : DesertLift.State.Docked;
+                var moving = way == 0 ? DesertLift.State.Lowering : DesertLift.State.Raising;
+                Vector3 rel0 = Vector3.zero; bool have = false; float worst = 0f, flying = 0f, frames = 0f, t0 = Time.time;
+                while (isl.LiftState != goal && Time.time - t0 < 120f)
+                {
+                    yield return null;
+                    if (isl.LiftState != moving) continue;
+                    Vector3 rel = isl.LiftPlatform.InverseTransformPoint(pl.transform.position);
+                    if (!have) { rel0 = rel; have = true; }
+                    worst = Mathf.Max(worst, (rel - rel0).magnitude);
+                    frames++; if (!pl.RideGrounded) flying++;
+                }
+                yield return WaitFor(() => way == 0 ? isl.LiftEastOpen : isl.LiftWestOpen, 4f);
+                bool carried = isl.LiftState == goal && have && pl.Riding && pl.RideGrounded && worst < 0.3f && flying / Mathf.Max(1f, frames) < 0.08f && isl.OnLiftDeck(pl.transform.position, 0.3f);
+                Check(way == 0 ? "ascensore: la moto col pilota in sella scende con la piattaforma, appoggiata sul ponte per tutta la discesa" : "ascensore: e risale allo stesso modo, fino al molo", carried,
+                    $"stato {isl.LiftState}, scarto massimo rispetto al ponte {worst:F3} m, staccata dal ponte nel {flying / Mathf.Max(1f, frames) * 100f:F1}% dei fotogrammi, sul ponte {isl.OnLiftDeck(pl.transform.position, 0.3f)}, in sella {pl.Riding}");
+                if (!carried) break;
+            }
+            yield return StopAndDismount();
+        }
+
         IEnumerator LiftCheck()
         {
             var pl = Pl; var gm = Gm; var isl = Isl;
@@ -205,6 +254,8 @@ namespace PryingEyes.Deserto
                 $"ponte a {deckC.y - highest:F2} m sopra la sabbia piu' alta ({highest - lowest:F2} m di dislivello sotto), il piano d'atterraggio diceva {site.plateY:F2} (ponte a {deckC.y:F2})");
             Check("ascensore: le quattro gambe arrivano alla sabbia sotto gli angoli", worstLeg < 0.2f, $"scarto massimo della punta di una gamba dalla sabbia {worstLeg:F2} m");
             Check("ascensore: la rampa e' giu' e la sua punta tocca la sabbia", isl.LiftEastOpen && Mathf.Abs(tipGap) < 0.3f && isl.RampClear(), $"punta a {tipGap:F2} m dalla sabbia, rampa di {site.rampLength:F1} m, aperta {isl.LiftEastOpen}, libera {isl.RampClear()}");
+            var swept = DesertScatter.I.StandingOn(isl.LiftClearFrom, isl.LiftClearTo, DesertLift.Width * 0.5f + 0.5f);
+            Check("ascensore: a terra niente della sabbia (sassi, cespugli, alberi) attraversa la piattaforma e la rampa", swept.drawn == 0 && swept.solid == 0, $"li' ci sono {swept.grow} cose della sabbia, se ne disegnano {swept.drawn}, se ne urtano {swept.solid}");
 
             // ---------------------------------------------------------------- the bike is ridden down the ramp and back up
             bool down = false;
@@ -256,6 +307,9 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => isl.LiftWestOpen, 4f);
             Check("ascensore: la piattaforma risale con chi c'e' sopra, ferma a livello del ponte, e il portello ovest si abbassa", isl.LiftState == DesertLift.State.Docked && isl.LiftWestOpen && Mathf.Abs(isl.LiftDeckWorld.y - deckY) < 0.01f && worstCarry < 0.2f && notGrounded / Mathf.Max(1f, frames) < 0.05f && maxSpeed <= DesertLift.MaxSpeed + 0.05f,
                 $"stato {isl.LiftState}, ponte a {isl.LiftDeckWorld.y - deckY:F3} m dal ponte dell'isola, scarto massimo di chi e' sopra {worstCarry:F3} m, non a terra {notGrounded / Mathf.Max(1f, frames) * 100f:F1}%, {maxSpeed:F1} m/s");
+            yield return null;
+            var back = DesertScatter.I.StandingOn(isl.LiftClearFrom, isl.LiftClearTo, DesertLift.Width * 0.5f + 0.5f);
+            Check("ascensore: tornata su la piattaforma, la sabbia riprende le sue cose dov'erano", back.drawn == back.grow, $"{back.drawn} disegnate di {back.grow}");
             yield return WaitFor(() => isl.Speed > 0.3f, 12f);
             Check("ascensore: su, l'isola e' lasciata andare e riparte (gli uomini tirano ancora)", !isl.HoldIsland && isl.Speed > 0.3f && isl.Path > pathAtStart, $"trattenuta {isl.HoldIsland}, {isl.Speed:F2} m/s, {isl.Path - pathAtStart:F1} m dopo la sosta");
             bool up = false;
@@ -290,6 +344,10 @@ namespace PryingEyes.Deserto
             Check("ascensore: l'isola si ferma, la piattaforma corre sul binario fino al punto buono e comincia a scendere (la sabbia sotto e' tenuta pronta)", isl.LiftState == DesertLift.State.Lowering && isl.Speed < 0.005f && isl.LiftLanding.ok && DesertTerrain.Pins.Count > 0,
                 $"stato {isl.LiftState}, {isl.Speed:F2} m/s, posto buono {isl.LiftLanding.ok}, sul binario a {isl.LiftRailZ:F1}, punti tenuti {DesertTerrain.Pins.Count}");
 
+            // a bike left on the sand where it is coming down (looked at again when it has landed, further on)
+            Vector3 beneath = isl.LiftDeckWorld + new Vector3(1.6f, 0f, 1.2f);
+            bike.Park(new Vector3(beneath.x, DesertWorld.Height(beneath.x, beneath.z) + 0.05f, beneath.z), bike.Heading);
+
             // ---------------------------------------------------------------- it hovers over somebody who stands under it
             yield return WaitFor(() => isl.LiftState == DesertLift.State.Lowering && isl.LiftDeckWorld.y - isl.LiftLanding.plateY < 70f, 60f);
             Vector3 under = isl.LiftDeckWorld;
@@ -312,6 +370,12 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => isl.LiftState == DesertLift.State.Grounded, 40f);
             yield return WaitFor(() => isl.LiftEastOpen, 4f);
             Check("ascensore: appena la sabbia e' libera la piattaforma finisce di scendere e atterra", isl.LiftState == DesertLift.State.Grounded && isl.LiftEastOpen && Mathf.Abs(isl.LiftDeckWorld.y - isl.LiftLanding.plateY) < 0.02f, $"stato {isl.LiftState}, rampa giu' {isl.LiftEastOpen}, ponte a {isl.LiftDeckWorld.y - isl.LiftLanding.plateY:F3} m dal piano");
+            Vector3 aside = isl.LocalOf(bike.transform.position);
+            float rampEnd = DesertLift.PlatformX1 + isl.LiftLanding.rampLength * Mathf.Cos(DesertLift.RampAngleDeg * Mathf.Deg2Rad);
+            bool outOfTheWay = Mathf.Abs(aside.z - isl.LiftRailZ) > DesertLift.Width * 0.5f + 0.9f || aside.x > rampEnd + 0.9f || aside.x < DesertLift.PlatformX0 - 0.9f;
+            float overSand = bike.transform.position.y - DesertWorld.Height(bike.transform.position.x, bike.transform.position.z);
+            Check("ascensore: la moto lasciata sulla sabbia dove la piattaforma si posa e' spostata di lato (non ci finisce sotto), e resta sulla sabbia", outOfTheWay && overSand > -0.2f && overSand < 0.6f && bike.transform.parent != isl.LiftPlatform,
+                $"la moto e' a {aside.x - DesertLift.PlatformX0:F1} m dal bordo ovest del ponte e {aside.z - isl.LiftRailZ:F1} m dal suo asse (la rampa finisce a {rampEnd - DesertLift.PlatformX0:F1}), {overSand:F2} m sopra la sabbia");
 
             // ---------------------------------------------------------------- it does not rise with somebody on its ramp
             Vector3 hinge = isl.LiftPlatform.TransformPoint(new Vector3(DesertLift.Length, 0f, 0f)), rampTip = isl.LiftRampTip;
@@ -349,6 +413,27 @@ namespace PryingEyes.Deserto
             yield return null;
             yield return WaitFor(() => Mathf.Abs(isl.LiftRailZ - DesertLift.DockZ) < 0.05f && isl.LiftWestOpen, 45f);
             Check("ascensore: se nessuno e' vicino la piattaforma torna da sola alla sua corsia, e il portello si riabbassa", Mathf.Abs(isl.LiftRailZ - DesertLift.DockZ) < 0.05f && isl.LiftWestOpen, $"sul binario a {isl.LiftRailZ:F1} (la corsia e' a {DesertLift.DockZ:F0}), portello abbassato {isl.LiftWestOpen}");
+
+            // ---------------------------------------------------------------- docked further along the edge: the pedestal brings it home at once (by itself it waits until nobody is near it)
+            bool put = isl.TestRailTo(30f);
+            pl.Teleport(isl.WorldOf(DesertIslandBody.LiftCallPosition + new Vector3(-1.4f, 0.06f, 0.1f)));
+            yield return null;
+            yield return WaitFor(() => cc.isGrounded, 3f);
+            Face(call.Point);
+            yield return new WaitForSeconds(0.2f);
+            Face(call.Point);
+            yield return null;
+            chosen = Interact.Tick(pl.cam) && Interact.Current == (IInteract)call;
+            prompt = chosen ? call.Prompt : "";
+            bool stoodThere = !isl.RailBusy && Mathf.Abs(isl.LiftRailZ - 30f) < 0.05f;
+            if (chosen) Interact.TryUse();
+            yield return null;
+            bool onItsWay = isl.RailBusy;
+            yield return WaitFor(() => Mathf.Abs(isl.LiftRailZ - DesertLift.DockZ) < 0.05f && isl.LiftWestOpen, 30f);
+            Check("ascensore: se la piattaforma e' ferma piu' in la' lungo il bordo, il piedistallo lo dice e la richiama subito al molo", put && chosen && stoodThere && prompt.StartsWith("RICHIAMA L'ASCENSORE") && prompt.Contains("torna qui") && onItsWay && Mathf.Abs(isl.LiftRailZ - DesertLift.DockZ) < 0.05f && isl.LiftWestOpen,
+                $"spostata {put}, F ha scelto il piedistallo {chosen}, ferma la' {stoodThere}, scritta '{prompt.Replace("\n", " / ")}', partita {onItsWay}, ora sul binario a {isl.LiftRailZ:F1}, portello abbassato {isl.LiftWestOpen}" + (chosen ? "" : WhyNot(call)));
+            DesertBike.BotReset();
+            yield return LiftFromTheSaddle(bike);
             DesertBike.BotReset();
             if (shots) yield return LiftShots();
         }

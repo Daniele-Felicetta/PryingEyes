@@ -14,7 +14,6 @@ namespace PryingEyes.Deserto
         float ropeLength = 210f;
         const int RopePoints = 30;
         readonly Vector3[] ropePts = new Vector3[RopePoints];
-        readonly float[] ropeW = new float[RopePoints];
         readonly Keyframe[] ropeKeys = new Keyframe[RopePoints];
         AnimationCurve ropeWidth;
 
@@ -52,8 +51,50 @@ namespace PryingEyes.Deserto
         /// <summary>The point of the rope nearest to a world point, and how far down it is.</summary>
         public Vector3 NearestRope(Vector3 p, out float depth)
         {
-            depth = Mathf.Clamp(RopeTop.y - p.y, 0.6f, Mathf.Max(0.6f, ropeLength - 0.2f));
+            depth = DepthAt(p.y);
             return RopePointAt(depth);
+        }
+
+        float DepthAt(float y) => Mathf.Clamp(RopeTop.y - y, 0.6f, Mathf.Max(0.6f, ropeLength - 0.2f));
+
+        /// <summary>Is someone whose feet are here up on the island (not on the platform of the lift down on the sand)? The rope takes him down; anyone else it takes up.</summary>
+        public bool OnTopOf(Vector3 feet) => Carries(feet) && LocalOf(feet).y > DesertIsland.DeckY - 1.5f;
+
+        /// <summary>The point of the rope that a line of sight passes nearest to: the rope is a line from the sand to the pulley, and one looks up or down along it. 'depth' is how far down.</summary>
+        Vector3 RopeAlong(Vector3 eye, Vector3 look, float range, out float depth)
+        {
+            depth = DepthAt(eye.y);
+            var flat = new Vector2(look.x, look.z);
+            if (flat.sqrMagnitude < 1e-4f) return RopePointAt(depth);          // straight up or down: the rope at the height of the eye
+            for (int i = 0; i < 4; i++)                                          // the rope sways: the point of it at the height where the sight passes it is looked for again
+            {
+                Vector3 r = RopePointAt(depth);
+                float t = Mathf.Clamp(Vector2.Dot(new Vector2(r.x - eye.x, r.z - eye.z), flat) / flat.sqrMagnitude, 0f, range);
+                depth = DepthAt(eye.y + look.y * t);
+            }
+            return RopePointAt(depth);
+        }
+
+        /// <summary>What F takes: the point of the rope that one who looks from 'eye' along 'look' sees, kept within 'reach' of the eye (and, for one up on the island, above its deck).</summary>
+        public Vector3 RopeInSight(Vector3 eye, Vector3 look, float reach, bool onTop, out float depth)
+        {
+            Vector3 seen = RopeAlong(eye, look, reach * 4f, out depth);
+            float flat = new Vector2(seen.x - eye.x, seen.z - eye.z).magnitude;
+            float rise = flat < reach ? Mathf.Sqrt(reach * reach - flat * flat) * 0.96f : 0f;
+            float y = Mathf.Clamp(seen.y, eye.y - rise, eye.y + rise);
+            if (onTop) y = Mathf.Max(y, position.y + DesertIsland.DeckY + 0.4f);
+            depth = DepthAt(y);
+            return RopePointAt(depth);
+        }
+
+        /// <summary>Is the sight on the rope, within 'range' (the grapple's key aimed at it)? Within half a metre of it near by, a little wider far away.</summary>
+        public bool RopeAimed(Ray aim, float range, out float depth, out Vector3 point)
+        {
+            point = RopeAlong(aim.origin, aim.direction, range, out depth);
+            Vector3 to = point - aim.origin;
+            float ahead = Vector3.Dot(to, aim.direction);
+            if (ahead <= 0f || to.magnitude > range) return false;
+            return (to - aim.direction * ahead).magnitude <= Mathf.Max(0.5f, to.magnitude * 0.025f);
         }
 
         void BuildRope()
@@ -89,10 +130,8 @@ namespace PryingEyes.Deserto
 
             // the weight and the lantern at the lower end: what one looks for from the ground, at night too
             var m = new IslandMesh { surf = IslandMesh.Smooth };
-            m.Frustum(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 0f, 0f), 0.06f, 0.15f, 10, new Color(0.16f, 0.16f, 0.17f));
-            m.emit = 0.46f;
-            m.Box(new Vector3(0f, 0.2f, 0f), new Vector3(0.24f, 0.28f, 0.24f), new Color(1f, 0.74f, 0.32f));
-            m.emit = 0f;
+            m.Frustum(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 0f, 0f), 0.06f, 0.15f, 10, Iron);
+            m.Lantern(Vector3.zero, 0.24f, 0.32f, Iron, Lamp);
             var foot = new GameObject("Capo della corda");
             foot.transform.SetParent(transform, false);
             ropeFootT = foot.transform;
@@ -121,48 +160,31 @@ namespace PryingEyes.Deserto
             ropeLine.SetPositions(ropePts);
             // a rope as thin as a finger would be no more than a hair from far away: every point of it is as wide as the eye can still make out, from the eye that is nearest to that point
             // (so the part that the climber holds is a rope of 5 cm, and the part 150 m below him is half a metre across and still a thread of three pixels)
-            for (int i = 0; i < RopePoints; i++) ropeW[i] = RopeWidthFor(NearestEyeDistance(ropePts[i]));
-            for (int i = 0; i < RopePoints; i++)
-            {
-                float t = i / (float)(RopePoints - 1), dt = 1f / (RopePoints - 1);
-                float slopeBefore = i > 0 ? (ropeW[i] - ropeW[i - 1]) / dt : 0f, slopeAfter = i < RopePoints - 1 ? (ropeW[i + 1] - ropeW[i]) / dt : 0f;
-                ropeKeys[i] = new Keyframe(t, ropeW[i], slopeBefore, slopeAfter);          // straight between the points
-            }
             ropeWidth ??= new AnimationCurve();
-            ropeWidth.keys = ropeKeys;
-            ropeLine.widthMultiplier = 1f;
-            ropeLine.widthCurve = ropeWidth;
+            WidthByEye(ropeLine, ropePts, ropeKeys, ropeWidth);
             if (ropeFootT != null) ropeFootT.position = ropePts[RopePoints - 1];
         }
 
-        /// <summary>How far the nearest eye (the camera of a player, one for each seat of a split screen) is from a world point (m); a huge number if there is none.</summary>
-        public static float NearestEyeDistance(Vector3 p)
+        /// <summary>A rope drawn through the points 'pts' gets its width point by point (<see cref="RopeWidthFor"/> of the eye nearest to each), straight between them. A line renderer reads its curve along the
+        /// length of the line, so the time of a key is the share of the length up to its point (the points need not be evenly spaced).</summary>
+        static void WidthByEye(LineRenderer line, Vector3[] pts, Keyframe[] keys, AnimationCurve curve)
         {
-            float best = float.MaxValue;
-            var seats = Seats.All;
-            for (int i = 0; i < seats.Count; i++)
+            int n = pts.Length;
+            float total = 0f, run = 0f;
+            for (int i = 1; i < n; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
+            for (int i = 0; i < n; i++)
             {
-                var pl = seats[i].player;
-                if (pl != null) best = Mathf.Min(best, Vector3.Distance(EyeOf(pl), p));
+                if (i > 0) run += Vector3.Distance(pts[i - 1], pts[i]);
+                keys[i] = new Keyframe(total > 0.01f ? run / total : i / (float)(n - 1), RopeWidthFor(NearestEyeDistance(pts[i])));
             }
-            if (seats.Count == 0 && GameManager.I != null && GameManager.I.player != null) best = Vector3.Distance(EyeOf(GameManager.I.player), p);
-            return best;
-        }
-
-        static Vector3 EyeOf(PlayerController pl) => pl.cam != null ? pl.cam.position : pl.transform.position + Vector3.up * 1.6f;
-
-        /// <summary>How far the nearest player is from a world point (m); a huge number if there is none.</summary>
-        public static float NearestPlayerDistance(Vector3 p)
-        {
-            float best = float.MaxValue;
-            var seats = Seats.All;
-            for (int i = 0; i < seats.Count; i++)
+            for (int i = 0; i < n - 1; i++)
             {
-                var pl = seats[i].player;
-                if (pl != null) best = Mathf.Min(best, Vector3.Distance(pl.transform.position, p));
+                float slope = (keys[i + 1].value - keys[i].value) / Mathf.Max(1e-5f, keys[i + 1].time - keys[i].time);
+                keys[i].outTangent = slope; keys[i + 1].inTangent = slope;
             }
-            if (seats.Count == 0 && GameManager.I != null && GameManager.I.player != null) best = Vector3.Distance(GameManager.I.player.transform.position, p);
-            return best;
+            curve.keys = keys;
+            line.widthMultiplier = 1f;
+            line.widthCurve = curve;
         }
     }
 }

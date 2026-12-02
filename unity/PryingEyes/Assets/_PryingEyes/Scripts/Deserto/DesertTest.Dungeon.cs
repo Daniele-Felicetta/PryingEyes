@@ -133,6 +133,15 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => { inside = Dd != null ? Dd.WhereText() : ""; return inside.Contains("il cancello è "); }, 6f);
             Check("dentro l'edificio la riga in alto dice dov'e' il cancello", inside.Contains("il cancello è "), inside);
             int bank0 = Bank(), score0 = gm.score;
+            // la moto lasciata davanti al dungeon, sulla sabbia (la si e' guidata fin li'): dopo la vittoria deve essere ancora li'
+            var left = DesertBikes.Of(0).Find(x => x.Def.Starter);
+            Vector3 leftAt = new Vector3(s.CentreX + 4f, 0f, s.fz0 - 8f);
+            leftAt.y = DesertWorld.Height(leftAt.x, leftAt.z);
+            if (left != null) { left.Park(leftAt, 1.1f); DesertBikes.NoteRide(left); }
+            int bikes0 = DesertBikes.Of(0).Count;
+            // con l'isola: il motore dell'ascensore (nasce la prima volta che la piattaforma si muove) deve suonare ancora dopo il dungeon
+            if (DesertIslandBody.Active) { DesertIslandBody.I.TestMakeLiftHum(); Check("il motore dell'ascensore e' acceso prima del dungeon", DesertIslandBody.I.LiftHumPlaying); }
+            yield return new WaitForSeconds(0.8f);
             yield return GatePhotos(gate, "chiuso");
             yield return UseWithF(gate, "il cancello (la prima volta)", gate.outPos.y);
             Check("la prima volta il cancello avverte e non fa entrare", !fd.InDungeon && gate.Prompt != null && gate.Prompt.StartsWith("PREMI ANCORA"), gate.Prompt ?? "senza scritta");
@@ -183,6 +192,13 @@ namespace PryingEyes.Deserto
             Check("il magazzino ha il trofeo e i punti sono cresciuti", Bank() > bank0 && gm.score > score0, $"magazzino {bank0} -> {Bank()}, punti {score0} -> {gm.score}");
             Check("il mondo e' lo stesso: il seme, quello che si era preso, l'orologio che non torna indietro", DesertMode.Seed == seed0 && DesertMode.Taken.Count >= taken0 && DesertMode.Clock.day * 24f + DesertMode.Clock.hour >= clock0, $"seme {seed0} -> {DesertMode.Seed}, presi {taken0} -> {DesertMode.Taken.Count}");
             Check("la sabbia e la navmesh sotto i piedi ci sono", DesertTerrain.I != null && DesertTerrain.I.Ready(p, 20f) && DesertNav.ReadyAround(p, 30f));
+            yield return new WaitForSeconds(1.2f);          // il tempo di posarsi sulla sabbia rifatta
+            var back = DesertBikes.Own(pl);
+            Check("la moto lasciata davanti al dungeon e' ancora li' (non sparita nel garage)", back != null && Flat(back.transform.position, leftAt) < 0.8f && Mathf.Abs(back.transform.position.y - leftAt.y) < 1.2f,
+                back == null ? "nessuna moto" : $"{back.Def.name} in {back.transform.position:F1} invece di {leftAt:F1}, a {Flat(back.transform.position, leftAt):F1} m");
+            Check("... ed e' ancora una sola: nessun doppione", DesertBikes.Of(0).Count == bikes0, $"{DesertBikes.Of(0).Count} invece di {bikes0}");
+            if (DesertIslandBody.Active) Check("l'isola torna col motore dell'ascensore ancora acceso, e ogni suo altro suono in giro (non muta per il resto della partita)",
+                DesertIslandBody.I.LiftHumPlaying && DesertIslandBody.I.LoopsPlaying, $"{DesertIslandBody.I.LoopCount} suoni in giro, tutti accesi {DesertIslandBody.I.LoopsPlaying}");
             yield return WaitFor(() => GateOf(s) != null, 90f);
             var open = GateOf(s);
             Check("il cancello ora e' aperto e vuoto: dice che il dungeon e' conquistato", open != null && open.Prompt != null && open.Prompt.Contains("CONQUISTATO"), open == null ? "nessun cancello" : open.Prompt ?? "senza scritta");
@@ -220,6 +236,9 @@ namespace PryingEyes.Deserto
             Vector3 home = homeIsland != null ? homeIsland.SpawnWorld() : new Vector3(18f, 0f, 2.2f);
             Check("si rinasce in cima alla scalinata della cattedrale (o sul sagrato dell'isola)", Mathf.Abs(p.y - home.y) < 0.6f && Flat(p, home) < 3f, p.ToString("F1") + " invece di " + home.ToString("F1"));
             Check("la morte costa meta' dei punti", gm.score == score1 - score1 / 20 * 10, $"{score1} -> {gm.score}");
+            var own = DesertBikes.Own(pl);
+            Check("morendo dentro, la moto torna nella sua piazzola come a ogni rinascita", own != null && Flat(own.transform.position, own.home) < 1f,
+                own == null ? "nessuna moto" : $"a {Flat(own.transform.position, own.home):F1} m dalla piazzola");
             Check("il dungeon non e' vinto: resta da fare", !DesertMode.IsWon(s));
             Check("il seme e le cose prese sono quelli di prima", DesertMode.Seed == seed0 && DesertMode.Taken.Count >= taken0);
             yield return new WaitForSeconds(2.8f);

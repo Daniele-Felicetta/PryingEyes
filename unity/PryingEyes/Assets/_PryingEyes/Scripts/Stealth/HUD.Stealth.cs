@@ -199,7 +199,7 @@ namespace PryingEyes
             // la piastrina segue la scritta
             bool has = arrowText.text.Length > 0;
             arrowPlate.rectTransform.sizeDelta = new Vector2(has ? Mathf.Max(70f, arrowText.preferredWidth + 30f) : 70f, 24f);
-            arrowPlate.color = new Color(0.03f, 0.025f, 0.02f, has ? 0.5f * arrowAlpha : 0f);
+            arrowPlate.color = new Color(0.03f, 0.025f, 0.02f, has ? Mathf.Lerp(0.5f, 0.72f, Glare) * arrowAlpha : 0f);
         }
 
         void UpdatePingRing(float dt)

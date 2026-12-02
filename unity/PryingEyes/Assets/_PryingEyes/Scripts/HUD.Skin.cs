@@ -53,6 +53,15 @@ namespace PryingEyes
             if (Mathf.Abs(want - frameInset) < 0.5f) return;
             frameInset = want;
             frame.offsetMin = new Vector2(want, 0f); frame.offsetMax = new Vector2(-want, 0f);
+            WidenShades();
+        }
+
+        /// <summary>For the photos: <see cref="GameManager.CamShot"/> has just given the canvas the size of the picture. The safe frame, and the map of the rooms that is placed by it, are
+        /// worked out in Update from the size of the screen: in a window of another shape (the runs without a window have one of 2556x919) the picture showed the corners of the wrong screen.</summary>
+        public void RefitToCanvas()
+        {
+            UpdateFrame();
+            if (mapView != null) mapView.Tick(0f);
         }
 
         /// <summary>A piece of the HUD by its name, wherever it is (the corners are in the frame): for the tests and the review. "Compagno0/Stato0" finds a child of a piece.</summary>
@@ -88,9 +97,20 @@ namespace PryingEyes
         /// desert (<see cref="SetDesertLook"/>): the rooms of the floors are dark enough.</summary>
         void BuildShades()
         {
-            shadeLeft = MakeShade("FondoVita", false, false, new Vector2(700f, 330f), 0.55f);
-            shadeRight = MakeShade("FondoArma", true, false, new Vector2(700f, 330f), 0.55f);
-            shadeTopLeft = MakeShade("OmbraInAlto", false, true, new Vector2(820f, 330f), 0f);
+            shadeLeft = MakeShade("FondoVita", false, false, new Vector2(ShadeW, ShadeH), 0.55f);
+            shadeRight = MakeShade("FondoArma", true, false, new Vector2(ShadeW, ShadeH), 0.55f);
+            shadeTopLeft = MakeShade("OmbraInAlto", false, true, new Vector2(ShadeTopW, ShadeH), 0f);
+        }
+
+        const float ShadeW = 700f, ShadeTopW = 820f, ShadeH = 330f;
+
+        /// <summary>The shades stay in the corners of the screen, but on a wider screen the writings sit inside the safe frame: each shade reaches that much further in, so that it is as dark
+        /// under them as on a 16:9 screen (without this the objective on 21:9 sat on the bright part of its own shade).</summary>
+        void WidenShades()
+        {
+            if (shadeLeft == null) return;
+            shadeLeft.rectTransform.sizeDelta = shadeRight.rectTransform.sizeDelta = new Vector2(ShadeW + frameInset, ShadeH);
+            shadeTopLeft.rectTransform.sizeDelta = new Vector2(ShadeTopW + frameInset, ShadeH);
         }
 
         Image MakeShade(string name, bool right, bool top, Vector2 size, float alpha)
@@ -112,14 +132,19 @@ namespace PryingEyes
             UpdateShades();
         }
 
+        /// <summary>How much of the desert's day is behind the writings (0 on the floors and by night): the bright sand and, up on the island, a sky that is nearly white.</summary>
+        float Glare => desertLook ? Mathf.Clamp01(Deserto.DesertMode.Clock.Now.daylight) : 0f;
+
         void UpdateShades()
         {
             if (shadeLeft == null) return;
-            float day = desertLook ? Mathf.Clamp01(Deserto.DesertMode.Clock.Now.daylight) : 0f;
+            float day = Glare;
             float bottom = desertLook ? Mathf.Lerp(0.55f, 0.72f, day) : 0.55f;
-            float top = desertLook ? Mathf.Lerp(0.20f, 0.62f, day) : 0f;
+            float top = desertLook ? Mathf.Lerp(0.20f, 0.74f, day) : 0f;
             shadeLeft.color = shadeRight.color = new Color(1f, 1f, 1f, bottom);
             shadeTopLeft.color = new Color(1f, 1f, 1f, top);
+            // the satchel's plate under the minimap has no shade behind it and, up on the island, the white sky: half-black over it (blended in linear light) stays pale grey, and its words are lost
+            if (sackPlate != null) { var plate = sackPlate.color; plate.a = desertLook ? Mathf.Lerp(0.55f, 0.86f, day) : 0.5f; sackPlate.color = plate; }
         }
 
         // ------------------------------------------------------------------ the chip: where you are
@@ -159,6 +184,10 @@ namespace PryingEyes
         float objectiveAge = 99f;
         string objectiveAdvice = "";
         const float ObjectiveHold = 14f, ObjectiveFade = 1.5f;
+        /// <summary>Where the first line of the objective begins (under the chip) and how tall it may be: two lines, when the desert says the place, a dungeon and the way home at once.</summary>
+        const float ObjectiveTop = -76f, ObjectiveHeadMax = 36f;
+        /// <summary>The second line has been pushed down by a first line of two: it reaches where the banner comes, and steps aside while there is one.</summary>
+        bool objectivePushed;
 
         public void SetObjective(string s)
         {
@@ -170,8 +199,20 @@ namespace PryingEyes
             // what counts as "it changed" is the advice (or, with one line, the line): the clock in the first line of the desert changes every minute
             string key = cut < 0 ? s : tail;
             if (key != objectiveAdvice) { objectiveAdvice = key; objectiveAge = 0f; }
+            if (objectiveText.text == head && (objectiveSub == null || objectiveSub.text == tail)) return;
             objectiveText.text = head;
             if (objectiveSub != null) objectiveSub.text = tail;
+            LayoutObjective();
+        }
+
+        /// <summary>The second line goes under the first, whatever the height of the first (one line, or two of the long ones of the desert: it used to be at a fixed height and the second line of
+        /// the first one was written over it).</summary>
+        void LayoutObjective()
+        {
+            if (objectiveSub == null) return;
+            float h = objectiveText.text.Length == 0 ? 0f : Mathf.Min(objectiveText.preferredHeight, ObjectiveHeadMax);
+            objectivePushed = h > 20f;
+            objectiveSub.rectTransform.anchoredPosition = new Vector2(28f, ObjectiveTop - Mathf.Max(h, 18f) - 3f);
         }
 
         static string WithoutColorTags(string s)
@@ -198,8 +239,10 @@ namespace PryingEyes
             if (objectiveText == null) return;
             objectiveAge += dt;
             float fresh = objectiveAge < ObjectiveHold ? 1f : 1f - Mathf.Clamp01((objectiveAge - ObjectiveHold) / ObjectiveFade);
-            SetAlpha(objectiveText, Dim, Mathf.Lerp(0.55f, 1f, fresh));
-            if (objectiveSub != null) SetAlpha(objectiveSub, new Color(0.84f, 0.80f, 0.72f), fresh);
+            // at rest it is half there; in the glare of the desert's day it stays nearly whole, or it cannot be read against the sky
+            SetAlpha(objectiveText, Dim, Mathf.Lerp(Mathf.Lerp(0.55f, 0.85f, Glare), 1f, fresh));
+            float covered = objectivePushed && bannerT > 0f ? FadeAlpha(bannerT, BannerTime) : 0f;
+            if (objectiveSub != null) SetAlpha(objectiveSub, new Color(0.84f, 0.80f, 0.72f), fresh * (1f - covered));
         }
     }
 }

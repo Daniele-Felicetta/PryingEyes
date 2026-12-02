@@ -194,6 +194,8 @@ namespace PryingEyes.Deserto
             sun.shadowStrength = 1f;
             sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f;
             sun.renderMode = LightRenderMode.ForcePixel;
+            // the sun lights the world and also the arms, the weapon in the hand and the bodies of the survivors (like the lamps of the floors): a plain light lights the world alone, and they were black in full day
+            Stealth.SetLightLayers(sun, 3u);
             RenderSettings.sun = sun;
             // la cupola
             var shader = Shader.Find("PryingEyes/DesertSky");
