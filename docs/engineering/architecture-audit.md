@@ -7,6 +7,9 @@ and what already works. It is the evidence for the plan that makes the game modu
 
 Snapshot: commit `4042709` on `preview` (version 0.9.4), 20 November 2026. A finding is numbered (F1 to F14) so the other pages can name it.
 
+Note (2 December 2026): of the "Earlier prototypes" row in the first table, `index.html`, `js/`, `style.css` and `unreal/` have since left
+the tree ([legacy-versions.md](../history/legacy-versions.md)); `Editor/HotelBuilder.cs` is still there. The snapshot is left as measured.
+
 ## How it was measured
 
 Every number below can be taken again:

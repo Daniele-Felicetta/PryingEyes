@@ -4,6 +4,9 @@ Obiettivo: verificare e completare aspetto, funzionalità e gameplay del progett
 la versione Unity/Torre, attualmente distribuita; le versioni Three.js e Unreal restano da valutare separatamente.
 Questo documento registra prove e lavoro aperto, senza dichiarare conclusa la revisione complessiva.
 
+> **Note (2 December 2026).** The Three.js version and the Unreal feasibility prototype left the tree, so the lines below that leave
+> their role open (this introduction and the table of open areas) are settled: see [legacy-versions.md](legacy-versions.md).
+
 > **Nota di aggiornamento (15 novembre 2026).** Le sezioni datate descrivono lo stato di quella data. Stato attuale verificato sul codice:
 > - Protocollo cooperativo: `pe-coop-25` (`CoopWire.cs`, `CoopProtocol.Revision`). Le revisioni `pe-coop-3`…`pe-coop-17` citate sotto sono storiche; `docs/multiplayer/README.md` riporta `pe-coop-25` (i suoi esiti del 12 novembre sono su `pe-coop-15`, da ripetere).
 > - Catalogo armi: 30 voci in `Resources/Production/weapons.json` (`WeaponDefs.All`). I 28 citati il 12–13 novembre sono il conteggio di allora.

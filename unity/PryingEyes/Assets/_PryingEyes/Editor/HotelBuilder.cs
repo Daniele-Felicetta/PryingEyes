@@ -8,8 +8,9 @@ using System.IO;
 
 namespace PryingEyes.EditorTools
 {
-    /// <summary>One-shot hotel + scene construction. Port of js/world.js. Run via CLI, saves Hotel.unity,
-    /// then bakes the lighting (lightmaps + light probes) and the reflection probe.</summary>
+    /// <summary>One-shot hotel + scene construction. Port of the web prototype's world.js (in git history, see
+    /// docs/history/legacy-versions.md). Run via CLI, saves Hotel.unity, then bakes the lighting (lightmaps +
+    /// light probes) and the reflection probe.</summary>
     public static class HotelBuilder
     {
         const float HX = 35f, HZ = 23f;

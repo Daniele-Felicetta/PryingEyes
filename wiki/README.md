@@ -33,7 +33,7 @@ The game has this wiki too: the main menu's **Wiki** entry, after **Come si gioc
 
 - **Pipeline and tools:** the [studio engine](pipeline/studio-engine.md), the [check suite](pipeline/check-suite.md), [ship](pipeline/ship.md), the [CI gate](pipeline/ci-gate.md), the [labs](pipeline/labs.md), the [Blender models](pipeline/blender-models.md), the [release](pipeline/release.md) and the [wiki generator](pipeline/wiki-generator.md).
 - **Packages:** the [saves](packages/saves.md), [weapons](packages/weapons.md), [economy](packages/economy.md), [survival](packages/survival.md) and [layout](packages/layout.md) packages.
-- **Projects and history:** the [Unity game](projects/unity-game.md), the [city prototype](projects/city-prototype.md), the [Unreal prototype](projects/unreal-prototype.md), the [earlier versions](projects/legacy-versions.md), the [survival redesign](projects/zombies-redesign.md), the [quality audit](projects/quality-audit.md) and the [trailer](projects/trailer.md).
+- **Projects and history:** the [Unity game](projects/unity-game.md), the [city prototype](projects/city-prototype.md), the [earlier versions](projects/legacy-versions.md), the [survival redesign](projects/zombies-redesign.md), the [quality audit](projects/quality-audit.md) and the [trailer](projects/trailer.md).
 
 ## How this wiki is made
 

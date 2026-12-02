@@ -50,8 +50,7 @@ Everything is described, with the numbers checked against the code, in [The cath
 | `unity/LayoutDemo` | An independent Unity project that consumes the packages: the proof they are reusable. |
 | `tools/` | The production suite and the checks: the Python engine and its project profile, the .NET rule labs (the `tools/*lab` folders; `python tools/studio.py suites` lists what can be run), `check_suite.py`, `ship.ps1`, the co-op and trailer scripts, the unit tests. |
 | `modelli/` | The Blender scripts that generate the weapons, furniture, church, themed props, hands and enemies. |
-| `hotel_build/` | Screenshots and result files written by the editor tools and the in-game tests, older committed evidence, and the scripts of the Unreal prototype. |
-| `index.html`, `js/`, `style.css` | The first prototype, a Three.js page. |
+| `hotel_build/` | Screenshots and result files written by the editor tools and the in-game tests, older committed evidence, and the scripts of the first Unreal prototype. |
 | `docs/` | The documentation. [docs/README.md](docs/README.md) is its index. |
 | `wiki/` | The wiki: a page for each entity of the game and of the project, each with its own card, a concept map and a static site (`wiki/site/index.html`). [wiki/README.md](wiki/README.md) is its home page. |
 | `.github/workflows/gate.yml` | The CI gate. |
@@ -69,5 +68,5 @@ Both run before every commit and again on GitHub for every push to `preview` and
 commit, build, smoke test, push and the refresh of the playable build in one step. What each verification covers, and how to run the
 heavier ones that need Unity and a built player, is in [Testing and verification](docs/engineering/testing.md).
 
-The earlier versions of the game (the Three.js page, an Unreal Engine 5 prototype and the first Unity hall) are described in
-[Earlier versions](docs/history/legacy-versions.md).
+The earlier versions of the game (a Three.js page, two Unreal Engine 5 prototypes and the first Unity hall) are described in
+[Earlier versions](docs/history/legacy-versions.md), which also says how to read the code that has left the tree.
