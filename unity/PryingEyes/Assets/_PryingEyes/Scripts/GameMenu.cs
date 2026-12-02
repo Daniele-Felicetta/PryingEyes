@@ -244,7 +244,7 @@ namespace PryingEyes
             if (InMenu || Paused) return;
             Paused = true;
             if (pauseStats != null) pauseStats.text = PauseStatsText();
-            if (pauseNet != null) pauseNet.text = NetInfo(); SplitPauseText();
+            if (pauseNet != null) pauseNet.text = NetInfo();
             var fd = Proc.FloorDirector.I;
             if (bellButton != null) bellButton.gameObject.SetActive(Cattedrale.Fabbrica.CampanellaPronta && fd != null && !fd.InHub && fd.floor >= 1);
             Show(pausePanel);

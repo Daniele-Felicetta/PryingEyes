@@ -93,7 +93,8 @@ sticks do not move you); only Start, which the menu uses, gets through.
 - The display confirmation (*L'immagine è nitida?*) takes A to keep and B to restore (read in the code, not run with the controller: it changes the
   real screen mode).
 
-The pause menu lists the controller's buttons when the controller is the device in use.
+The pause menu lists the controller's buttons when the controller is the device in use, and in a split screen also whenever a controller is
+connected: somebody else may be holding it.
 
 ## How it works
 

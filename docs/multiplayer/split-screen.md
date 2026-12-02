@@ -22,8 +22,8 @@ split screen.
    everyone arrives on the churchyard of the cathedral). The choice holds for every seat and is remembered for the next time; **Indietro** goes back to **Chi gioca?**. The screen is divided as in the table below.
 3. Everybody can play with a controller; player 1 can also use the keyboard and the mouse. See [Controls](#controls).
 4. **Pause**: Esc, or Start on any controller. It stops the whole world for everyone and hides every HUD; Esc, Start on any controller or
-   **Riprendi** resumes. The pause menu names who uses what (*G1: tastiera e mouse   G2: controller 1 ...*). **Torna al menu** ends the
-   split screen for everyone (the confirmation says so). The number of players is chosen at the start: nobody joins or leaves in the
+   **Riprendi** resumes. The pause menu names who uses what (*G1: tastiera e mouse   G2: controller 1 ...*) and, while a controller is
+   connected, lists its buttons. **Torna al menu** ends the split screen for everyone (the confirmation says so). The number of players is chosen at the start: nobody joins or leaves in the
    middle, and a player who stops playing stays in the game. If the window loses focus the game pauses, as it does for one player.
 5. **Grimoires** (the secret room's two books): a player who opens one reads it inside their own part of the screen, never over the whole
    window, and nobody else is stopped: time keeps running, the others keep walking and shooting, and only the reader's commands (and

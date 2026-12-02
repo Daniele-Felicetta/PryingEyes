@@ -139,7 +139,8 @@ namespace PryingEyes
                 pauseHint.text = (Coop.Active ? "Gli altri continuano a giocare. " : "La partita è sospesa. ") + (pad ? "Start o B per riprendere." : split ? "Esc o Start per riprendere." : "Esc per riprendere.");
             if (padHelp != null)
             {
-                padHelp.gameObject.SetActive(pad);
+                // il foglio serve a chi ha il controller in mano: nello schermo condiviso anche quando le scritte nominano i tasti della tastiera
+                padHelp.gameObject.SetActive(pad || (split && PadControls.ConnectedMask() != 0));
                 padHelp.text = surface ? PadSheet.Replace("Back mappa", "Back menu Select") : PadSheet;      // sulla sabbia Back apre il menu di Select
             }
             helpTitle.text = HelpTitle(desert);
