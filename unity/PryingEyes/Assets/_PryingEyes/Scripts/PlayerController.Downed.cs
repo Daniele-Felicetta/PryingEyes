@@ -8,7 +8,7 @@ namespace PryingEyes
     /// Dopo BleedOutTime secondi senza aiuto si muore come prima (punti e perk persi, si rinasce all'ingresso). Ti rialza:
     /// - un compagno, tenendo premuto Usa (F, controller X) per ReviveTime secondi a meno di ReviveRange metri: nello schermo condiviso
     ///   direttamente, in cooperativa con ReviveClaim all'ospite che lo gira a chi e' a terra (Revived);
-    /// - tu stesso, una volta per piano, tenendo premuto Usa per SelfReviveTime secondi.
+    /// - tu stesso, una volta per piano (nel deserto una volta al giorno: FloorAllowances), tenendo premuto Usa per SelfReviveTime secondi.
     /// Ci si rialza con meta' vita e 2,5 s di tregua.</summary>
     public partial class PlayerController
     {
@@ -28,18 +28,22 @@ namespace PryingEyes
         public string RevivingName { get; private set; }
         public float RevivingProgress { get; private set; }
 
-        int selfReviveFloor = -1, downFloor;
+        int downFloor;
+        bool selfReviveUsed;
         float selfHold, helpedT, reviveHold, aloneT;
         object reviveTarget;
 
-        /// <summary>Una volta per piano ci si puo' rialzare da soli.</summary>
-        public bool SelfReviveAvailable => selfReviveFloor != CurrentFloor;
+        /// <summary>Una volta per piano ci si puo' rialzare da soli. Non si tiene il numero del piano: nel deserto e' sempre lo stesso, e una spedizione
+        /// nuova rifa' i piani con i numeri di quella di prima.</summary>
+        public bool SelfReviveAvailable => !selfReviveUsed;
+        /// <summary>Un piano nuovo o, nel deserto, un giorno nuovo (FloorAllowances): ci si puo' di nuovo rialzare da soli.</summary>
+        public void RenewSelfRevive() => selfReviveUsed = false;
         static int CurrentFloor => Proc.FloorDirector.I != null ? Proc.FloorDirector.I.floor : 0;
         static bool Transitioning => Proc.FloorDirector.I != null && Proc.FloorDirector.I.transitioning;
 
         static string UseKeyName => PadControls.Preferred ? "X" : "F";
 
-        /// <summary>Qualcuno mi puo' ancora rialzare: io stesso (una volta per piano) o un compagno in piedi, in questo schermo o in rete.
+        /// <summary>Qualcuno mi puo' ancora rialzare: io stesso (se non l'ho gia' fatto) o un compagno in piedi, in questo schermo o in rete.
         /// Se nessuno puo', aspettare il dissanguamento non serve a niente: si muore subito.</summary>
         bool AnyoneCanHelp()
         {
@@ -61,7 +65,7 @@ namespace PryingEyes
 
         void GoDown()
         {
-            if (!AnyoneCanHelp()) { Die(); return; }        // da solo e gia' rialzato su questo piano: nessuno verrebbe
+            if (!AnyoneCanHelp()) { Die(); return; }        // da solo e gia' rialzato: nessuno verrebbe
             Downed = true;
             if (Mantling) EndMantle(false);
             ClearGrapple();
@@ -97,7 +101,7 @@ namespace PryingEyes
             {
                 selfHold += dt;
                 RisingProgress = Mathf.Clamp01(selfHold / SelfReviveTime);
-                if (selfHold >= SelfReviveTime) { selfReviveFloor = CurrentFloor; ReviveBy(null); return; }
+                if (selfHold >= SelfReviveTime) { selfReviveUsed = true; ReviveBy(null); return; }
             }
             else if (helpedT <= 0f) { selfHold = Mathf.Max(0f, selfHold - dt * 2f); RisingProgress = Mathf.Clamp01(selfHold / SelfReviveTime); }
             if (BleedLeft <= 0f) { Die(); return; }
@@ -118,7 +122,7 @@ namespace PryingEyes
         /// <summary>In piedi: con meta' vita e un attimo di tregua. 'by' = chi ti ha rialzato (null = da solo).</summary>
         public void ReviveBy(string by)
         {
-            StandUp(by == null ? "Ti sei rialzato da solo. Non succedera' di nuovo su questo piano." : by + " ti ha rialzato.");
+            StandUp(by == null ? $"Ti sei rialzato da solo. Non succedera' di nuovo {FloorAllowances.Here}." : by + " ti ha rialzato.");
         }
 
         void StandUp(string line)
@@ -136,7 +140,7 @@ namespace PryingEyes
         }
 
         /// <summary>Per le prove che vogliono la morte vera (penalita', ondata annullata): chi e' a terra muore subito, come a fine
-        /// dissanguamento. Da solo si va a terra perche' ci si puo' rialzare una volta per piano.</summary>
+        /// dissanguamento. Da solo si va a terra perche' ci si puo' ancora rialzare.</summary>
         public void BleedOutNow() { if (Downed && alive) Die(); }
 
         /// <summary>Morte vera: dissanguato o colpito senza scampo. Come prima: punti e perk persi, si rinasce all'ingresso.</summary>

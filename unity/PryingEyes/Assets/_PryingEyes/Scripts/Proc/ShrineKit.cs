@@ -5,9 +5,9 @@ using UnityEngine.Rendering;
 namespace PryingEyes.Proc
 {
     /// <summary>Materiali, solidi e punti liberi condivisi dagli oggetti della fase 3: i leggii con i libri (Biblioteca.cs), lo Scrigno
-    /// (Scrigno.cs) e l'altare della Consacrazione (Consacrazione.cs). Tutto procedurale e a runtime, come i potenziamenti (DropPickup.cs):
-    /// primitive e solidi di rotazione, con i materiali del kit dove ce n'e' uno adatto (pietra, legno, ferro, cera) e ottone, oro,
-    /// cuoio e carta fatti a mano.</summary>
+    /// (Scrigno.cs), l'altare della Consacrazione (Consacrazione.cs) e tutto cio' che si raccoglie da terra, nella modalita' standard e nel
+    /// deserto (DropPickup.cs, RisorsaPickup.cs, DesertPickup.cs). Tutto procedurale e a runtime: primitive, solidi di rotazione e colonne di
+    /// luce, con i materiali del kit dove ce n'e' uno adatto (pietra, legno, ferro, cera) e ottone, oro, cuoio e carta fatti a mano.</summary>
     public static class ShrineKit
     {
         public static Material Stone, StoneDark, Wood, Iron, Brass, Gold, Leather, Paper, Dark, Wax;
@@ -88,7 +88,92 @@ namespace PryingEyes.Proc
             return g;
         }
 
-        public static Mesh Lathe(string name, float[] prof, int segs = 28) => DropPickup.Lathe(name, prof, segs);
+        static readonly Dictionary<string, Mesh> lathes = new Dictionary<string, Mesh>();
+
+        /// <summary>Solido di rotazione (uno per nome). 'prof' sono coppie (raggio, quota), percorse con l'esterno a destra della direzione di
+        /// marcia (verso l'alto: la normale esce dall'asse); le normali sono lisce lungo la curva tranne agli spigoli (oltre 40 gradi).</summary>
+        public static Mesh Lathe(string name, float[] prof, int segs = 28)
+        {
+            if (lathes.TryGetValue(name, out var cached) && cached != null) return cached;
+            int n = prof.Length / 2;
+            var v = new List<Vector3>(); var nr = new List<Vector3>(); var uv = new List<Vector2>(); var tr = new List<int>();
+            Vector2 P(int i) => new Vector2(prof[i * 2], prof[i * 2 + 1]);
+            Vector2 SegN(int s)
+            {
+                Vector2 d = P(s + 1) - P(s);
+                return d.sqrMagnitude < 1e-10f ? Vector2.right : new Vector2(d.y, -d.x).normalized;
+            }
+            for (int s = 0; s < n - 1; s++)
+            {
+                Vector2 ns = SegN(s);
+                int baseIdx = v.Count;
+                for (int e = 0; e < 2; e++)
+                {
+                    int pi = s + e, nb = e == 0 ? s - 1 : s + 1;
+                    Vector2 nn = ns;
+                    if (nb >= 0 && nb < n - 1)
+                    {
+                        Vector2 no = SegN(nb);
+                        if (Vector2.Dot(ns, no) > Mathf.Cos(40f * Mathf.Deg2Rad)) nn = (ns + no).normalized;
+                    }
+                    for (int j = 0; j <= segs; j++)
+                    {
+                        float a = (float)j / segs * Mathf.PI * 2f, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        v.Add(new Vector3(prof[pi * 2] * ca, prof[pi * 2 + 1], prof[pi * 2] * sa));
+                        nr.Add(new Vector3(nn.x * ca, nn.y, nn.x * sa).normalized);
+                        uv.Add(new Vector2((float)j / segs, prof[pi * 2 + 1] * 4f));
+                    }
+                }
+                int row = segs + 1;
+                for (int j = 0; j < segs; j++)
+                {
+                    int a0 = baseIdx + j, b0 = baseIdx + row + j;      // a: anello s, b: anello s+1
+                    tr.Add(a0); tr.Add(b0); tr.Add(b0 + 1);
+                    tr.Add(a0); tr.Add(b0 + 1); tr.Add(a0 + 1);
+                }
+            }
+            var m = new Mesh { name = name };
+            m.SetVertices(v); m.SetNormals(nr); m.SetUVs(0, uv); m.SetTriangles(tr, 0);
+            m.RecalculateBounds();
+            lathes[name] = m;
+            return m;
+        }
+
+        // ------------------------------------------------------------------ cio' che sta a terra da raccogliere (DropPickup, RisorsaPickup, DesertPickup)
+        static Material column;
+
+        /// <summary>La colonna di luce morbida sopra cio' che si raccoglie, nella modalita' standard e nel deserto: piu' forte in basso, svanisce in
+        /// alto, nessun bordo netto. Un materiale per tutti: il colore lo mette ogni colonna.</summary>
+        public static Material ColumnMat
+        {
+            get
+            {
+                if (column == null)
+                    column = Additive(SoftTex("FascioRaccolta", 32, 64, (u, v) =>
+                    {
+                        float x = u * 2f - 1f, lo = Mathf.Clamp01(v / 0.06f);
+                        return Mathf.Exp(-x * x * 3.2f) * Mathf.Pow(1f - v, 1.6f) * (lo * lo * (3f - 2f * lo));
+                    }));
+                return column;
+            }
+        }
+
+        /// <summary>'planes' quadrati verticali incrociati con <see cref="ColumnMat"/>, larghi 'width' e alti 'height' da terra, figli di un oggetto
+        /// 'name' sotto 'parent'. Con 'tint' prendono subito quel colore (l'alfa e' la forza); senza, lo mette chi chiama.</summary>
+        public static Transform Column(Transform parent, int planes, float width, float height, Color? tint = null, string name = "Colonna")
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            MaterialPropertyBlock mpb = null;
+            if (tint.HasValue) { mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", tint.Value); }
+            for (int i = 0; i < planes; i++)
+            {
+                var r = Prim(root, PrimitiveType.Quad, "Piano" + (i + 1), ColumnMat, new Vector3(0f, height * 0.5f, 0f), new Vector3(width, height, 1f), new Vector3(0f, 180f / planes * i, 0f)).GetComponent<MeshRenderer>();
+                r.receiveShadows = false;
+                if (mpb != null) r.SetPropertyBlock(mpb);
+            }
+            return root;
+        }
 
         public static Light PointLight(Transform parent, string name, Vector3 local, Color c, float intensity, float range, float pulseAmp = 0.2f, float pulseSpeed = 2.6f)
         {

@@ -174,11 +174,17 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
 | Weapons | all, in the armoury, at **twice** the price | only grade I (II in a boss hall), free, a few |
 | Perk books, consecration | yes (works to build with resources) | no |
 | Points, ammunition, medikits, essence | no | yes |
+| Power-ups from kills ([the standard ones](tower.md)) | no | yes, at most four a day (the standard game counts them by floor) |
 | Resources, trophies | the store, the market, the works | the bosses' trophies go to the store; enemies' drops go to the store |
 | Enemies | none | patrols, guards, bosses |
 
 The exceptions are the ancient chests of the towers (a free weapon of grade 3 or 4) and the floors of a dungeon, which are the standard game with its own areas to buy, Library and chests
 ("The towers and the dungeons" below).
+
+**Once a floor, once a day.** The sand never changes floor, so what the standard game gives once a floor it gives once a day (`Proc/FloorAllowances`): the four power-up drops, the rebirth of
+the *Libro della Fenice* and getting up by yourself when down. They come back at midnight, which a banner announces (**GIORNO N**), and on coming out of a dungeon; on the sand the sentences on
+screen say *al giorno* and *oggi* where a floor's say *a piano* and *su questo piano*. Until 2 December 2026 the rebirth and getting up by yourself never came back on the sand (getting up by
+yourself was remembered by the number of the floor, which also carried it into a new expedition of the standard game).
 
 ## The towers and the dungeons
 
@@ -657,7 +663,8 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 
 **How it plays.**
 
-- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard.
+- **Open it** with **M**, **Tab** or a tap of **Select** (Back on the controller) on the sand and in the cathedral. Hold **F8** or Back for the scoreboard
+  ([the same one as in the standard game](feel-and-reflections.md); up here it says the day and the hour and counts the dungeons won and the bosses down).
   In the catacombs, M and a tap of Back open the floor map, and holding Tab shows the scoreboard.
   **Close it** with Esc, M, Tab, Backspace, right click, **B** or Select again.
 - **Six pages in a navigation bar**, in this order: **1 Mappa**, **2 Libri**, **3 Magie**, **4 Bozzo Moto Store**, **5 Telecamera**, **6 Cheat**. LB and RB (written `Q LB` and `E RB` at the two ends of the bar), Q and E, PgUp and

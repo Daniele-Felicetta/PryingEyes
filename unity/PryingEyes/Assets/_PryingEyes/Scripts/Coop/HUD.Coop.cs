@@ -171,7 +171,7 @@ namespace PryingEyes
             Color barCol;
             if (m.waiting)
             {
-                c.bg.color = CardBg; c.pct.text = ""; c.status.text = "Sta raggiungendo il piano…";
+                c.bg.color = CardBg; c.pct.text = ""; c.status.text = Deserto.DesertMode.Active ? "Sta raggiungendo il deserto…" : "Sta raggiungendo il piano…";
                 bar = 0f; barCol = HpGood;
             }
             else if (!m.alive)

@@ -227,16 +227,15 @@ namespace PryingEyes
             Show(mainPanel);
         }
 
-        /// <summary>La riga sotto "In pausa": ondata, piano, punti, uccisioni e tempo di gioco (le stesse cifre del tabellone, Tab).</summary>
+        /// <summary>La riga sotto "In pausa": dove si e' (come il titolo del tabellone), punti, uccisioni e tempo di gioco.</summary>
         static string PauseStatsText()
         {
             var gm = GameManager.I;
             if (gm == null) return "";
             if (Pista.PistaMode.Active && Pista.PistaDirector.I != null) return Pista.PistaDirector.I.PauseText();
-            int round = Proc.RoundDirector.Round, floor = Proc.FloorDirector.I != null ? Proc.FloorDirector.I.floor : 0;
             int secs = Mathf.FloorToInt(Time.timeSinceLevelLoad);
             var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
-            return (round > 0 ? "ONDATA " + HUD.Roman(round) + "  ·  PIANO " + floor : "PIANO " + floor) + "   ·   " + gm.score.ToString("N0", it) + " PUNTI   ·   "
+            return HUD.PlaceLine("  ·  ").ToUpperInvariant() + "   ·   " + gm.score.ToString("N0", it) + " PUNTI   ·   "
                 + gm.kills + " UCCISIONI   ·   " + secs / 60 + ":" + (secs % 60).ToString("00");
         }
 
@@ -245,7 +244,7 @@ namespace PryingEyes
             if (InMenu || Paused) return;
             Paused = true;
             if (pauseStats != null) pauseStats.text = PauseStatsText();
-            if (pauseNet != null) pauseNet.text = NetInfo(); SplitPauseText();
+            if (pauseNet != null) pauseNet.text = NetInfo();
             var fd = Proc.FloorDirector.I;
             if (bellButton != null) bellButton.gameObject.SetActive(Cattedrale.Fabbrica.CampanellaPronta && fd != null && !fd.InHub && fd.floor >= 1);
             Show(pausePanel);

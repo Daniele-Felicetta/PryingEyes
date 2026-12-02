@@ -4,9 +4,10 @@ using PryingEyes.Proc;
 
 namespace PryingEyes
 {
-    /// <summary>Tabellone (tenendo premuto Tab): la partita in cifre, al centro dello schermo su un pannello scuro dal filo d'oro.
-    /// Ondata e piano, punti, uccisioni e quante alla testa, precisione, prove superate, morti, tempo, equipaggiamento e, in
-    /// cooperativa, quanti siete. Si aggiorna mentre lo guardi.</summary>
+    /// <summary>Tabellone (tenendo premuto Tab; F8 sulla sabbia): la partita in cifre, al centro dello schermo su un pannello scuro dal filo d'oro.
+    /// Dove si e' (<see cref="PlaceLine"/>), punti, uccisioni e quante alla testa, precisione, prove superate, morti, tempo, equipaggiamento,
+    /// occhi di vetro e, in cooperativa, quanti siete. Nel deserto, dove non ci sono prove di ondata ne' occhi da cercare, al loro posto i
+    /// dungeon vinti e i boss abbattuti. Si aggiorna mentre lo guardi; mentre e' aperto, il cartello d'uso e l'annuncio al centro si fanno da parte.</summary>
     public partial class HUD
     {
         Image scoreBack, scoreFrame;
@@ -44,8 +45,29 @@ namespace PryingEyes
             var d = Dim; d.a = a * Dim.a; scoreLeft.color = d;
         }
 
+        /// <summary>Dove si e', detto allo stesso modo dal tabellone e dalla pausa, ogni modalita' con le sue parole: nel deserto il giorno e l'ora,
+        /// nella cattedrale il suo nome (li' non c'e' nessun piano), altrove l'ondata e il piano.</summary>
+        public static string PlaceLine(string sep = " · ")
+        {
+            if (Deserto.DesertMode.OnSurface)
+            {
+                var clock = Deserto.DesertMode.Clock;
+                int h = (int)clock.hour, m = (int)((clock.hour - h) * 60f);
+                return $"Il deserto{sep}Giorno {clock.day + 1}{sep}{h:00}:{m:00}";
+            }
+            var fd = FloorDirector.I;
+            if (fd != null && fd.InHub) return "La cattedrale";
+            int round = RoundDirector.Round, floor = fd != null ? fd.floor : 0;
+            return round > 0 ? $"Ondata {Roman(round)}{sep}Piano {floor}" : $"Piano {floor}";
+        }
+
+        /// <summary>Quanto si vede una scritta che il tabellone copre (si moltiplica col suo colore, che resta di chi la scrive).</summary>
+        static void StandAside(Graphic g, float seen) { if (g != null) g.canvasRenderer.SetAlpha(seen); }
+
         /// <summary>Il tabellone e' aperto (per le prove).</summary>
         public bool ScoreboardOpen => scoreA > 0.5f;
+        /// <summary>Quanto si vedono il cartello d'uso e l'annuncio al centro, 1 col tabellone chiuso (per le prove).</summary>
+        public float CentreWritingSeen => promptText != null ? promptText.canvasRenderer.GetAlpha() : 0f;
         /// <summary>Le prove lo aprono senza tastiera.</summary>
         public static bool forceScoreboard;
 
@@ -56,20 +78,26 @@ namespace PryingEyes
             bool want = forceScoreboard || (!GameMenu.Blocked && (SeatInput.GetKey(scoreKey) || TouchControls.Held(TouchControls.Action.Scoreboard)));
             scoreA = Mathf.MoveTowards(scoreA, want ? 1f : 0f, Time.unscaledDeltaTime * 8f);
             SetScoreAlpha(scoreA);
+            // il cartello d'uso ("... [F]") e l'annuncio al centro stanno dove si apre il tabellone: gli cedono il posto, e tornano quando si chiude
+            StandAside(promptText, 1f - scoreA); StandAside(bannerText, 1f - scoreA); StandAside(bannerSub, 1f - scoreA);
             if (scoreA <= 0f) return;
             var gm = GameManager.I;
             if (gm == null) return;
-            int round = RoundDirector.Round, floor = FloorDirector.I != null ? FloorDirector.I.floor : 0;
-            scoreTitle.text = round > 0 ? $"Ondata {Roman(round)} · Piano {floor}" : $"Piano {floor}";
+            scoreTitle.text = PlaceLine();
             int fired = GameManager.shotsFired, hit = GameManager.shotsHit, kills = gm.kills, heads = GameManager.headshots;
             float acc = fired > 0 ? 100f * hit / fired : 0f;
             int secs = Mathf.FloorToInt(Time.timeSinceLevelLoad);
             var eq = Equipment.I;
             var he = HiddenEyes.I;
-            scoreLeft.text = "Punti\nUccisioni\nAlla testa\nPrecisione\nProve superate\nMedaglie\nMorti\nTempo\nEquipaggiamento\nOcchi di vetro" + (Coop.Active ? "\nGiocatori" : "");
+            // due righe cambiano con la modalita': nel deserto non ci sono prove di ondata ne' occhi di vetro, ci sono i dungeon e i boss
+            bool desert = Deserto.DesertMode.OnSurface;
+            string feats = desert ? "Dungeon vinti" : "Prove superate", featCount = (desert ? Deserto.DesertMode.DungeonsWon.Count : Prove.completed).ToString();
+            string finds = desert ? "Boss abbattuti" : "Occhi di vetro";
+            string findCount = desert ? Deserto.DesertMode.BossesDown.Count.ToString() : he != null ? $"{he.Found}/{he.Total}" : "-";
+            scoreLeft.text = $"Punti\nUccisioni\nAlla testa\nPrecisione\n{feats}\nMedaglie\nMorti\nTempo\nEquipaggiamento\n{finds}" + (Coop.Active ? "\nGiocatori" : "");
             scoreRight.text = $"{gm.score.ToString("N0", It)}\n{kills}\n{heads} ({(kills > 0 ? 100 * heads / kills : 0)}%)\n{acc:F0}%  ({hit}/{fired})\n" +
-                              $"{Prove.completed}\n{Medals.Count}\n{GameManager.deaths}\n{secs / 60}:{secs % 60:00}\n" +
-                              (eq != null ? $"acquasanta {eq.grenades}, carillon {eq.lures}, mine {eq.mines}" : "-") + "\n" + (he != null ? $"{he.Found}/{he.Total}" : "-") +
+                              $"{featCount}\n{Medals.Count}\n{GameManager.deaths}\n{secs / 60}:{secs % 60:00}\n" +
+                              (eq != null ? $"acquasanta {eq.grenades}, carillon {eq.lures}, mine {eq.mines}" : "-") + "\n" + findCount +
                               (Coop.Active ? $"\n{Targets.Count}" : "");
         }
     }

@@ -195,7 +195,7 @@ There are four slots and four prices, depending on how many perks you already ha
 **Downed and revive** (0.7.2). At zero health, unless the Rinascita book lifts you, you do not die at once: you go down. Down, you crawl
 at 0.85 m/s with the view low and tilted, you can still fire the weapon in hand, and you cannot run, jump, slide, use the knife, cast,
 throw, buy or use things; enemies ignore you (`ITarget.Alive` is false) and look for someone else. A teammate standing within 1.8 m
-revives you by holding Use (`F`, controller X held) for 3 s; once per floor you can get up by yourself by holding Use for 5 s. You get up
+revives you by holding Use (`F`, controller X held) for 3 s; once per floor (in [the desert](the-desert.md), once a day) you can get up by yourself by holding Use for 5 s. You get up
 with half your health and 2.5 s of grace. If nobody can revive you (alone with the floor's self-revive spent, or every teammate down or
 dead) you die at once; otherwise after 30 s you bleed out and die as described above. Going down to the next floor puts a downed player
 back on their feet. The HUD line says how long is left and what to hold; teammates see a red card in their HUD, a red name with the
@@ -224,7 +224,7 @@ Velo is not offered in the wave cycle, so `H` is effectively candle-cycle only.
 - **Offerta** (offering): for 30 s points are doubled.
 - **Campana** (bell): kills everyone in the round and everyone within 22 m, +400 points. But the toll is heard across the whole floor (alarm, 55 m), and the survivors come looking for you. In the candle cycle it is a double-edged weapon.
 
-They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor, drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
+They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor (in [the desert](the-desert.md), where the floor never changes, four per day), drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
 
 **Processione dei Lumi** (every fifth round or wave). Only **Veglie** spawn, 60% more than normal, up to four more alive at the same time. At the end a Reliquiario always drops where the last one died (`Drops.lastKillPos`). In the wave cycle the procession is the same: Veglie only.
 

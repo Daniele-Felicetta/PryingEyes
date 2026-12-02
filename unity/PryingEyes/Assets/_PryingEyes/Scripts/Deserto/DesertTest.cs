@@ -273,7 +273,7 @@ namespace PryingEyes.Deserto
         }
 
         // ------------------------------------------------------------------ la prova
-        /// <summary>-desertonly a,b,c: solo queste fasi (dopo l'arrivo, che c'e' sempre): scalinata, cielo, cattedrale, opere, cappella, oggetti, suono, torre, boss, catacomba, notte, morte, lontano, caduta, foto.</summary>
+        /// <summary>-desertonly a,b,c: solo queste fasi (dopo l'arrivo, che c'e' sempre): scalinata, cielo, cattedrale, opere, cappella, oggetti, coerenza, suono, torre, boss, catacomba, notte, morte, lontano, caduta, foto.</summary>
         static bool Wants(string phase)
         {
             var a = Environment.GetCommandLineArgs();
@@ -302,6 +302,7 @@ namespace PryingEyes.Deserto
             if (Wants("opere")) yield return Phase("libri e consacrazione", Works());
             if (Wants("cappella")) yield return Phase("cappella", Chapel());
             if (Wants("oggetti")) yield return Phase("oggetti e armi libere", Loot());
+            if (Wants("coerenza")) yield return Phase("coerenza", ModeCoherence());
             if (Wants("suono")) yield return Phase("suono e strada di casa", SoundAndCompass());
             if (Wants("minimappa")) yield return Phase("minimappa", MiniMap());
             if (Wants("torre")) yield return Phase("torre", Tower());

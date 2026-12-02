@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Production.Economy;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.Rendering;
 
 namespace PryingEyes.Cattedrale
 {
@@ -22,7 +21,6 @@ namespace PryingEyes.Cattedrale
         static readonly List<RisorsaPickup> live = new List<RisorsaPickup>();
         static readonly List<PlayerController> players = new List<PlayerController>();
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
-        static Material beamMat;
         public static IReadOnlyList<RisorsaPickup> Live => live;
         /// <summary>Per le prove: quante ne sono nate e quante sono state prese.</summary>
         public static int statSpawned, statTaken;
@@ -117,44 +115,13 @@ namespace PryingEyes.Cattedrale
             if (def != null && def.grado >= Grado.Rara || spoglie) BuildBeam(col, def != null && def.grado == Grado.Boss || spoglie ? 3.2f : 1.6f);
         }
 
-        void Part(PrimitiveType t, Vector3 p, Vector3 s, Material m, Quaternion r)
-        {
-            var g = GameObject.CreatePrimitive(t);
-            Destroy(g.GetComponent<Collider>());
-            g.transform.SetParent(body, false);
-            g.transform.localPosition = p; g.transform.localScale = s; g.transform.localRotation = r;
-            var mr = g.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = m;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-        }
+        void Part(PrimitiveType t, Vector3 p, Vector3 s, Material m, Quaternion r) => Proc.ShrineKit.Prim(body, t, t.ToString(), m, p, s, r.eulerAngles);
 
         void BuildBeam(Color col, float height)
         {
-            // lo stesso fascio morbido dei potenziamenti (ShrineKit): forte in basso, svanisce in alto, nessun bordo netto
-            if (beamMat == null)
-                beamMat = Proc.ShrineKit.Additive(Proc.ShrineKit.SoftTex("RisorsaFascio", 16, 64, (u, v) =>
-                {
-                    float x = u * 2f - 1f, lo = Mathf.Clamp01(v / 0.06f);
-                    return Mathf.Exp(-x * x * 3.2f) * Mathf.Pow(1f - v, 1.6f) * (lo * lo * (3f - 2f * lo));
-                }));
-            beam = new GameObject("Colonna").transform;
-            beam.SetParent(transform, false);
-            for (int i = 0; i < 2; i++)
-            {
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                Destroy(q.GetComponent<Collider>());
-                q.transform.SetParent(beam, false);
-                q.transform.localPosition = new Vector3(0, height * 0.5f, 0);
-                q.transform.localScale = new Vector3(0.16f, height, 1f);
-                q.transform.localRotation = Quaternion.Euler(0, i * 90f, 0);
-                var mr = q.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = beamMat;
-                mr.shadowCastingMode = ShadowCastingMode.Off;
-                var mpb = new MaterialPropertyBlock();
-                var c = col * 0.55f; c.a = 0.35f;
-                mpb.SetColor("_BaseColor", c);
-                mr.SetPropertyBlock(mpb);
-            }
+            // la colonna di luce di tutto cio' che si raccoglie (ShrineKit): due piani incrociati nel colore della risorsa
+            var c = col * 0.55f; c.a = 0.35f;
+            beam = Proc.ShrineKit.Column(transform, 2, 0.16f, height, c);
         }
 
         static Material Mat(string id, Color col, bool glow)
