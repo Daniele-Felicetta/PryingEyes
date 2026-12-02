@@ -72,7 +72,7 @@ namespace PryingEyes
             if (confirming) return;
             if (overlay && !InMenu && !Paused)
             {
-                Cursor.lockState = CursorLockMode.None; Cursor.visible = !PadMenuInput.NavMode;
+                Cursor.lockState = CursorLockMode.Confined; Cursor.visible = !PadMenuInput.NavMode;      // a pointer to choose with, which stays in the window
                 return;                                       // l'interfaccia sopra il gioco gestisce da se' Esc e il controller
             }
             bool padBack = false;
@@ -114,10 +114,31 @@ namespace PryingEyes
 
         // ---------- stato ----------
 
+        CursorLockMode heldMode;
+        float nextHoldLog;
+
+        // Playing, or reading a book, the pointer cannot leave the window; the menus and the pause leave it free
+        void LateUpdate()
+        {
+            var mode = Application.isFocused ? Cursor.lockState : CursorLockMode.None;
+            if (mode == CursorLockMode.None) WinWindows.ReleaseCursor();
+            else if (WinWindows.KeepCursorInside() && mode == heldMode && Time.unscaledTime >= nextHoldLog)     // it was held a frame ago: something dropped the lock
+            {
+                nextHoldLog = Time.unscaledTime + 10f;
+                Debug.Log("[PryingEyes] mouse: il cursore poteva uscire dalla finestra, rimesso dentro");
+            }
+            heldMode = mode;
+        }
+
         // 0.8.0: "Pausa a finestra inattiva" (Impostazioni > Gioco) la si spegne per giocare con un'altra finestra accanto
         void OnApplicationFocus(bool focused)
         {
             if (focused) SplitScreen.OnFocusGained();          // le finestre dei monitor accesi che un altro programma copriva tornano davanti
+            else
+            {
+                if (!Blocked) Debug.Log("[PryingEyes] fuoco perso mentre si gioca: " + WinWindows.CursorReport());
+                WinWindows.ReleaseCursor();
+            }
             if (!focused && !GameManager.autoTest && GameSettings.PauseOnFocusLoss && !SplitScreen.JustActivated) Pause();      // JustActivated: Windows da' il fuoco alla finestra del monitor appena acceso
         }
 
@@ -129,6 +150,7 @@ namespace PryingEyes
         void OnDestroy()
         {
             CancelDisplayPreview();
+            WinWindows.ReleaseCursor();
             if (I != this) return;
             I = null;
             Blocked = InMenu = Paused = false;

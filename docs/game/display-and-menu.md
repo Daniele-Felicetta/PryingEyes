@@ -143,6 +143,21 @@ scoreboard (`HUD.PlaceLine`: the wave and the floor, *La cattedrale*, or in the 
 
 **Wiki**, after **Come si gioca** in the main menu, opens the wiki of the game in the browser (`WikiLink.cs`). A built player has its own copy: `Editor/WikiBundle.cs` copies `wiki/site` and `wiki/img` after each build into `PryingEyes_Data\StreamingAssets\wiki`. Where there is no copy the entry is greyed out. In the editor it opens the wiki of the repository.
 
+## The mouse pointer
+
+While the game holds the mouse the pointer cannot leave its window: a click on another monitor takes the focus and, with **Pausa a
+finestra inattiva** on, pauses the game.
+
+- Playing, the pointer is locked and hidden, also after dying (until 2 December 2026 a death freed it for the 2.5 s before the respawn,
+  with nothing on screen to click).
+- In a grimoire and in the desert's Select menu it is shown and confined to the window.
+- The main menu and the pause leave it free.
+- Unity applies its lock when asked and does not notice if Windows drops it afterwards, so in a Windows player `GameMenu.LateUpdate`
+  checks every frame that a held pointer still cannot leave the window and shuts it in again if it can (`WinWindows.KeepCursorInside`).
+- The player log keeps two lines about it: `mouse: il cursore poteva uscire dalla finestra, rimesso dentro` (the lock had been
+  dropped) and `fuoco perso mentre si gioca: mouse a x,y dentro la finestra ...` (or `FUORI DA`), which tells a click outside from
+  another program taking the focus.
+
 ## Menu sounds
 
 The menu makes four short tones (`MenuSound`): a tick when an entry is lit or chosen, a step when a choice changes value (the same tone,
