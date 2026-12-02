@@ -29,6 +29,10 @@ namespace PryingEyes.Deserto
         readonly List<GameObject> slideChunks = new List<GameObject>();
         readonly List<Mesh> slideMeshes = new List<Mesh>();
         readonly object slidePinKey = new object();
+        Vector3 slideClearFrom, slideClearTo;
+        /// <summary>For the tests: the strip of sand kept clear at the foot of the chute (world).</summary>
+        public Vector3 SlideClearFrom => slideClearFrom;
+        public Vector3 SlideClearTo => slideClearTo;
 
         Mesh SlideKeep(Mesh m) { slideMeshes.Add(m); return m; }
 
@@ -49,15 +53,15 @@ namespace PryingEyes.Deserto
             AttachMesh(go.transform, Keep(m.ToMesh("Isola: leva dello scivolo")), ShadowCastingMode.On);
             var bc = go.AddComponent<BoxCollider>();
             bc.center = new Vector3(0f, 0.55f, 0f); bc.size = new Vector3(0.8f, 1.1f, 0.8f);
-            var sign = DesertGarageSite.WorldText(go.transform, "Cartello", new Vector3(-0.41f, 0.5f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.65f, 0.4f), "SCI\nVOLO", 22, SignGold);
-            sign.fontStyle = FontStyle.Bold;
+            var sign = DesertGarageSite.WorldText(go.transform, "Cartello", new Vector3(-0.41f, 0.5f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.74f, 0.44f), "LEVA\nSCIVOLO", 18, SignGold);
+            sign.fontStyle = FontStyle.Bold; sign.resizeTextMinSize = 6;
             slideLeverPivot = new GameObject("Impugnatura").transform;
             slideLeverPivot.SetParent(go.transform, false);
             slideLeverPivot.localPosition = new Vector3(0f, 1.1f, 0f);
             var arm = new IslandMesh { surf = IslandMesh.Organic };
             arm.Beam(Vector3.zero, new Vector3(0f, 1.2f, 0f), 0.1f, 0.1f, Timber);
             arm.surf = IslandMesh.Smooth;
-            arm.Box(new Vector3(0f, 1.26f, 0f), new Vector3(0.2f, 0.2f, 0.2f), LiftRed);
+            arm.Knob(new Vector3(0f, 1.26f, 0f), 0.11f, LiftRed);
             AttachMesh(slideLeverPivot, Keep(arm.ToMesh("Isola: leva dello scivolo (impugnatura)")), ShadowCastingMode.On);
             slideLeverPivot.localRotation = Quaternion.Euler(slideLeverAngle, 0f, 0f);
             slideLeverPost = go.AddComponent<IslandPost>();
@@ -82,6 +86,10 @@ namespace PryingEyes.Deserto
             BuildSlideGate();
             BuildSlideHead();
             DesertTerrain.Pins[slidePinKey] = SlideSurfacePoint(slidePlan.length);
+            // the sand under the low end of the chute, and ahead of its foot, is kept clear while it is out (KeepSandClear)
+            float low = slidePlan.length;
+            while (low > 3f) { var q = SlideSurfacePoint(low - 3f); if (q.y - DesertWorld.Height(q.x, q.z) > 9f) break; low -= 3f; }
+            slideClearFrom = SlideSurfacePoint(low); slideClearTo = SlideFootWorld + SlideDirection * 22f;
             slideGate = 0f;
             if (slideBand != null) slideBand.SetActive(false);
             RevealSlide(0f);

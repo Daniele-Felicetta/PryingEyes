@@ -27,14 +27,14 @@ namespace PryingEyes.Deserto
         static readonly Color LiftSteel = new Color(0.20f, 0.21f, 0.23f), LiftSteelLight = new Color(0.34f, 0.35f, 0.37f), LiftDeck = new Color(0.15f, 0.15f, 0.16f),
             Hazard = new Color(0.80f, 0.62f, 0.08f), LiftPaint = new Color(0.82f, 0.80f, 0.70f), LiftRed = new Color(1f, 0.22f, 0.10f), LiftAsphalt = new Color(0.11f, 0.11f, 0.12f);
 
-        Transform liftStaticT, liftPlatformT, liftTrolleyT, liftWestHinge, liftEastHinge, liftTail, liftConsoleT, liftCableRoot;
+        Transform liftStaticT, liftPlatformT, liftTrolleyT, liftWestHinge, liftEastHinge, liftTail, liftCableRoot;
         readonly Transform[] liftLegs = new Transform[4];
         BoxCollider liftTailCollider;
         readonly LineRenderer[] liftCables = new LineRenderer[4];
         readonly List<Light> liftLamps = new List<Light>();
         readonly List<Mesh> liftMeshes = new List<Mesh>();
         Material liftCableMaterial;
-        IslandPost liftConsolePost, liftCallPost, liftBellPost;
+        IslandPost liftConsolePost, liftConsoleEastPost, liftCallPost, liftBellPost;
         Transform liftBellFollow;
         AudioSource liftHum;
 
@@ -108,9 +108,8 @@ namespace PryingEyes.Deserto
             {
                 m.Frustum(new Vector3(GantryPostX - 0.9f, top, sz), new Vector3(GantryPostX - 0.9f, top + 4.2f, sz), 0.07f, 0.05f, 8, LiftSteel);
                 m.Beam(new Vector3(GantryPostX - 0.9f, top + 4.15f, sz), new Vector3(GantryPostX - 0.2f, top + 4.15f, sz), 0.1f, 0.1f, LiftSteel);
-                m.emit = 0.46f;
-                m.Box(new Vector3(GantryPostX - 0.15f, top + 4.03f, sz), new Vector3(0.3f, 0.16f, 0.3f), Lamp);
-                m.emit = 0f;
+                m.Box(new Vector3(GantryPostX - 0.22f, top + 4.07f, sz), new Vector3(0.025f, 0.08f, 0.025f), LiftSteel);
+                m.Lantern(new Vector3(GantryPostX - 0.22f, top + 3.72f, sz), 0.28f, 0.3f, LiftSteel, Lamp);
             }
             var mesh = Keep(m.ToMesh("Isola: portale dell'ascensore"));
             AttachMesh(liftStaticT, mesh, ShadowCastingMode.On);
@@ -119,6 +118,20 @@ namespace PryingEyes.Deserto
         }
 
         // ------------------------------------------------------------------ the platform
+        /// <summary>One of the two consoles of the platform, at 'u' metres from its west end, on the south rail, its face to the deck.</summary>
+        IslandPost LiftConsole(string name, float u, Mesh mesh)
+        {
+            var go = LiftObject(name, liftPlatformT, new Vector3(u, 0.55f, -(DesertLift.Width * 0.5f - 0.32f)));
+            AttachMesh(go.transform, mesh, ShadowCastingMode.On);
+            var bc = go.AddComponent<BoxCollider>();
+            bc.center = Vector3.zero; bc.size = new Vector3(0.42f, 1.1f, 0.3f);
+            var sign = DesertGarageSite.WorldText(go.transform, "Cartello", new Vector3(0f, 0.12f, 0.169f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.58f, 0.18f), "ASCENSORE", 14, SignGold);
+            sign.fontStyle = FontStyle.Bold; sign.resizeTextMinSize = 6;
+            var post = go.AddComponent<IslandPost>();
+            post.island = this; post.kind = IslandPost.Kind.LiftConsole; post.follow = go.transform; post.local = new Vector3(0f, 0.7f, 0.3f); post.radius = 3.4f;
+            return post;
+        }
+
         void BuildPlatform()
         {
             float L = DesertLift.Length, W = DesertLift.Width, hw = W * 0.5f;
@@ -149,9 +162,7 @@ namespace PryingEyes.Deserto
                 Vector3 lug = PlatformLug(i);
                 m.Box(new Vector3(lug.x, 0.85f, lug.z), new Vector3(0.16f, 1.7f, 0.16f), LiftSteel);
                 m.Box(new Vector3(lug.x, 1.7f, lug.z), new Vector3(0.24f, 0.07f, 0.24f), LiftSteelLight);
-                m.emit = 0.46f;
-                m.Box(new Vector3(lug.x, 1.84f, lug.z), new Vector3(0.18f, 0.16f, 0.18f), Lamp);
-                m.emit = 0f;
+                m.Lantern(new Vector3(lug.x, 1.735f, lug.z), 0.2f, 0.2f, LiftSteel, Lamp);
             }
             AttachMesh(liftPlatformT, Keep(m.ToMesh("Isola: piattaforma")), ShadowCastingMode.On);
 
@@ -164,24 +175,21 @@ namespace PryingEyes.Deserto
                 rail.center = new Vector3(L * 0.5f, 0.55f, s * (hw - 0.08f)); rail.size = new Vector3(L, 1.1f, 0.16f);
             }
 
-            // the console: a steel box on the south rail, at the west end, with a lever and a sign on its face (F): where the platform is sent down or up. It stands outside the corridor of the bikes
-            // (DesertLift.DeckSideMargin), so that a bike that is left on the deck is never nearer to the one who looks at it than the console is
-            var console = LiftObject("Ascensore: leva", liftPlatformT, new Vector3(0.7f, 0.55f, -(DesertLift.Width * 0.5f - 0.32f)));
-            liftConsoleT = console.transform;
+            // the consoles: a steel box on the south rail with a lever and a sign on its face (F): where the platform is sent down or up. One at each end, so that a rider reaches one without getting off whichever
+            // way the bike stands (from the saddle the head turns no further than a hundred degrees: a lever behind the bike was out of reach). They stand outside the corridor of the bikes
+            // (DesertLift.DeckSideMargin), so that a bike that is left on the deck is never nearer to the one who looks at it than a console is
             var c = new IslandMesh { surf = IslandMesh.Smooth };
             c.Box(Vector3.zero, new Vector3(0.42f, 1.1f, 0.3f), LiftSteel);
             c.Box(new Vector3(0f, 0.57f, 0f), new Vector3(0.5f, 0.05f, 0.36f), LiftSteelLight);
             c.Beam(new Vector3(0f, 0.6f, 0.02f), new Vector3(0f, 1.0f, 0.2f), 0.07f, 0.07f, Hazard);
-            c.Box(new Vector3(0f, 1.04f, 0.22f), new Vector3(0.14f, 0.12f, 0.14f), LiftRed);
+            c.Knob(new Vector3(0f, 1.04f, 0.22f), 0.075f, LiftRed);
+            // the name plate, wider than the box: the word in one piece (on the box it was cut in two)
+            c.Box(new Vector3(0f, 0.12f, 0.158f), new Vector3(0.62f, 0.2f, 0.018f), LiftAsphalt);
             c.emit = 0.46f;
-            c.Box(new Vector3(0.14f, 0.3f, 0.152f), new Vector3(0.1f, 0.1f, 0.03f), Lamp);
-            AttachMesh(liftConsoleT, Keep(c.ToMesh("Isola: leva dell'ascensore")), ShadowCastingMode.On);
-            var bc = console.AddComponent<BoxCollider>();
-            bc.center = Vector3.zero; bc.size = new Vector3(0.42f, 1.1f, 0.3f);
-            var sign = DesertGarageSite.WorldText(liftConsoleT, "Cartello", new Vector3(-0.04f, 0.14f, 0.1521f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.3f, 0.2f), "ASCEN\nSORE", 20, SignGold);
-            sign.fontStyle = FontStyle.Bold;
-            liftConsolePost = console.AddComponent<IslandPost>();
-            liftConsolePost.island = this; liftConsolePost.kind = IslandPost.Kind.LiftConsole; liftConsolePost.follow = liftConsoleT; liftConsolePost.local = new Vector3(0f, 0.7f, 0.3f); liftConsolePost.radius = 3.4f;
+            c.Box(new Vector3(0.14f, 0.32f, 0.152f), new Vector3(0.1f, 0.1f, 0.03f), Lamp);
+            var consoleMesh = Keep(c.ToMesh("Isola: leva dell'ascensore"));
+            liftConsolePost = LiftConsole("Ascensore: leva", 0.7f, consoleMesh);
+            liftConsoleEastPost = LiftConsole("Ascensore: leva (est)", L - 0.7f, consoleMesh);
 
             // the west leaf: a bridge to the apron when it lies flat, a barrier when it stands up
             liftWestHinge = LiftObject("Portello ovest", liftPlatformT, Vector3.zero).transform;
@@ -214,15 +222,19 @@ namespace PryingEyes.Deserto
                 liftLegs[i].localScale = new Vector3(1f, 0.001f, 1f);
             }
 
-            // two lamps (real light) at the ends of the deck: lit at night
+            // real lights, lit at night: two at the ends of the deck and one under each of the two lanterns of the posts at the end of the lane (at 2,4 they were hardly seen on the deck)
             liftLamps.Clear();
-            for (int s = -1; s <= 1; s += 2)
-            {
-                var lg = LiftObject("Luce", liftPlatformT, new Vector3(L * 0.5f + s * 1.6f, 2.4f, 0f));
-                var l = lg.AddComponent<Light>();
-                l.type = LightType.Point; l.range = 13f; l.intensity = 2.4f; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
-                liftLamps.Add(l);
-            }
+            for (int s = -1; s <= 1; s += 2) LiftLight(liftPlatformT, new Vector3(L * 0.5f + s * 1.6f, 2.4f, 0f), 9f, 14f);
+            float lane = DesertLift.Width * 0.5f + 0.9f;
+            for (int s = -1; s <= 1; s += 2) LiftLight(liftStaticT, new Vector3(GantryPostX - 0.22f, DesertIsland.DeckY + 3.6f, DesertLift.DockZ + s * lane), 7f, 12f);
+        }
+
+        void LiftLight(Transform parent, Vector3 at, float intensity, float range)
+        {
+            var l = LiftObject("Luce", parent, at).AddComponent<Light>();
+            l.type = LightType.Point; l.range = range; l.intensity = intensity; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
+            Stealth.SetLightLayers(l, 3u);          // also the bodies and the arms on the deck
+            liftLamps.Add(l);
         }
 
         /// <summary>A hinged leaf of the platform: it extends from the hinge along x (dir +1, east) or against it (dir -1, west).</summary>
@@ -315,14 +327,14 @@ namespace PryingEyes.Deserto
             m.Box(new Vector3(0f, 1.03f, 0f), new Vector3(0.84f, 0.08f, 0.84f), PierDark);
             m.surf = IslandMesh.Smooth;
             m.Beam(new Vector3(0f, 1.07f, 0f), new Vector3(-0.1f, 1.62f, 0.14f), 0.08f, 0.08f, Hazard);
-            m.Box(new Vector3(-0.1f, 1.68f, 0.14f), new Vector3(0.16f, 0.14f, 0.16f), LiftRed);
+            m.Knob(new Vector3(-0.1f, 1.68f, 0.14f), 0.088f, LiftRed);
             m.emit = 0.46f;
             m.Box(new Vector3(-0.36f, 0.78f, 0f), new Vector3(0.03f, 0.1f, 0.1f), Lamp);
             AttachMesh(go.transform, Keep(m.ToMesh("Isola: richiamo dell'ascensore")), ShadowCastingMode.On);
             var bc = go.AddComponent<BoxCollider>();
             bc.center = new Vector3(0f, 0.55f, 0f); bc.size = new Vector3(0.7f, 1.1f, 0.7f);
-            var sign = DesertGarageSite.WorldText(go.transform, "Cartello", new Vector3(-0.36f, 0.5f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.6f, 0.4f), "ASCEN\nSORE", 22, SignGold);
-            sign.fontStyle = FontStyle.Bold;
+            var sign = DesertGarageSite.WorldText(go.transform, "Cartello", new Vector3(-0.36f, 0.5f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.66f, 0.4f), "CHIAMA\nASCENSORE", 14, SignGold);
+            sign.fontStyle = FontStyle.Bold; sign.resizeTextMinSize = 6;
             liftCallPost = go.AddComponent<IslandPost>();
             liftCallPost.island = this; liftCallPost.kind = IslandPost.Kind.LiftCall; liftCallPost.local = LiftCallPosition + new Vector3(0f, 1.3f, 0f); liftCallPost.radius = 4.0f;
         }
@@ -338,8 +350,7 @@ namespace PryingEyes.Deserto
             var brass = new Color(0.66f, 0.44f, 0.17f);
             m.Box(new Vector3(-1.9f, 0.7f, 0f), new Vector3(0.34f, 0.1f, 0.1f), brass);
             m.Box(new Vector3(-1.9f, 0.82f, 0f), new Vector3(0.06f, 0.14f, 0.06f), brass);
-            m.emit = 0.46f;
-            m.Box(new Vector3(2.0f, 1.6f, 0f), new Vector3(0.16f, 0.2f, 0.16f), Lamp);
+            m.Lantern(new Vector3(2.0f, 1.43f, 0f), 0.18f, 0.24f, Iron, Lamp);          // hanging from the other end
             var go = LiftObject("Ascensore: maniglia", ropeFootT, Vector3.zero);
             AttachMesh(go.transform, Keep(m.ToMesh("Isola: maniglia dell'ascensore")), ShadowCastingMode.Off);
             liftBellFollow = go.transform;

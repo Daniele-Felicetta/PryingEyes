@@ -25,6 +25,10 @@ namespace PryingEyes.Deserto
         float westT, eastT = 1f, legsT, rampTail, humBlend, liftIdle, homeIdle, hoverToastT, liftHoverAim;
         bool liftHovering;
         DesertLift.Site liftSite;
+        Vector3 liftClearFrom, liftClearTo;
+        /// <summary>For the tests: the strip of sand kept clear under the platform and its ramp (world).</summary>
+        public Vector3 LiftClearFrom => liftClearFrom;
+        public Vector3 LiftClearTo => liftClearTo;
         readonly float[] legLen = new float[4];
         static readonly List<Site> liftSitesNear = new List<Site>();
 
@@ -48,6 +52,7 @@ namespace PryingEyes.Deserto
         public float LiftTargetDrop => liftTarget;
         /// <summary>For the tests: the three places where the lift is used, one of its cables, the tip of its ramp (world), and how far the bottom of a leg is over the sand under it.</summary>
         public IslandPost LiftConsoleSpot => liftConsolePost;
+        public IslandPost LiftConsoleEastSpot => liftConsoleEastPost;
         public IslandPost LiftCallSpot => liftCallPost;
         public IslandPost LiftBellSpot => liftBellPost;
         public LineRenderer LiftCable(int i) => liftCables[i];
@@ -183,6 +188,7 @@ namespace PryingEyes.Deserto
         void LiftLanded()
         {
             liftState = DesertLift.State.Grounded; liftIdle = 0f; raiseAsked = false;
+            LiftClearBikes(railZ, position.y + DesertIsland.DeckY - liftDrop);
             Sfx.At(SoundBank.Creak, LiftDeckWorld, 0.8f, 0.7f, 6f, 120f);
             var from = GameManager.I != null && GameManager.I.player != null ? GameManager.I.player.transform.position : LiftDeckWorld;
             Say("L'ascensore è a terra" + (from.y < position.y - 20f ? ": sali in moto sulla rampa e usa la leva sulla piattaforma." : ": la rampa è giù."));
@@ -289,7 +295,36 @@ namespace PryingEyes.Deserto
             }
             DesertIsland.ToWorld(cx, bestZ, path, out float px, out float pz);
             DesertTerrain.Pins[liftPinKey] = new Vector3(px, plateY, pz);          // the sand under it and its ramp is built, with its collider, even if nobody is near
+            // the sand under the platform and ahead of its ramp is kept clear of rocks and bushes while it is down (KeepSandClear)
+            float rampEnd = DesertLift.PlatformX1 + best.rampLength * Mathf.Cos(DesertLift.RampAngleDeg * Mathf.Deg2Rad) + 3f;
+            DesertIsland.ToWorld(DesertLift.PlatformX0 - 0.5f, bestZ, path, out float ax, out float az);
+            DesertIsland.ToWorld(rampEnd, bestZ, path, out float bx, out float bz);
+            liftClearFrom = new Vector3(ax, plateY, az); liftClearTo = new Vector3(bx, plateY, bz);
+            LiftClearBikes(bestZ, plateY);
             return true;
+        }
+
+        /// <summary>The bikes left on the sand where the platform comes down (under its deck, or where its ramp will lie) are put aside, so that it does not come down through them: looked for when the
+        /// place is chosen and again when it has landed. A bike on its deck rides with it; a bike that somebody rides keeps it up (it hovers).</summary>
+        void LiftClearBikes(float z, float plateY)
+        {
+            float x1 = DesertLift.PlatformX1 + (liftSite.rampLength * Mathf.Cos(DesertLift.RampAngleDeg * Mathf.Deg2Rad)) + 1.2f;
+            int moved = 0;
+            foreach (var b in DesertBike.All)
+            {
+                if (b == null || b.InUse || b.transform.parent == liftPlatformT) continue;
+                Vector3 l = b.transform.position - position;
+                float half = b.Def.IsPlane ? 3.2f : 0.9f;
+                if (l.x < DesertLift.PlatformX0 - half || l.x > x1 + half || Mathf.Abs(l.z - z) > DesertLift.Width * 0.5f + half) continue;
+                if (b.transform.position.y > plateY + 1.5f || b.transform.position.y < plateY - 6f) continue;
+                float side = (moved & 1) == 0 ? 1f : -1f;
+                float aside = DesertLift.Width * 0.5f + half + 1.8f + 2f * (moved / 2);
+                Vector3 at = position + new Vector3(Mathf.Clamp(l.x, DesertLift.PlatformX0, x1), 0f, z + side * aside);
+                at.y = DesertWorld.Height(at.x, at.z) + 0.05f;
+                b.Park(at, b.Heading);
+                moved++;
+            }
+            if (moved > 0) Say(moved == 1 ? "La moto che era dove si posa l'ascensore è stata spostata di lato." : $"{moved} mezzi che erano dove si posa l'ascensore sono stati spostati di lato.");
         }
 
         /// <summary>Does somebody stand on the ground (or anywhere under the deck, up to 'within' metres below it) in the footprint of the platform, grown by 'grow' m? 'drop' is the depth the deck would have (NaN: the one it has).</summary>
@@ -389,7 +424,8 @@ namespace PryingEyes.Deserto
                     if (liftAsked) return "L'ASCENSORE SI STA PREPARANDO…";
                     return Mathf.Abs(railZ - LiftHomeZ) < 0.5f
                         ? "L'ASCENSORE È QUI, AL MOLO EST\nPorta la moto sulla piattaforma, scendi e usa la sua leva"
-                        : "L'ASCENSORE TORNERÀ QUI TRA POCO\nÈ fermo più avanti lungo il bordo est";
+                        : Mathf.Abs(railTargetZ - LiftHomeZ) < 0.5f ? "L'ASCENSORE STA TORNANDO AL MOLO EST…"
+                        : "RICHIAMA L'ASCENSORE\nÈ fermo più avanti lungo il bordo est: torna qui";
                 case DesertLift.State.Grounded:
                     if (raiseAsked) return "L'ASCENSORE STA PER SALIRE…";
                     return RampClear() ? "RICHIAMA L'ASCENSORE\nLa piattaforma è a terra: sale vuota e l'isola riparte" : "L'ASCENSORE È A TERRA\nLa sua rampa non è libera: non può salire";
@@ -399,6 +435,14 @@ namespace PryingEyes.Deserto
 
         public void LiftCallUse()
         {
+            if (liftState == DesertLift.State.Docked && !liftAsked && !SlideOut && Mathf.Abs(railTargetZ - LiftHomeZ) > 0.5f)
+            {
+                // docked, but further along the edge: it runs back to the pedestal now (by itself it would only when nobody is near it)
+                railTargetZ = LiftHomeZ; homeIdle = 0f;
+                Sfx.At(SoundBank.Doors, LiftCallPosition + position, 0.7f, 1.2f, 6f, 90f);
+                Say("Richiami l'ascensore: la piattaforma corre di nuovo al molo est.");
+                return;
+            }
             if (liftState != DesertLift.State.Grounded) { Say(LiftCallPrompt().Replace("\n", ": ")); return; }
             string no = LiftRequestRaise();
             if (no != null) { Sfx.UI(SoundBank.BookNo, 0.6f); Say(no); return; }
@@ -478,6 +522,17 @@ namespace PryingEyes.Deserto
         }
 
         // ------------------------------------------------------------------ for the tests
+        /// <summary>For the tests: the platform, docked and at rest, is put at once somewhere else along its rail (as if it had come up there, where the sand was good). False where it cannot be put.</summary>
+        public bool TestRailTo(float z)
+        {
+            if (liftState != DesertLift.State.Docked || liftAsked || !DesertLift.Parkable(z)) return false;
+            railTargetZ = z; railSpeed = 0f; homeIdle = 0f;
+            MovePlatform(0f, z);
+            PoseLift(); DrawCables();
+            Physics.SyncTransforms();
+            return true;
+        }
+
         /// <summary>For the tests: the platform goes down at once and lands where the lift would land it (the island must be still): the same planning, no travel. Null when it is down; the reason otherwise.</summary>
         public string TestLandNow()
         {

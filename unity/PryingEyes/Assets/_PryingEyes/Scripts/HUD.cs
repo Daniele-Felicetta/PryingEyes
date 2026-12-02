@@ -137,8 +137,9 @@ namespace PryingEyes
             waveText = MakeText("Wave", new Vector2(0, 1), new Vector2(65, -38), new Vector2(120, 34), 28, TextAnchor.UpperLeft, "I", Ink, FontStyle.Bold);
             waveText.font = Serif();
             enemiesText = MakeText("Enemies", new Vector2(0, 1), new Vector2(190, -46), new Vector2(240, 20), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
-            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(28, -76), new Vector2(520, 36), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
-            objectiveSub = MakeText("ObjectiveSub", new Vector2(0, 1), new Vector2(28, -97), new Vector2(640, 20), 13, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            // The first line stops before the label of the guide arrow (top centre) and wraps if it says a lot; the second goes under it, wherever it ends (LayoutObjective).
+            objectiveText = MakeText("Objective", new Vector2(0, 1), new Vector2(28, ObjectiveTop), new Vector2(500, ObjectiveHeadMax), 14, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            objectiveSub = MakeText("ObjectiveSub", new Vector2(0, 1), new Vector2(28, ObjectiveTop - 21f), new Vector2(640, 20), 13, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
             // I punti accanto al medaglione (il round rosso sta sopra, HUD.Round.cs); la vita e' nel medaglione (HUD.Corners.cs).
             scoreText = MakeText("Score", Vector2.zero, new Vector2(200, 44), new Vector2(260, 36), 28, TextAnchor.LowerLeft, "0", Ink, FontStyle.Bold);
             MakeText("ScoreLabel", Vector2.zero, new Vector2(202, 82), new Vector2(200, 14), 10, TextAnchor.LowerLeft, "PUNTI", Dim, FontStyle.Bold);

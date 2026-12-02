@@ -58,7 +58,8 @@ index of the weapon in `WeaponDefs.All` (-1 for none), seconds since the last sh
   `SurvivorLight.BodyMask(slot)` is `Arma` plus the slot's `Corpo` bit (`4u << slot`); `TorchMask(slot)` is every torch bit but the slot's own. A torch lights the other players' bodies, never the
   player's own weapon from a few centimetres. `Torch` applies it to its beam and spill each frame, and the beam of a partner too.
   `FillMask(slot)` is the slot's bit alone: the [third-person view](third-person.md) uses it for a weak light that lights only the player's
-  own survivor.
+  own survivor. A lamp meant for people uses `Stealth.SetLightLayers(light, 3u)`; so does the sun of [the desert](the-desert.md) (`DesertSky`) since 2 December 2026: before, it lit the world alone, and
+  in full day every survivor's body and the weapon and hands in the first person were lit by the sky only and came out black.
 
 ## How they are made (`modelli/personaggi/`)
 

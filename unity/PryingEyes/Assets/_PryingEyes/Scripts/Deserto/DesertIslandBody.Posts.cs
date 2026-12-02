@@ -46,8 +46,8 @@ namespace PryingEyes.Deserto
             if (special != null) return special;
             var c = NextCost;
             if (men == 0) return "Isola ferma · campana al molo (a sud): assolda un uomo, " + c.points + " punti + " + Risorse.Testo(Materials(c));
-            string tail = men >= Max ? "tutti gli uomini alle corde" : "campana: un altro uomo";
-            return StatusText() + "  ·  " + tail + "  ·  leva: ferma";
+            string bell = men >= Max ? "" : "  ·  campana: un altro uomo";          // with every man hired the line already says how many pull
+            return StatusText() + bell + (halted ? "  ·  leva: riparte" : "  ·  leva: ferma");
         }
 
         /// <summary>The line of the objective for someone who is on the sand (the second line of the text on the screen): the way up, or what the lift or the slide are doing.</summary>
@@ -56,6 +56,9 @@ namespace PryingEyes.Deserto
             string special = LiftOneLiner(from, false) ?? SlideOneLiner(from, false);
             return special ?? "La corda dell'isola pende dal molo: agganciati e ti tira su  ·  moto: maniglia dell'ascensore";
         }
+
+        /// <summary>The posts of the island that a rider uses from the saddle (the levers, the bells): all but the climbing rope, which one climbs on foot.</summary>
+        public static bool UsableFromSaddle(IInteract it) => it is IslandPost post && post.kind != IslandPost.Kind.Rope;
 
         void BuildPosts()
         {
@@ -85,10 +88,9 @@ namespace PryingEyes.Deserto
             m.Box(new Vector3(BoardX, 1.9f, 0f), new Vector3(2.8f, 1.5f, 0.07f), new Color(0.17f, 0.11f, 0.07f));
             m.Box(new Vector3(BoardX, 1.9f, -0.03f), new Vector3(2.9f, 1.6f, 0.03f), Timber);
             m.surf = IslandMesh.Smooth;
-            m.emit = 0.46f;
-            m.Box(new Vector3(BoardX, 2.95f, 0.05f), new Vector3(0.3f, 0.34f, 0.3f), Lamp);
-            m.emit = 0f;
-            m.Box(new Vector3(BoardX, 3.14f, 0.05f), new Vector3(0.05f, 0.14f, 0.05f), Iron);
+            m.Beam(new Vector3(BoardX, 3.16f, 0f), new Vector3(BoardX, 3.16f, 0.16f), 0.045f, 0.045f, Iron);          // the arm the lantern hangs from
+            m.Box(new Vector3(BoardX, 3.1f, 0.14f), new Vector3(0.02f, 0.1f, 0.02f), Iron);
+            m.Lantern(new Vector3(BoardX, 2.76f, 0.14f), 0.26f, 0.3f, Iron, Lamp);
             AttachMesh(hire.transform, m.ToMesh("Isola: campana"), ShadowCastingMode.On);
             hireBoard = DesertGarageSite.WorldText(hire.transform, "Cartello degli uomini", new Vector3(BoardX, 1.9f, 0.045f), Quaternion.Euler(0f, 180f, 0f), new Vector2(2.7f, 1.4f), HireBoardText(), 30, new Color(0.95f, 0.86f, 0.62f));
             hireBoard.alignment = TextAnchor.MiddleLeft;
@@ -140,7 +142,7 @@ namespace PryingEyes.Deserto
             var arm = new IslandMesh { surf = IslandMesh.Organic };
             arm.Beam(new Vector3(0f, 0f, 0f), new Vector3(0f, 1.3f, 0f), 0.1f, 0.1f, Timber);
             arm.surf = IslandMesh.Smooth;
-            arm.Box(new Vector3(0f, 1.36f, 0f), new Vector3(0.2f, 0.2f, 0.2f), Iron);
+            arm.Knob(new Vector3(0f, 1.36f, 0f), 0.11f, Iron);
             AttachMesh(leverPivot, arm.ToMesh("Isola: leva"), ShadowCastingMode.On);
             leverPivot.localRotation = Quaternion.Euler(leverAngle, 0f, 0f);
             haltPost = halt.AddComponent<IslandPost>();
@@ -194,10 +196,10 @@ namespace PryingEyes.Deserto
     }
 
     /// <summary>One thing of the island that is used with F: <see cref="Kind.Hire"/> the bell, <see cref="Kind.Halt"/> the lever, <see cref="Kind.Rope"/> the climbing rope (wherever one looks at it: it is
-    /// the point of the rope that is nearest to the eye).</summary>
+    /// the point of the rope that is nearest to the eye), the consoles, call and handle of the lift, the lever of the slide, and <see cref="Kind.Recall"/> the bell by the hangar that calls the vehicles home.</summary>
     public sealed class IslandPost : MonoBehaviour, IInteract
     {
-        public enum Kind { Hire, Halt, Rope, LiftConsole, LiftCall, LiftBell, SlideLever }
+        public enum Kind { Hire, Halt, Rope, LiftConsole, LiftCall, LiftBell, SlideLever, Recall }
 
         public DesertIslandBody island;
         public Kind kind;
@@ -265,6 +267,7 @@ namespace PryingEyes.Deserto
                     case Kind.LiftCall: return island.LiftCallPrompt();
                     case Kind.LiftBell: return island.LiftBellPrompt(Me != null ? Me.transform.position : transform.position);
                     case Kind.SlideLever: return island.SlideLeverPrompt();
+                    case Kind.Recall: return island.RecallPrompt(Me);
                     default:
                     {
                         var p = Me;
@@ -314,6 +317,7 @@ namespace PryingEyes.Deserto
                 case Kind.LiftCall: island.LiftCallUse(); break;
                 case Kind.LiftBell: island.LiftBellUse(); break;
                 case Kind.SlideLever: island.SlideLeverUse(); break;
+                case Kind.Recall: island.RecallUse(Me); break;
                 default:
                 {
                     var p = Me;

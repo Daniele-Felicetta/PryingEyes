@@ -13,7 +13,10 @@ Shader "PryingEyes/DesertProp"
     // _DetailScale 1 is the grain of a stone; a smaller value stretches the grain (the patches, the fine grain, the layers and the distance at which the fine grain fades) so that a cliff of
     // a hundred metres has patches of a few metres. _Paving 1 turns the vertex alpha from the wind into the amount of paving (1: slabs, 0: bare rock or turf) on the faces that look up.
     // _FogFloor is the least that the low fog keeps of itself high above the camera (0.45 for the things of the desert) and _FogMul multiplies what is left (1): the island, 200 m up, hangs above
-    // the dust and takes much less. _Bounce lights the faces that look down with the light of the sand under them (0: none): from under it the island is a black mass otherwise, and the sun cannot reach it.
+    // the dust and takes much less. _Bounce lights the faces that look down with the light of the sand under them (0: none), more those turned to the side of the sun: from under it the island is a black
+    // mass otherwise, the sun cannot reach it, and with the same light from every side its shape would not show.
+    // _Cliff draws, per pixel, beds a hand to a metre thick (long and thin, bent by noise) and upright cracks on the faces that do not look up: the layers of a cliff stay crisp from far away.
+    // _NightGlow above 0 makes the light of its own (uv0.x) shine only at night (_DSNight) and that many times as strong: the glass of a lantern, dull amber by day.
     Properties
     {
         _Smooth ("Levigatezza", Range(0, 1)) = 0.12
@@ -23,6 +26,8 @@ Shader "PryingEyes/DesertProp"
         _FogFloor ("Nebbia minima in quota (0.45 le cose del deserto)", Range(0, 1)) = 0.45
         _FogMul ("Moltiplicatore della nebbia (1 le cose del deserto)", Range(0, 1)) = 1
         _Bounce ("Rimbalzo della sabbia sulle facce rivolte in basso (0 nessuno)", Range(0, 1)) = 0
+        _Cliff ("Parete di roccia: strati e fessure disegnati per pixel (la roccia dell'isola)", Range(0, 1)) = 0
+        _NightGlow ("Luce propria solo di notte (0: sempre; oltre 0 il suo moltiplicatore di notte)", Range(0, 8)) = 0
     }
     SubShader
     {
@@ -68,6 +73,8 @@ Shader "PryingEyes/DesertProp"
                 half _FogFloor;
                 half _FogMul;
                 half _Bounce;
+                half _Cliff;
+                half _NightGlow;
             CBUFFER_END
 
             float _DSWind;      // 0..1: il vento (le raffiche piegano i cespugli); lo scrive DesertSky
@@ -217,6 +224,7 @@ Shader "PryingEyes/DesertProp"
                 output.surf = input.uv.y;
                 output.pave = input.color.a * pavingOn;
                 output.emit = emitK * lerp(1.0, 2.2 + 0.9 * flick, flame) * lerp(1.0, _DSNight, flame);
+                if (_NightGlow > 0.001) output.emit *= _DSNight * _NightGlow * (0.96 + 0.04 * flick);
                 OUTPUT_SH4(posWS, output.normalWS.xyz, GetWorldSpaceNormalizeViewDir(posWS), output.vertexSH, output.probeOcclusion);
             #ifdef _ADDITIONAL_LIGHTS_VERTEX
                 output.fogFactorAndVertexLight = half4(fogFactor, vertexLight);
@@ -285,6 +293,22 @@ Shader "PryingEyes/DesertProp"
                 }
                 float3 gS = big.xyz * 0.5 + fine.xyz * 0.16 * fadeNear;
                 float3 NS = normalize(N - 0.30 * (gS - dot(gS, N) * N));
+                // the cliff of the island: beds that run round it, a few tens of centimetres to a metre thick, and upright cracks; on what does not look up (not on the paved deck and its earth)
+                float bedPixel = fwidth(q.y);
+                if (_Cliff > 0.001)          // a uniform branch, like the paving
+                {
+                    float4 bend = FbmD(q * float3(0.09, 0.06, 0.09) + 3.7);
+                    float yb = q.y + (bend.w / 0.875 - 0.5) * 3.0;
+                    float4 beds = FbmD(float3(q.x * 0.03, yb * 1.15, q.z * 0.03) + 11.3);
+                    float keep = saturate(1.5 - bedPixel * 1.6);          // a bed thinner than a pixel would shimmer
+                    float bedShade = lerp(0.68, 1.30, smoothstep(0.30, 0.70, beds.w / 0.875));
+                    float4 crack = FbmD(float3(q.x * 0.42, yb * 0.06, q.z * 0.42) + 23.1);
+                    float crackLine = (1.0 - smoothstep(0.0, 0.034, abs(crack.w / 0.875 - 0.5))) * saturate(1.4 - pixelSize * 1.5);
+                    float cliff = (1.0 - smoothstep(0.55, 0.88, N.y)) * stoneW * _Cliff;
+                    stoneAlb *= lerp(1.0, lerp(1.0, bedShade, keep) * (1.0 - 0.45 * crackLine), cliff);
+                    float3 gB = float3(beds.x * 0.03, beds.y * 1.15, beds.z * 0.03) * 0.11 * keep * cliff;
+                    NS = normalize(NS - (gB - dot(gB, NS) * NS));
+                }
 
                 // organico (legno, piante, tela): venature lungo l'altezza
                 float4 streak = FbmD(float3(q.x * 9.0, q.y * 1.5, q.z * 9.0) + off);
@@ -363,10 +387,11 @@ Shader "PryingEyes/DesertProp"
             #endif
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
-                if (_Bounce > 0.001)          // a uniform branch: the light of the sunlit sand, on the faces that look down
+                if (_Bounce > 0.001)          // a uniform branch: the light of the sunlit sand, on the faces that look down, more on those turned to the side of the sun
                 {
                     Light bounceLight = GetMainLight();
-                    color.rgb += albedo * bounceLight.color * (_Bounce * saturate(-Nd.y));
+                    float3 fromSand = normalize(float3(bounceLight.direction.x, -0.6, bounceLight.direction.z));
+                    color.rgb += albedo * bounceLight.color * (_Bounce * (0.45 * saturate(-Nd.y) + 0.75 * saturate(dot(Nd, fromSand))));
                 }
                 color.rgb *= CloudShade(P.xz);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord * HeightFog(P));

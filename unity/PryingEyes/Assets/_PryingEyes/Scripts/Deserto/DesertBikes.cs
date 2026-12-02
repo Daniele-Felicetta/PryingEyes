@@ -88,18 +88,31 @@ namespace PryingEyes.Deserto
 
         static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
 
-        /// <summary>Un giocatore e' rinato alla scalinata: le sue moto che nessuno guida e non sono gia' a casa tornano nella loro piazzola (lasciate lontano non gli servirebbero piu', e tornare a piedi a
-        /// prenderle dopo una morte non e' quello che si voleva da una moto). Quelle degli altri posti restano dove sono.</summary>
+        /// <summary>Le moto di un giocatore che nessuno guida e non sono gia' a casa tornano nella loro piazzola: quando rinasce alla scalinata (lasciate lontano non gli servirebbero piu', e tornare a piedi a
+        /// prenderle dopo una morte non e' quello che si voleva da una moto) e quando suona il campanello dell'hangar sull'isola. Quelle degli altri posti restano dove sono.</summary>
         public static void ReturnHome(PlayerController p)
         {
             if (p == null || DesertBike.All.Count == 0) return;
             int slot = SlotOf(p);
+            foreach (var b in DesertBike.All) if (Strayed(b, slot)) b.Park(b.home, b.homeHeading);
+        }
+
+        /// <summary>Quante moto e quanti aerei di un giocatore <see cref="ReturnHome"/> riporterebbe a casa adesso.</summary>
+        public static void CountStrayed(PlayerController p, out int bikes, out int planes)
+        {
+            bikes = planes = 0;
+            if (p == null) return;
+            int slot = SlotOf(p);
             foreach (var b in DesertBike.All)
-            {
-                if (b == null || b.puppet || b.rider != null || b.slot != slot) continue;
-                Vector3 d = b.transform.position - b.home; d.y = 0f;
-                if (d.sqrMagnitude > 1f) b.Park(b.home, b.homeHeading);
-            }
+                if (Strayed(b, slot)) { if (b.Def.IsPlane) planes++; else bikes++; }
+        }
+
+        /// <summary>Di quello slot, non un pupazzo, senza nessuno in sella e a piu' di un metro (in pianta) dalla sua piazzola.</summary>
+        static bool Strayed(DesertBike b, int slot)
+        {
+            if (b == null || b.puppet || b.rider != null || b.slot != slot) return false;
+            Vector3 d = b.transform.position - b.home; d.y = 0f;
+            return d.sqrMagnitude > 1f;
         }
 
         /// <summary>Lo slot di un giocatore: il suo posto nello schermo condiviso, lo slot della cooperativa, 0 da soli (-1 se e' un giocatore che non siede a nessun posto).</summary>

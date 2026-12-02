@@ -315,6 +315,7 @@ namespace PryingEyes.Deserto
             if (Explicit("hangar")) yield return Phase("hangar e pista", HangarCheck());
             if (Explicit("ascensore")) yield return Phase("ascensore", LiftCheck());
             if (Explicit("scivolo")) yield return Phase("scivolo", SlideCheck());
+            if (Explicit("vedute")) yield return Phase("vedute", Views());
             if (Wants("notte")) yield return Phase("notte", Night());
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());

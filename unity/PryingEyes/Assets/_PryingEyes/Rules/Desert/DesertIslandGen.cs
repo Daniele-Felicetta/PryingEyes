@@ -1,26 +1,42 @@
 using System;
+using System.Collections.Generic;
 
 namespace PryingEyes.Deserto
 {
-    /// <summary>The body of the flying island (no Unity, checked by <c>tools/desertlab</c>): a flat deck with the outline of <see cref="DesertIsland.RoundedBox"/>, a sheer lip of rock under its
-    /// edge and an underside that narrows to a tip <see cref="DesertIsland.Thickness"/> metres under the deck, rough with the noise of the world's seed. Everything is in the island frame
-    /// (metres, the church floor at y = 0, the deck at <see cref="DesertIsland.DeckY"/>).
+    /// <summary>The body of the flying island (no Unity, checked by <c>tools/desertlab</c>): a flat deck with the outline of <see cref="DesertIsland.RoundedBox"/>, a broken lip of rock under its
+    /// edge and an underside like a mountain turned upside down: thin near the edge, with a few great masses hanging from it down to the tip <see cref="DesertIsland.Thickness"/> metres under the
+    /// deck, rough with the noise of the world's seed, broken into the ledges of its layers (<see cref="Layer"/>) and hung with spurs and teeth of rock. The hollows are shaded darker in the colours
+    /// of the vertices, since the light under the island comes from everywhere and would not show them. Everything is in the island frame (metres, the church floor at y = 0, the deck at
+    /// <see cref="DesertIsland.DeckY"/>).
     ///
     /// The mesh is built in rings round the middle of the plateau, from the outline to the tip: the deck (flat, with a few rings to hold the colours of the moss and the paving), the lip (a wall
-    /// with hard edges) and the underside. The same arrays are the visible rock and its collider, so that what the eye takes for ground is ground.</summary>
+    /// with hard edges) and the underside; after them the spurs, each a closed solid sunk into the rock. The same arrays are the visible rock and its collider, so that what the eye takes for
+    /// ground is ground (and a plane that flies under the island hits what it sees).</summary>
     public static class DesertIslandGen
     {
         /// <summary>The number of segments round the plateau.</summary>
-        public const int Around = 128;
-        /// <summary>The height of the sheer wall under the edge of the deck (m).</summary>
+        public const int Around = 256;
+        /// <summary>The height of the wall under the edge of the deck where it is lowest (m); in places it comes down to <see cref="LipDeepest"/>.</summary>
         public const float Lip = 5f;
-        /// <summary>How far the lip tapers in under the deck (a fraction of the outline): the rock does not hang straight down but gathers at once.</summary>
+        public const float LipDeepest = 11f;
+        /// <summary>How far the lip tapers in under the deck at the least (a fraction of the outline): the rock does not hang straight down but gathers at once.</summary>
         const float LipTuck = 0.012f;
+        /// <summary>How deep the middle of the island would be without its hanging masses (m): the masses stand out of this shallow body.</summary>
+        const float BodyDeep = 25f;
+        /// <summary>The height of one layer of the rock (m): under each hard layer a ledge, under each soft one a steep face.</summary>
+        public const float Layer = 3.6f;
 
         /// <summary>The fractions of the way from the middle to the outline at which the deck has a ring of vertices (the middle itself is one more vertex).</summary>
         static readonly float[] DeckU = { 0.38f, 0.62f, 0.80f, 0.91f, 0.965f, 1f };
-        /// <summary>The same for the underside, from the outline in to the tip (the tip is one more vertex).</summary>
-        static readonly float[] UnderU = { 1f, 0.955f, 0.905f, 0.85f, 0.79f, 0.73f, 0.67f, 0.61f, 0.55f, 0.49f, 0.43f, 0.37f, 0.31f, 0.25f, 0.19f, 0.13f, 0.08f, 0.04f };
+        /// <summary>The same for the underside, from the outline in to the tip (the tip is one more vertex): close enough to each other (about a metre of depth) to hold the ledges.</summary>
+        static readonly float[] UnderU = Rings(1f, 0.03f, 60);
+
+        static float[] Rings(float from, float to, int count)
+        {
+            var u = new float[count];
+            for (int i = 0; i < count; i++) u[i] = from + (to - from) * i / (count - 1);
+            return u;
+        }
 
         public static int DeckRings => DeckU.Length;
         public static int UnderRings => UnderU.Length;
@@ -41,7 +57,7 @@ namespace PryingEyes.Deserto
         }
 
         /// <summary>How far under the deck the rock reaches at the point (x, z) of the plateau (m, positive): the lip at the outline, the full thickness at the tip, between them a bowl
-        /// that is rough with noise (and smooth at both ends, so that the tip is exactly the lowest point and the lip is clean).</summary>
+        /// that is rough with noise and broken into ledges (and smooth at both ends, so that the tip is exactly the lowest point and the lip is clean).</summary>
         public static float Depth(float x, float z, int seed)
         {
             float cx = DesertIsland.PlateauCentreX, cz = DesertIsland.PlateauCentreZ;
@@ -55,20 +71,83 @@ namespace PryingEyes.Deserto
         /// <summary>The same for a point given by its fraction u of the way to the outline (0 the tip, 1 the outline).</summary>
         public static float Depth(float x, float z, float u, int seed)
         {
+            float d = Bowl(x, z, u, seed, out float window);
+            d = Ledges(x, z, d, window, seed);
+            return Math.Max(Lip, Math.Min(DesertIsland.Thickness, d));
+        }
+
+        /// <summary>The rock before its ledges are cut, and how far from both ends of it the point is (0 at the lip and at the tip, 1 half way).</summary>
+        static float Bowl(float x, float z, float u, int seed, out float window)
+        {
             float t = 1f - Math.Max(0f, Math.Min(1f, u));
-            float body = (DesertIsland.Thickness - Lip) * (float)Math.Pow(t, 0.78);
+            float theta = (float)Math.Atan2(z - DesertIsland.PlateauCentreZ, x - DesertIsland.PlateauCentreX);
+            float lip = DesertNoise.Lerp(Lip, LipAt(theta, seed), DesertNoise.Smooth(0.55f, 1f, u));
+            float body = Keels(x, z, u, lip + (BodyDeep - lip) * (float)Math.Pow(t, 0.85), seed);
             float rough = (DesertNoise.Fbm(x * 0.055f + 11f, z * 0.055f - 7f, seed + 5, 4) - 0.5f) * 2f;      // -1..1
             float ridges = (DesertNoise.Fbm(x * 0.17f - 3f, z * 0.17f + 19f, seed + 9, 2) - 0.5f) * 2f;
-            // a few long tongues of rock that hang lower than the bowl round them: from far away they are what makes the underside look like rock and not like a dish
-            float spur = Math.Max(0f, DesertNoise.Fbm(x * 0.038f + 31f, z * 0.038f - 17f, seed + 13, 3) - 0.54f);
-            float window = 4f * t * (1f - t);                                                                   // 0 at the lip and at the tip, 1 half way
-            // a tongue never reaches further than 60% of what is left between the bowl and the full thickness: the tip stays the one lowest point of the rock, and the rock beside it keeps
+            // sharp ribs of rock a few metres wide: along them the surface hangs lower, between them it is hollow
+            float rib = 1f - Math.Min(1f, Math.Abs(DesertNoise.Fbm(x * 0.11f - 8f, z * 0.11f + 5f, seed + 69, 2) - 0.5f) * 5f);
+            window = 4f * t * (1f - t);
+            // nothing reaches further than 60% of what is left between the rock and the full thickness: the tip stays the one lowest point of the rock, and the rock beside it keeps
             // its distance from whatever stands under the island (the same margin that ISLAND_FLIES_OVER_EVERYTHING measures)
-            // (the relief was drawn for a rock 74 m thick: it scales with the thickness, so that a lower island is as lumpy as the first one)
-            float scale = DesertIsland.Thickness / 74f;
-            float extra = Math.Min(window * scale * (rough * 17f + ridges * 5.5f + spur * spur * 600f), 0.6f * (DesertIsland.Thickness - Lip - body));
-            float d = Lip + body + extra;
-            return Math.Max(Lip, Math.Min(DesertIsland.Thickness, d));
+            float extra = Math.Min(window * (rough * 6.5f + ridges * 2.6f + (rib * rib - 0.4f) * 3.2f), 0.6f * (DesertIsland.Thickness - body));
+            return body + extra;
+        }
+
+        /// <summary>How deep the wall under the edge comes at the angle theta (m, <see cref="Lip"/>..<see cref="LipDeepest"/>): buttresses and notches, so that the outline seen from the sand is
+        /// ragged and not a pill.</summary>
+        static float LipAt(float theta, int seed)
+        {
+            float c = (float)Math.Cos(theta), s = (float)Math.Sin(theta);
+            float wide = DesertNoise.Fbm(c * 6.1f + 41f, s * 6.1f - 12f, seed + 63, 3), narrow = DesertNoise.Fbm(c * 19f - 5f, s * 19f + 9f, seed + 67, 2);
+            return Math.Max(Lip, Math.Min(LipDeepest, Lip + (wide - 0.40f) * 17f + (narrow - 0.5f) * 5f));
+        }
+
+        // the great masses that hang under the island: where (metres from the middle of the plateau), how deep at their point and how wide they are. The first is the tip itself; the others are round
+        // it, nearer the south and the sides, where one sees them from the sand on the way to the rope
+        static readonly float[] KeelX = { 0f, -4f, 29f, -31f, 5f, 26f, -28f };
+        static readonly float[] KeelZ = { 0f, -35f, 10f, 16f, 40f, -27f, -22f };
+        static readonly float[] KeelDeep = { DesertIsland.Thickness, 37f, 39f, 35f, 32f, 30f, 27f };
+        static readonly float[] KeelWide = { 33f, 20f, 22f, 19f, 18f, 14f, 13f };
+
+        /// <summary>The depth at a point where the body of the island would be <paramref name="below"/> m deep, with the hanging masses: each a cone of rock with ridges and gullies that run down to its
+        /// point (its reach changes with the direction round it) and its flanks bent by noise. They fade out towards the outline (<paramref name="u"/> near 1), where the lip is.</summary>
+        static float Keels(float x, float z, float u, float below, int seed)
+        {
+            float inner = 1f - DesertNoise.Smooth(0.80f, 0.97f, u);
+            if (inner <= 0f) return below;
+            float dx = x - DesertIsland.PlateauCentreX, dz = z - DesertIsland.PlateauCentreZ;
+            float bent = (DesertNoise.Fbm(x * 0.085f + 15f, z * 0.085f - 23f, seed + 59, 3) - 0.5f) * 9f;
+            float best = below;
+            for (int k = 0; k < KeelX.Length; k++)
+            {
+                float jx = k == 0 ? 0f : (DesertNoise.Hash01(k, 1, seed + 77) - 0.5f) * 8f, jz = k == 0 ? 0f : (DesertNoise.Hash01(k, 2, seed + 77) - 0.5f) * 8f;
+                float ox = dx - KeelX[k] - jx, oz = dz - KeelZ[k] - jz;
+                float d = (float)Math.Sqrt(ox * ox + oz * oz);
+                if (d >= KeelWide[k] * 2f) continue;
+                float c = d > 1e-3f ? ox / d : 1f, s = d > 1e-3f ? oz / d : 0f;
+                float lobes = (DesertNoise.Fbm(c * 2.3f + k * 9.1f, s * 2.3f - k * 4.7f, seed + 81, 2) - 0.5f) * 1.5f;
+                d = Math.Max(0f, d * (1f + Math.Max(-0.42f, Math.Min(0.6f, lobes))) + bent * Math.Min(1f, d / 8f));          // nothing moves at the point itself: the tip is exactly the lowest point
+                float p = 1f - d / KeelWide[k];
+                if (p <= 0f) continue;
+                float deep = DesertNoise.Lerp(below, KeelDeep[k], (float)Math.Pow(p, 1.15) * inner);
+                if (deep > best) best = deep;
+            }
+            return best;
+        }
+
+        /// <summary>Which layer a depth belongs to at a point of the plan, and where in it (the whole part and the fraction): the layers are bent by noise, so that they wander round the island.</summary>
+        static float LayerPhase(float x, float z, float depth, int seed) => (depth + (DesertNoise.Fbm(x * 0.045f - 21f, z * 0.045f + 8f, seed + 51, 3) - 0.5f) * 7f) / Layer;
+
+        /// <summary>The bowl eroded into ledges: flat shelves under the hard layers and steep faces between them (from 0.55 to 0.92 of each layer), sharper in some places than in others. It never
+        /// goes more than a few tenths of a metre below the bowl and leaves the lip and the tip as they were.</summary>
+        static float Ledges(float x, float z, float depth, float window, int seed)
+        {
+            float amount = DesertNoise.Smooth(0.30f, 0.60f, DesertNoise.Fbm(x * 0.028f + 40f, z * 0.028f + 3f, seed + 53, 2)) * Math.Min(1f, window * 2.4f);
+            if (amount <= 0f) return depth;
+            float phase = LayerPhase(x, z, depth, seed), f = phase - (float)Math.Floor(phase);
+            float stepped = depth + (DesertNoise.Smooth(0.55f, 0.92f, f) - f) * Layer;
+            return DesertNoise.Lerp(depth, stepped, amount);
         }
 
         /// <summary>How much the rock is drawn in at the angle theta and the fraction u of the way to the outline (1: not at all; never less than 0.88). It changes slowly round the island and from one ring
@@ -85,6 +164,28 @@ namespace PryingEyes.Deserto
         /// outline is the deck itself.</summary>
         public static float UndersideY(float x, float z, int seed) => DesertIsland.DeckY - Depth(x, z, seed);
 
+        /// <summary>A point of the surface of the underside, given by the angle round the middle and the fraction of the way to the outline: where the mesh has it (drawn in by the tuck).</summary>
+        public static void UnderPoint(float theta, float u, int seed, out float x, out float depth, out float z)
+        {
+            float k = EdgeRadius(theta) * u * (u >= 1f ? 1f : Tuck(theta, u, seed));
+            x = DesertIsland.PlateauCentreX + (float)Math.Cos(theta) * k;
+            z = DesertIsland.PlateauCentreZ + (float)Math.Sin(theta) * k;
+            depth = Depth(x, z, u, seed);
+        }
+
+        /// <summary>How far under the deck the surface of the mesh is at a point of the plan (<see cref="Depth(float, float, int)"/> as the mesh has it, drawn in by the tuck: never deeper than it).</summary>
+        public static float SurfaceDepth(float x, float z, int seed)
+        {
+            float dx = x - DesertIsland.PlateauCentreX, dz = z - DesertIsland.PlateauCentreZ;
+            float r = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (r < 0.001f) return DesertIsland.Thickness;
+            float theta = (float)Math.Atan2(dz, dx), want = r / EdgeRadius(theta);
+            if (want >= 1f) return LipAt(theta, seed);
+            float u = want;
+            for (int i = 0; i < 6; i++) u = Math.Min(1f, want / Tuck(theta, u, seed));
+            return Depth(x, z, u, seed);
+        }
+
         // ------------------------------------------------------------------ the mesh
         /// <summary>The body as flat arrays (so that this file needs no Unity): positions in metres, a colour for every vertex, and the triangles (front faces are clockwise, as in Unity).</summary>
         public sealed class Body
@@ -94,98 +195,319 @@ namespace PryingEyes.Deserto
             /// <summary>The amount of paving at every vertex (0 bare rock or turf, 1 paving): the shader draws slabs where it is above one half and the face looks up.</summary>
             public float[] a;
             public int[] tris;
-            /// <summary>The first triangle of the lip and of the underside (the deck comes first).</summary>
-            public int lipFirst, underFirst;
+            /// <summary>The first triangle of the lip, of the underside (the deck comes first) and of the spurs.</summary>
+            public int lipFirst, underFirst, cragFirst;
+            /// <summary>The lowest point of each spur (island frame).</summary>
+            public float[] tipX, tipY, tipZ;
             public int VertexCount => x.Length;
             public int TriangleCount => tris.Length / 3;
             /// <summary>The lowest point of the body (m, island frame).</summary>
             public float LowestY { get { float m = float.MaxValue; for (int i = 0; i < y.Length; i++) m = Math.Min(m, y[i]); return m; } }
         }
 
+        /// <summary>The arrays of a body while it is made.</summary>
+        sealed class Make
+        {
+            public readonly List<float> x = new List<float>(), y = new List<float>(), z = new List<float>(), r = new List<float>(), g = new List<float>(), b = new List<float>(), a = new List<float>();
+            public readonly List<int> t = new List<int>();
+            public int Vert(float px, float py, float pz, float cr, float cg, float cb, float pave = 0f) { x.Add(px); y.Add(py); z.Add(pz); r.Add(cr); g.Add(cg); b.Add(cb); a.Add(pave); return x.Count - 1; }
+            public void Tri(int p, int q, int s) { t.Add(p); t.Add(q); t.Add(s); }
+        }
+
         public static Body Build(int seed)
         {
             int A = Around, nd = DeckU.Length, nu = UnderU.Length;
-            // vertices: deck middle, deck rings, lip top ring, lip bottom ring, underside rings, tip
-            int vDeckMid = 0, vDeck = 1, vLipTop = vDeck + nd * A, vLipBot = vLipTop + A, vUnder = vLipBot + A, vTip = vUnder + nu * A, total = vTip + 1;
-            var b = new Body { x = new float[total], y = new float[total], z = new float[total], r = new float[total], g = new float[total], b = new float[total], a = new float[total] };
+            // vertices: deck middle, deck rings, lip top, middle and bottom rings, underside rings, tip, then the spurs
+            int vDeckMid = 0, vDeck = 1, vLipTop = vDeck + nd * A, vLipMid = vLipTop + A, vLipBot = vLipMid + A, vUnder = vLipBot + A, vTip = vUnder + nu * A;
+            var m = new Make();
             float cx = DesertIsland.PlateauCentreX, cz = DesertIsland.PlateauCentreZ;
             var edge = new float[A];
             for (int i = 0; i < A; i++) edge[i] = EdgeRadius(i * 2f * (float)Math.PI / A);
-
-            void Put(int v, float x, float y, float z, float cr, float cg, float cb, float pave = 0f) { b.x[v] = x; b.y[v] = y; b.z[v] = z; b.r[v] = cr; b.g[v] = cg; b.b[v] = cb; b.a[v] = pave; }
             float deckY = DesertIsland.DeckY;
 
-            // the deck: paving round the cathedral, moss and turf towards the edge
-            Put(vDeckMid, cx, deckY, cz, 0.36f, 0.33f, 0.28f, 1f);
+            // the deck: paving round the cathedral, dry earth and turf towards the edge
+            m.Vert(cx, deckY, cz, 0.36f, 0.33f, 0.28f, 1f);
             for (int j = 0; j < nd; j++)
                 for (int i = 0; i < A; i++)
                 {
                     float th = i * 2f * (float)Math.PI / A, u = DeckU[j];
                     float x = cx + (float)Math.Cos(th) * edge[i] * u, z = cz + (float)Math.Sin(th) * edge[i] * u;
                     DeckColour(x, z, u, seed, out float cr, out float cg, out float cb, out float pv);
-                    Put(vDeck + j * A + i, x, deckY, z, cr, cg, cb, pv);
+                    m.Vert(x, deckY, z, cr, cg, cb, pv);
                 }
-            // the lip: a wall that tucks in a little as it goes down
+            // the lip: a wall that tucks in as it goes down, jagged: its bottom comes lower and further in here than there (the top ring first, then the middle one and the bottom one)
+            var lipX = new float[A]; var lipZ = new float[A]; var lipD = new float[A];
             for (int i = 0; i < A; i++)
             {
-                float th = i * 2f * (float)Math.PI / A;
-                float xo = cx + (float)Math.Cos(th) * edge[i], zo = cz + (float)Math.Sin(th) * edge[i];
-                float xi = cx + (float)Math.Cos(th) * edge[i] * (1f - LipTuck), zi = cz + (float)Math.Sin(th) * edge[i] * (1f - LipTuck);
-                RockColour(xo, zo, 1f, 0f, seed, out float cr, out float cg, out float cb);
-                Put(vLipTop + i, xo, deckY, zo, cr * 1.08f, cg * 1.08f, cb * 1.08f);
-                Put(vLipBot + i, xi, deckY - Lip, zi, cr, cg, cb);
+                float th = i * 2f * (float)Math.PI / A, c = (float)Math.Cos(th), sn = (float)Math.Sin(th);
+                float xo = cx + c * edge[i], zo = cz + sn * edge[i];
+                float tuckIn = LipTuck + 0.045f * Math.Max(0f, DesertNoise.Fbm(c * 13f + 3f, sn * 13f - 8f, seed + 73, 2) - 0.35f);
+                lipX[i] = cx + c * edge[i] * (1f - tuckIn); lipZ[i] = cz + sn * edge[i] * (1f - tuckIn);
+                lipD[i] = LipAt(th, seed);
+                RockColour(xo, zo, 1f, 0.2f, seed, out float cr, out float cg, out float cb);
+                m.Vert(xo, deckY, zo, cr * 1.08f, cg * 1.08f, cb * 1.08f);
             }
-            // the underside: the rings of rock down to the tip
+            for (int i = 0; i < A; i++)
+            {
+                float th = i * 2f * (float)Math.PI / A, c = (float)Math.Cos(th), sn = (float)Math.Sin(th);
+                float rough = DesertNoise.Fbm(c * 23f - 17f, sn * 23f + 2f, seed + 79, 2);
+                float k = 1f - LipTuck * 0.5f - 0.035f * Math.Max(0f, rough - 0.38f);
+                float x = cx + c * edge[i] * k, z = cz + sn * edge[i] * k, d = lipD[i] * (0.38f + 0.3f * rough);
+                RockColour(x, z, 1f, d, seed, out float cr, out float cg, out float cb);
+                float shade = 0.80f + 0.45f * rough;          // what sticks out catches the light, what goes in does not
+                m.Vert(x, deckY - d, z, cr * shade, cg * shade, cb * shade);
+            }
+            for (int i = 0; i < A; i++)
+            {
+                RockColour(lipX[i], lipZ[i], 1f, lipD[i], seed, out float cr, out float cg, out float cb);
+                m.Vert(lipX[i], deckY - lipD[i], lipZ[i], cr, cg, cb);
+            }
+            // the underside: the rings of rock down to the tip. The depths first, all of them: the colour of a point depends on how far in it is from the rock round it
+            var ux = new float[nu, A]; var uz = new float[nu, A]; var ud = new float[nu, A]; var uraw = new float[nu, A];
             for (int j = 0; j < nu; j++)
                 for (int i = 0; i < A; i++)
                 {
                     float th = i * 2f * (float)Math.PI / A, u = UnderU[j], tuck = j == 0 ? 1f : Tuck(th, u, seed);
                     float x = cx + (float)Math.Cos(th) * edge[i] * u * tuck, z = cz + (float)Math.Sin(th) * edge[i] * u * tuck;
-                    float depth = j == 0 ? Lip : Depth(x, z, u, seed);
-                    if (j == 0) { x = b.x[vLipBot + i]; z = b.z[vLipBot + i]; }
-                    RockColour(x, z, u, depth, seed, out float cr, out float cg, out float cb);
-                    Put(vUnder + j * A + i, x, deckY - depth, z, cr, cg, cb);
+                    float depth = lipD[i], raw = lipD[i];
+                    if (j == 0) { x = lipX[i]; z = lipZ[i]; }
+                    else { depth = Depth(x, z, u, seed); raw = Bowl(x, z, u, seed, out _); }
+                    ux[j, i] = x; uz[j, i] = z; ud[j, i] = depth; uraw[j, i] = raw;
+                }
+            for (int j = 0; j < nu; j++)
+                for (int i = 0; i < A; i++)
+                {
+                    RockColour(ux[j, i], uz[j, i], UnderU[j], uraw[j, i], seed, out float cr, out float cg, out float cb);
+                    float shade = Cavity(ud, j, i);
+                    m.Vert(ux[j, i], deckY - ud[j, i], uz[j, i], cr * shade, cg * shade, cb * shade);
                 }
             RockColour(cx, cz, 0f, DesertIsland.Thickness, seed, out float tr, out float tg, out float tb);
-            Put(vTip, cx, deckY - DesertIsland.Thickness, cz, tr, tg, tb);
+            m.Vert(cx, deckY - DesertIsland.Thickness, cz, tr, tg, tb);
 
             // the triangles
-            var t = new System.Collections.Generic.List<int>(total * 6);
-            void Tri(int p, int q, int s) { t.Add(p); t.Add(q); t.Add(s); }
             // deck, seen from above: inner_i, inner_i+1, outer_i+1 and inner_i, outer_i+1, outer_i
             for (int i = 0; i < A; i++)
             {
                 int n = (i + 1) % A;
-                Tri(vDeckMid, vDeck + n, vDeck + i);                       // the middle fan
+                m.Tri(vDeckMid, vDeck + n, vDeck + i);                       // the middle fan
             }
             for (int j = 0; j + 1 < nd; j++)
                 for (int i = 0; i < A; i++)
                 {
                     int n = (i + 1) % A, a = vDeck + j * A + i, bb = vDeck + j * A + n, c = vDeck + (j + 1) * A + n, d = vDeck + (j + 1) * A + i;
-                    Tri(a, bb, c); Tri(a, c, d);
+                    m.Tri(a, bb, c); m.Tri(a, c, d);
                 }
-            b.lipFirst = t.Count / 3;
+            int lipFirst = m.t.Count / 3;
             // the lip, seen from outside; its top ring is a separate set of vertices from the last ring of the deck, so that the edge between them is hard
             for (int i = 0; i < A; i++)
             {
                 int n = (i + 1) % A;
-                Tri(vLipTop + i, vLipTop + n, vLipBot + n); Tri(vLipTop + i, vLipBot + n, vLipBot + i);
+                m.Tri(vLipTop + i, vLipTop + n, vLipMid + n); m.Tri(vLipTop + i, vLipMid + n, vLipMid + i);
+                m.Tri(vLipMid + i, vLipMid + n, vLipBot + n); m.Tri(vLipMid + i, vLipBot + n, vLipBot + i);
             }
-            b.underFirst = t.Count / 3;
+            int underFirst = m.t.Count / 3;
             // the underside, seen from below: here the first ring of a quad is the outer one (the opposite of the deck), so the same order faces down
             for (int j = 0; j + 1 < nu; j++)
                 for (int i = 0; i < A; i++)
                 {
                     int n = (i + 1) % A, a = vUnder + j * A + i, bb = vUnder + j * A + n, c = vUnder + (j + 1) * A + n, d = vUnder + (j + 1) * A + i;
-                    Tri(a, bb, c); Tri(a, c, d);
+                    m.Tri(a, bb, c); m.Tri(a, c, d);
                 }
             for (int i = 0; i < A; i++)
             {
                 int n = (i + 1) % A;
-                Tri(vUnder + (nu - 1) * A + i, vUnder + (nu - 1) * A + n, vTip);   // the fan round the tip
+                m.Tri(vUnder + (nu - 1) * A + i, vUnder + (nu - 1) * A + n, vTip);   // the fan round the tip
             }
-            b.tris = t.ToArray();
-            return b;
+            int cragFirst = m.t.Count / 3;
+            var tips = AddCrags(m, seed);
+
+            var body = new Body { x = m.x.ToArray(), y = m.y.ToArray(), z = m.z.ToArray(), r = m.r.ToArray(), g = m.g.ToArray(), b = m.b.ToArray(), a = m.a.ToArray(), tris = m.t.ToArray(),
+                lipFirst = lipFirst, underFirst = underFirst, cragFirst = cragFirst, tipX = new float[tips.Count], tipY = new float[tips.Count], tipZ = new float[tips.Count] };
+            for (int i = 0; i < tips.Count; i++) { body.tipX[i] = tips[i].x; body.tipY[i] = tips[i].y; body.tipZ[i] = tips[i].z; }
+            return body;
+        }
+
+        // ------------------------------------------------------------------ the hollows
+        /// <summary>The shade of a point of the underside for how far in it is from the rock round it (1 level with it; down to 0.38 in a hollow, up to 1.3 on what sticks out), measured three times on
+        /// the grid of the underside: over the metre or two round it (cracks and little hollows), over six or seven (gullies) and over eighteen (the valleys between the hanging masses and the
+        /// points of the masses themselves). The light under the island comes from the sand and the sky all round, so without this the shape of the rock does not show.</summary>
+        static float Cavity(float[,] depth, int j, int i)
+        {
+            float near = Hollow(depth, j, i, 2), far = Hollow(depth, j, i, 7), wide = Hollow(depth, j, i, 18);
+            float s = 1f - 0.24f * Math.Min(1f, Math.Max(0f, near) / 0.7f) - 0.24f * Math.Min(1f, Math.Max(0f, far) / 2.4f) - 0.30f * Math.Min(1f, Math.Max(0f, wide) / 5f)
+                + 0.09f * Math.Min(1f, Math.Max(0f, -near) / 0.7f) + 0.10f * Math.Min(1f, Math.Max(0f, -far) / 2.4f) + 0.20f * Math.Min(1f, Math.Max(0f, -wide) / 6f);
+            return Math.Max(0.38f, Math.Min(1.3f, s));
+        }
+
+        /// <summary>How much less deep a point of the grid hangs than the average of the points within <paramref name="span"/> rings and segments of it (m; positive in a hollow). Near the outline
+        /// and the tip the rings are counted only as far as there are as many on both sides.</summary>
+        static float Hollow(float[,] depth, int j, int i, int span)
+        {
+            int rings = depth.GetLength(0), around = depth.GetLength(1), spanJ = Math.Min(span, Math.Min(j, rings - 1 - j));
+            float sum = 0f; int n = 0;
+            for (int dj = -spanJ; dj <= spanJ; dj++)
+                for (int di = -span; di <= span; di++) { sum += depth[j + dj, (i + di + around) % around]; n++; }
+            return sum / n - depth[j, i];
+        }
+
+        // ------------------------------------------------------------------ the spurs
+        /// <summary>The spurs of rock that hang under the rock: a few big ones and many small teeth. Their points hang no deeper than <see cref="CragDeepest"/> m under the deck: the spurs are off the middle,
+        /// where a tall tower may pass, and the island keeps its clearance over everything (ISLAND_FLIES_OVER_EVERYTHING measures their points too).</summary>
+        public const int BigCrags = 14, SmallCrags = 64;
+        public const float CragDeepest = 37f;
+
+        static List<(float x, float y, float z)> AddCrags(Make m, int seed)
+        {
+            var tips = new List<(float x, float y, float z)>();
+            var placed = new List<(float x, float z, float r)>();
+            var lanterns = Lanterns(seed);
+            int bigs = 0, smalls = 0, s = seed + 61;
+            for (int i = 0; i < 3000 && (bigs < BigCrags || smalls < SmallCrags); i++)
+            {
+                bool big = bigs < BigCrags;
+                float theta = DesertNoise.Hash01(i, 1, s) * 2f * (float)Math.PI;
+                float u = big ? 0.17f + DesertNoise.Hash01(i, 2, s) * 0.60f : 0.15f + DesertNoise.Hash01(i, 2, s) * 0.75f;
+                float h3 = DesertNoise.Hash01(i, 3, s), h4 = DesertNoise.Hash01(i, 4, s);
+                float length = big ? 5f + h3 * 8f : 1.4f + h3 * 3.2f, radius = big ? 1.8f + h4 * 2.6f : 0.45f + h4 * 0.9f;
+                UnderPoint(theta, u, seed, out float x, out float depth, out float z);
+                length = Math.Min(length, CragDeepest - depth);
+                if (length < (big ? 4f : 1.2f) || !DesertIsland.OverPlate(x, z, -(radius * 2.1f + 0.5f))) continue;
+                bool crowded = false;
+                foreach (var p in placed)
+                {
+                    float apart = (radius + p.r) * (big ? 0.85f : 0.55f);
+                    if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < apart * apart) { crowded = true; break; }
+                }
+                foreach (var l in lanterns) { float apart = radius * 2.1f + length * 0.2f + 1.4f; crowded |= (l.x - x) * (l.x - x) + (l.z - z) * (l.z - z) < apart * apart; }          // nothing hangs through a lantern (a spur leans)
+                if (crowded) continue;
+                placed.Add((x, z, radius));
+                tips.Add(Crag(m, seed, s + i * 7, x, z, u, depth, length, radius, big ? 11 : 7, big ? 11 : 6));
+                if (big) bigs++; else smalls++;
+            }
+            return tips;
+        }
+
+        /// <summary>One spur: rings of rough rock from a wide foot sunk into the underside down to a point that leans to one side, with a knuckle here and there; closed at the top inside the rock.
+        /// Returns its lowest point.</summary>
+        static (float x, float y, float z) Crag(Make m, int seed, int s, float x, float z, float u, float depth, float length, float radius, int sides, int rings)
+        {
+            float deckY = DesertIsland.DeckY;
+            // the foot is sunk into the rock all round (the underside slopes: it is looked at on a circle round the spur)
+            float top = depth - (1.0f + radius * 0.95f);
+            for (int q = 0; q < 8; q++) { float aq = q * (float)Math.PI / 4f; top = Math.Min(top, SurfaceDepth(x + (float)Math.Cos(aq) * radius * 1.6f, z + (float)Math.Sin(aq) * radius * 1.6f, seed) - 0.6f); }
+            top = Math.Max(0.8f, top);
+            float bottom = depth + length, height = bottom - top;
+            float lean = DesertNoise.Hash01(1, 0, s) * 2f * (float)Math.PI, leanBy = length * (0.04f + 0.16f * DesertNoise.Hash01(2, 0, s));
+            float twist = (DesertNoise.Hash01(3, 0, s) - 0.5f) * 1.2f;
+            int first = m.x.Count;
+            for (int j = 0; j < rings; j++)
+            {
+                float t = j / (float)rings;
+                float flare = t < 0.12f ? 1.16f : 1f, knuckle = DesertNoise.Hash01(j, 1, s) > 0.72f ? 1.22f : 1f;
+                float rr = radius * (float)Math.Pow(1f - t, 0.72) * flare * knuckle * (0.86f + 0.28f * DesertNoise.Hash01(j, 2, s));
+                float ox = x + (float)Math.Cos(lean) * leanBy * t * t, oz = z + (float)Math.Sin(lean) * leanBy * t * t;
+                float d = top + height * t;
+                for (int i = 0; i < sides; i++)
+                {
+                    float ang = i * 2f * (float)Math.PI / sides + twist * t;
+                    float rv = rr * (0.70f + 0.58f * DesertNoise.Hash01(i, 10 + j, s));
+                    float dv = j == 0 ? d : d + (DesertNoise.Hash01(i, 40 + j, s) - 0.5f) * height / rings * 0.7f;
+                    float vx = ox + (float)Math.Cos(ang) * rv, vz = oz + (float)Math.Sin(ang) * rv;
+                    RockColour(vx, vz, u, dv, seed, out float cr, out float cg, out float cb);
+                    float shade = 1.04f - 0.24f * t;
+                    m.Vert(vx, deckY - dv, vz, cr * shade, cg * shade, cb * shade);
+                }
+            }
+            float tx = x + (float)Math.Cos(lean) * leanBy, tz = z + (float)Math.Sin(lean) * leanBy;
+            RockColour(tx, tz, u, bottom, seed, out float er, out float eg, out float eb);
+            int tip = m.Vert(tx, deckY - bottom, tz, er * 0.8f, eg * 0.8f, eb * 0.8f);
+            RockColour(x, z, u, top, seed, out float mr, out float mg, out float mb);
+            int middle = m.Vert(x, deckY - top, z, mr, mg, mb);
+            for (int j = 0; j + 1 < rings; j++)
+                for (int i = 0; i < sides; i++)
+                {
+                    int n = (i + 1) % sides, a = first + j * sides + i, bb = first + j * sides + n, c = first + (j + 1) * sides + n, d = first + (j + 1) * sides + i;
+                    m.Tri(a, bb, c); m.Tri(a, c, d);          // the same way round as the underside: a ring over the next one
+                }
+            for (int i = 0; i < sides; i++)
+            {
+                int n = (i + 1) % sides;
+                m.Tri(first + (rings - 1) * sides + i, first + (rings - 1) * sides + n, tip);
+                m.Tri(middle, first + n, first + i);          // the foot, closed, looks up inside the rock
+            }
+            return (tx, deckY - bottom, tz);
+        }
+
+        // ------------------------------------------------------------------ what hangs from it
+        /// <summary>A root torn out of the turf of the edge: a line of points from inside the rock downwards, thinner towards its end.</summary>
+        public sealed class Root { public float[] x, y, z; public float thick, thin; }
+
+        public const int RootCount = 96;
+
+        /// <summary>The roots that hang under the edge of the island: they come out of the rock near the rim and hang, wandering a little outwards, into the air under it. None near the mouth of the slide,
+        /// and none south of the edge where the ropes of the men go out.</summary>
+        public static List<Root> Roots(int seed)
+        {
+            var roots = new List<Root>();
+            int s = seed + 71;
+            float deckY = DesertIsland.DeckY;
+            const int Points = 9;
+            for (int i = 0; i < 600 && roots.Count < RootCount; i++)
+            {
+                float theta = DesertNoise.Hash01(i, 1, s) * 2f * (float)Math.PI, u = 0.84f + 0.14f * DesertNoise.Hash01(i, 2, s);
+                UnderPoint(theta, u, seed, out float x, out float depth, out float z);
+                if (x > DesertIsland.PlateauX1 - 9f && Math.Abs(z - DesertSlide.MountZ) < 6f) continue;
+                float h = DesertNoise.Hash01(i, 3, s), length = Math.Min(2.5f + h * h * 13f, DesertIsland.Thickness - 3f - depth);
+                if (length < 2f) continue;
+                float outX = (float)Math.Cos(theta), outZ = (float)Math.Sin(theta);
+                float drift = (DesertNoise.Hash01(i, 4, s) - 0.3f) * 0.32f, wander = 0.18f + 0.35f * DesertNoise.Hash01(i, 5, s), phase = DesertNoise.Hash01(i, 6, s) * 6.28f;
+                var px = new float[Points]; var py = new float[Points]; var pz = new float[Points];
+                int n = 0;
+                float cx = x, cy = DesertIsland.DeckY - depth + 0.45f, cz = z, step = (length + 0.45f) / (Points - 1);
+                for (int k = 0; k < Points; k++)
+                {
+                    if (!DesertIsland.OverPlate(cx, cz, 0.4f) || cz < DesertIsland.PlateauZ0 + 1.2f) break;
+                    px[n] = cx; py[n] = cy; pz[n] = cz; n++;
+                    float side = (float)Math.Sin(phase + k * 1.35f) * wander, fall = step * (0.82f + 0.3f * DesertNoise.Hash01(i, 20 + k, s));
+                    cx += outX * drift * step - outZ * side; cz += outZ * drift * step + outX * side; cy -= fall;
+                    // a root hangs in the air: where the rock under it comes lower than it, it is pushed out, and if that is not enough it drops under it
+                    for (int push = 0; push < 4 && cy > deckY - SurfaceDepth(cx, cz, seed) - 0.15f; push++) { cx += outX * 0.5f; cz += outZ * 0.5f; }
+                    cy = Math.Min(cy, deckY - SurfaceDepth(cx, cz, seed) - 0.15f);
+                }
+                if (n < 4) continue;
+                Array.Resize(ref px, n); Array.Resize(ref py, n); Array.Resize(ref pz, n);
+                roots.Add(new Root { x = px, y = py, z = pz, thick = 0.09f + 0.2f * DesertNoise.Hash01(i, 7, s) * (0.4f + h), thin = 0.018f });
+            }
+            return roots;
+        }
+
+        /// <summary>An iron lantern that hangs on a chain from the underside: where the chain is fixed (island frame) and how long it is, down to the top of the lantern.</summary>
+        public struct Lantern { public float x, y, z, chain; }
+
+        /// <summary>The height of a lantern under its chain (m).</summary>
+        public const float LanternHeight = 1.6f;
+
+        /// <summary>The lanterns: round the island, more of them on the south side, which is the side one sees when one comes to the climbing rope.</summary>
+        public static List<Lantern> Lanterns(int seed)
+        {
+            var at = new (float degrees, float u, float chain)[] { (270f, 0.66f, 11f), (232f, 0.80f, 8f), (308f, 0.78f, 9f), (182f, 0.72f, 10f), (356f, 0.58f, 12f), (96f, 0.76f, 9f), (44f, 0.54f, 13f) };
+            var list = new List<Lantern>();
+            foreach (var (degrees, u, chain) in at)
+            {
+                // from a place where the rock round the chain does not come much lower than where it is fixed (not at the top of a steep face)
+                float theta = degrees * (float)Math.PI / 180f, x = 0f, depth = 0f, z = 0f;
+                for (int attempt = 0; attempt < 24; attempt++)
+                {
+                    float at_u = u + (attempt % 2 == 0 ? 1f : -1f) * 0.012f * ((attempt + 1) / 2);
+                    UnderPoint(theta + 0.03f * (attempt / 8), at_u, seed, out x, out depth, out z);
+                    float lowest = 0f;
+                    for (int q = 0; q < 12; q++) { float aq = q * (float)Math.PI / 6f; lowest = Math.Max(lowest, SurfaceDepth(x + (float)Math.Cos(aq) * 1.3f, z + (float)Math.Sin(aq) * 1.3f, seed)); }
+                    if (lowest <= depth + 1.0f) break;
+                }
+                float length = Math.Max(2f, Math.Min(chain, DesertIsland.Thickness - 2f - LanternHeight - depth));
+                list.Add(new Lantern { x = x, y = DesertIsland.DeckY - depth, z = z, chain = length });
+            }
+            return list;
         }
 
         /// <summary>The colour of the deck at a point (a fraction u of the way to the edge): old paving round the cathedral and the churchyard, and towards the edge dry turf with patches of bare earth.
@@ -195,16 +517,18 @@ namespace PryingEyes.Deserto
             float n = DesertNoise.Fbm(x * 0.09f + 3f, z * 0.09f - 5f, seed + 21, 3);
             float patch = DesertNoise.Fbm(x * 0.035f - 9f, z * 0.035f + 4f, seed + 25, 3);
             float turfAt = DesertNoise.Smooth(0.80f, 1.0f, u + (n - 0.5f) * 0.30f);
-            float turf = DesertNoise.Smooth(0.38f, 0.62f, patch);
+            float turf = DesertNoise.Smooth(0.46f, 0.70f, patch);
             float paving = 0.80f + 0.34f * n;
-            float er = DesertNoise.Lerp(0.30f, 0.15f, turf), eg = DesertNoise.Lerp(0.24f, 0.27f, turf), eb = DesertNoise.Lerp(0.14f, 0.07f, turf);
-            r = DesertNoise.Lerp(0.36f * paving, er, turfAt);
-            g = DesertNoise.Lerp(0.33f * paving, eg, turfAt);
-            b = DesertNoise.Lerp(0.28f * paving, eb, turfAt);
+            // dry earth with some dead turf: the green of the first island read from the hangar as a painted band
+            float er = DesertNoise.Lerp(0.31f, 0.20f, turf), eg = DesertNoise.Lerp(0.23f, 0.20f, turf), eb = DesertNoise.Lerp(0.135f, 0.085f, turf);
+            float grit = 0.86f + 0.28f * DesertNoise.Fbm(x * 0.55f - 2f, z * 0.55f + 13f, seed + 27, 2);
+            r = DesertNoise.Lerp(0.36f * paving, er * grit, turfAt);
+            g = DesertNoise.Lerp(0.33f * paving, eg * grit, turfAt);
+            b = DesertNoise.Lerp(0.28f * paving, eb * grit, turfAt);
             pave = 1f - turfAt;          // slabs where the deck is paved, none on the turf and the bare earth of the edge
         }
 
-        /// <summary>How much the rock hangs lower here than the bowl round it (-1 a hollow, 1 a bulge): the same noise that moves the underside (<see cref="Depth(float, float, float, int)"/>), so that
+        /// <summary>How much the rock hangs lower here than the bowl round it (-1 a hollow, 1 a bulge): the same noise that moves the underside (<see cref="Bowl"/>), so that
         /// the colour can darken the hollows (where the light does not reach) and let the bulges catch it.</summary>
         static float Relief(float x, float z, float u, int seed)
         {
@@ -216,23 +540,36 @@ namespace PryingEyes.Deserto
             return window * Math.Max(-1f, Math.Min(1f, rough * 0.6f + ridges * 0.25f + spur * 4f));
         }
 
-        /// <summary>The colour of the rock: warm sandstone under the lip, terracotta red-brown in the middle, a dark grey-brown towards the tip; thick strata with thin ones inside them, patches,
-        /// streaks that run down the rock (they depend on the place on the plan and not on the depth), darker hollows and lighter bulges, and dark olive moss under the edge of the deck.</summary>
+        // the colours of the layers: pale sandstone, rust red, brown, ochre, dark shale, a cream band (linear)
+        static readonly float[] LayerR = { 0.50f, 0.37f, 0.25f, 0.44f, 0.15f, 0.58f };
+        static readonly float[] LayerG = { 0.35f, 0.16f, 0.15f, 0.26f, 0.095f, 0.44f };
+        static readonly float[] LayerB = { 0.20f, 0.085f, 0.095f, 0.11f, 0.07f, 0.29f };
+
+        /// <summary>The colour of the rock at a depth (that of the bowl before its ledges): layers of different stone, each with a dark crevice where its steep face begins and a pale edge where it ends,
+        /// darker towards the tip; thin beds inside them, patches, streaks that run down the rock (they depend on the place on the plan and not on the depth), darker hollows and lighter bulges, and
+        /// dry earth with a little dead moss under the edge of the deck.</summary>
         static void RockColour(float x, float z, float u, float depth, int seed, out float r, out float g, out float b)
         {
             float n = DesertNoise.Fbm(x * 0.07f + 5f, z * 0.07f + depth * 0.05f, seed + 33, 3);
             float streak = DesertNoise.Fbm(x * 0.30f + 9f, z * 0.30f - 4f, seed + 37, 2);
             float k = DesertNoise.Smooth(0f, DesertIsland.Thickness, depth);
-            float band = 0.5f + 0.5f * (float)Math.Sin(depth * 0.50f + n * 5.5f);
-            float fine = 0.5f + 0.5f * (float)Math.Sin(depth * 2.1f + streak * 6f);
-            float hollow = 0.88f + 0.22f * Relief(x, z, u, seed);
-            float s = (0.80f + 0.30f * n + 0.36f * (band - 0.5f) + 0.16f * (fine - 0.5f) + 0.22f * (streak - 0.5f)) * hollow;
-            float mid = 4f * k * (1f - k);
-            float r0 = DesertNoise.Lerp(0.44f, 0.12f, k) + 0.05f * mid, g0 = DesertNoise.Lerp(0.27f, 0.09f, k) - 0.015f * mid, b0 = DesertNoise.Lerp(0.15f, 0.08f, k) - 0.04f * mid;
-            float moss = (1f - DesertNoise.Smooth(0.5f, 7.5f, depth)) * DesertNoise.Smooth(0.30f, 0.62f, streak + (n - 0.5f) * 0.4f);
-            r = DesertNoise.Lerp(r0 * s, 0.13f, moss * 0.85f);
-            g = DesertNoise.Lerp(g0 * s, 0.17f, moss * 0.85f);
-            b = DesertNoise.Lerp(b0 * s, 0.07f, moss * 0.85f);
+            float phase = LayerPhase(x, z, depth, seed);
+            int layer = (int)Math.Floor(phase);
+            float f = phase - layer;
+            int pick = Math.Min(LayerR.Length - 1, (int)(DesertNoise.Hash01(layer, 17, seed + 57) * LayerR.Length));
+            float crevice = (f - 0.55f) / 0.085f, lipOfLedge = (f - 0.93f) / 0.07f;
+            float light = (1f - 0.46f * (float)Math.Exp(-crevice * crevice)) * (1f + 0.22f * (float)Math.Exp(-lipOfLedge * lipOfLedge));
+            float fine = 0.5f + 0.5f * (float)Math.Sin(depth * 4.4f + streak * 7f + n * 3f);
+            float hollow = 0.90f + 0.18f * Relief(x, z, u, seed);
+            float s = (0.89f + 0.20f * n + 0.14f * (fine - 0.5f) + 0.20f * (streak - 0.5f)) * hollow * light;          // (more of this and the shape of the rock drowns in blotches)
+            float deep = DesertNoise.Lerp(1.08f, 0.62f, k);
+            // each layer is a shade of the same rock: with the six colours at full strength, from straight under it the island looked like a painted map
+            const float meanR = 0.38f, meanG = 0.245f, meanB = 0.142f, own = 0.66f;
+            float r0 = DesertNoise.Lerp(meanR, LayerR[pick], own) * deep, g0 = DesertNoise.Lerp(meanG, LayerG[pick], own) * deep, b0 = DesertNoise.Lerp(meanB, LayerB[pick], own) * deep;
+            float earth = (1f - DesertNoise.Smooth(0.4f, 5.5f, depth)) * DesertNoise.Smooth(0.28f, 0.60f, streak + (n - 0.5f) * 0.4f);
+            r = DesertNoise.Lerp(r0 * s, 0.17f, earth * 0.82f);
+            g = DesertNoise.Lerp(g0 * s, 0.15f, earth * 0.82f);
+            b = DesertNoise.Lerp(b0 * s, 0.075f, earth * 0.82f);
         }
     }
 }

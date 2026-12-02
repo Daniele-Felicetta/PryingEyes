@@ -23,7 +23,7 @@ namespace PryingEyes.Deserto
         const float SlideOutSpeed = 45f, SlideBackSpeed = 60f, IdleOut = 25f;
 
         SlideState slideState;
-        bool slideAsked, slideRetractAsked;
+        bool slideAsked, slideRetractAsked, slidePlanned;
         DesertSlide.Plan slidePlan;
         float slideX0, slideZ0, slideBaseY, slideTotal, slideHead, slideIdle, slideGate, slideLeverAngle = 38f, slideToastT, slideDirX = 1f, slideDirZ, slideHeading;
 
@@ -98,7 +98,8 @@ namespace PryingEyes.Deserto
             return false;
         }
 
-        /// <summary>The bikes that are parked (or rolling) on the chute are put on the sand at its foot, a few metres apart, before it goes back: a bike must not be left hanging where the chute was.</summary>
+        /// <summary>The bikes that are parked (or rolling) on the chute are put on the sand at its foot, a few metres apart, before it goes back: a bike must not be left hanging where the chute was. One on
+        /// the pad in front of the rim stays on the island: it only comes down onto the paving under the pad.</summary>
         void SlideRelocateBikes()
         {
             int n = 0;
@@ -106,6 +107,13 @@ namespace PryingEyes.Deserto
             {
                 if (b == null || b.InUse || b.puppet) continue;
                 if (!OnSlide(b.transform.position, 1.2f, 4f)) continue;
+                SlideFrame(b.transform.position, out float onAxis, out _);
+                if (onAxis < -0.2f)
+                {
+                    Vector3 down = b.transform.position; down.y = position.y + DesertIsland.DeckY + 0.01f;
+                    b.Park(down, b.Heading);
+                    continue;
+                }
                 float s = slidePlan.length + 10f + 3.2f * n++;
                 Vector3 at = SlideSurfacePoint(s, ((n & 1) == 0 ? 1f : -1f) * 1.6f);
                 at.y = DesertWorld.Height(at.x, at.z) + 0.05f;
@@ -122,7 +130,7 @@ namespace PryingEyes.Deserto
             if (slideAsked) return "Lo scivolo si sta già preparando: l'isola si ferma.";
             if (liftAsked || liftState != DesertLift.State.Docked) return "Lo scivolo è bloccato: l'ascensore è fuori. Aspetta che la piattaforma sia di nuovo al molo.";
             if (RailBusy) return "L'ascensore sta correndo lungo il bordo: aspetta un attimo.";
-            slideAsked = true; slideRetractAsked = false;
+            slideAsked = true; slideRetractAsked = false; slidePlanned = false;
             return null;
         }
 
@@ -203,7 +211,11 @@ namespace PryingEyes.Deserto
             if (!slideAsked) return;
             if (speed > 0.001f) return;                          // the island is still braking
             if (LiftBusy) { slideAsked = false; Say("Lo scivolo è bloccato: l'ascensore è fuori."); return; }
-            if (!PlanSlide(out string why)) { slideAsked = false; Say(why); return; }
+            if (!slidePlanned)          // once: the island holds still while it waits, so the plan stays good (it was made again at every frame while somebody stood in the mouth)
+            {
+                if (!PlanSlide(out string why)) { slideAsked = false; Say(why); return; }
+                slidePlanned = true;
+            }
             if (SlideMouthOccupied())
             {
                 if (slideToastT <= 0f) { slideToastT = 4f; Say("Libera l'imbocco dello scivolo: c'è qualcuno sotto l'arco."); }

@@ -82,6 +82,19 @@ static class Program
         bool descends = DesertFlight.VerticalSpeed(speed, false, true, true, 100f) < 0f;
         for (int i = 0; i < 150; i++) speed = DesertFlight.ForwardSpeed(speed, -1f, true, dt);
         Check("FLIGHT_LANDING", descends && speed == 0f, $"{speed:F1} m/s after landing and braking");
+        // the way back to the flying island: its deck is far over the ceiling above the sand, and near it a plane in the air may climb over the deck again
+        const float sand = 0f, deck = DesertIsland.FloorY + DesertIsland.DeckY;
+        float open = sand + DesertFlight.Ceiling;
+        float y = open, flown = 0f, fast = DesertFlight.TopSpeed;
+        for (int i = 0; i < 4000 && y < deck + 10f; i++)
+        {
+            y += DesertFlight.VerticalSpeed(fast, false, true, false, DesertFlight.CeilingAt(sand, deck, DesertFlight.IslandReach - flown, false) - y) * dt;
+            flown += fast * dt;
+        }
+        Check("FLIGHT_COMES_BACK_TO_THE_ISLAND", deck > open + 20f && y >= deck + 10f && flown < DesertFlight.IslandReach - 80f
+            && DesertFlight.CeilingAt(sand, deck, 100f, false) >= deck + 30f && DesertFlight.CeilingAt(sand, deck, 100f, true) == open
+            && DesertFlight.CeilingAt(sand, deck, DesertFlight.IslandReach + 1f, false) == open && DesertFlight.CeilingAt(sand, deck, float.MaxValue, false) == open,
+            $"from the ceiling over the sand ({open:F0} m) at top speed the plane is {y - deck:F0} m over the deck after {flown:F0} m of the {DesertFlight.IslandReach:F0} m round the island");
     }
 
     /// <summary>The leap off a moving bike (Rules/Desert/BikeJump.cs). The first rule doubled the height at each higher price and the dearest bike threw its rider 1,280 m up.</summary>
@@ -386,8 +399,19 @@ static class Program
             int seed = worldSeeds[w];
             DesertWorld.Reset(seed);
             var xs = new float[DesertIsland.MaxMen]; var zs = new float[DesertIsland.MaxMen];
+            var spurs = DesertIslandGen.Build(seed);
             for (float s = 0f; s <= DesertIsland.MaxPath; s += step)
             {
+                // the points of the spurs of rock, which hang under the bowl
+                for (int q = 0; q < spurs.tipY.Length; q++)
+                {
+                    DesertIsland.ToWorld(spurs.tipX[q], spurs.tipZ[q], s, out float wx, out float wz);
+                    float top = DesertWorld.Height(wx, wz);
+                    DesertWorld.SitesNear(wx, wz, 0f, near);
+                    for (int i = 0; i < near.Count; i++) top = Math.Max(top, near[i].padY + (near[i].IsTower ? near[i].Height : 12f) + 5f);
+                    float clear = DesertIsland.FloorY + spurs.tipY[q] - top;
+                    if (clear < minClear) { minClear = clear; minClearS = s; minClearSeed = seed; }
+                }
                 for (int k = 0; k < DesertIsland.MaxMen; k++)
                 {
                     DesertIsland.ManAt(k, s, out xs[k], out zs[k], true);
@@ -505,6 +529,63 @@ static class Program
         rim /= around;
         Check("ISLAND_DECK_IS_PAVED_INSIDE_AND_THE_ROCK_IS_BARE", pavedInside && bareRock && rim < 0.5,
             $"the middle of the deck and its two inner rings are all paving, the outer ring is {rim * 100.0:F0}% paving (turf and bare earth at the edge), the lip, the underside and the tip none");
+        IslandUndersideChecks(body);
+    }
+
+    /// <summary>What makes the island look like a rock from the sand: ledges in the underside, spurs hung under it, roots under its edge and lanterns on chains.</summary>
+    static void IslandUndersideChecks(DesertIslandGen.Body body)
+    {
+        double shelves = 0, faces = 0, whole = 0;
+        for (int t = body.underFirst * 3; t < body.cragFirst * 3; t += 3)
+        {
+            int a = body.tris[t], b = body.tris[t + 1], c = body.tris[t + 2];
+            double ux = body.x[b] - body.x[a], uy = body.y[b] - body.y[a], uz = body.z[b] - body.z[a], vx = body.x[c] - body.x[a], vy = body.y[c] - body.y[a], vz = body.z[c] - body.z[a];
+            double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-9) continue;
+            double area = len * 0.5, flat = Math.Abs(ny) / len;
+            whole += area;
+            if (flat > 0.94) shelves += area;          // within 20 degrees of the horizontal
+            if (flat < 0.6) faces += area;             // steeper than 53 degrees
+        }
+        Check("ISLAND_UNDERSIDE_IS_CUT_INTO_LEDGES", whole > 1000 && shelves > whole * 0.12 && faces > whole * 0.12,
+            $"of {whole:F0} m2 of the underside {shelves * 100.0 / whole:F0}% are shelves (within 20 degrees of the horizontal) and {faces * 100.0 / whole:F0}% steep faces (over 53 degrees)");
+
+        float highTip = float.MinValue, lowTip = float.MaxValue;
+        for (int i = 0; i < body.tipY.Length; i++) { highTip = Math.Max(highTip, body.tipY[i]); lowTip = Math.Min(lowTip, body.tipY[i]); }
+        Check("ISLAND_UNDERSIDE_IS_HUNG_WITH_SPURS", body.tipY.Length >= (DesertIslandGen.BigCrags + DesertIslandGen.SmallCrags) * 3 / 4 && lowTip >= DesertIsland.DeckY - DesertIslandGen.CragDeepest - 1e-3f,
+            $"{body.tipY.Length} spurs of rock (the {DesertIslandGen.BigCrags} big ones first), their points from {-highTip:F0} to {-lowTip:F0} m under the deck; none reaches the tip of the island ({DesertIsland.Thickness:F0} m)");
+
+        var roots = DesertIslandGen.Roots(1000);
+        int points = 0; float longest = 0f; string wrong = "";
+        foreach (var r in roots)
+        {
+            for (int k = 1; k < r.x.Length; k++)
+            {
+                points++;
+                float surface = DesertIsland.DeckY - DesertIslandGen.SurfaceDepth(r.x[k], r.z[k], 1000);
+                if (r.y[k] > surface + 0.1f) wrong = $"a root point is {r.y[k] - surface:F2} m inside the rock";
+                if (r.y[k] < DesertIsland.DeckY - DesertIsland.Thickness + 1f || r.y[k] >= r.y[k - 1]) wrong = "a root goes up, or under the tip";
+                if (!DesertIsland.OverPlate(r.x[k], r.z[k], 0.45f) || r.z[k] < DesertIsland.PlateauZ0 + 1.2f) wrong = "a root leaves the island, or hangs where the ropes of the men go out";
+            }
+            longest = Math.Max(longest, r.y[0] - r.y[r.y.Length - 1]);
+        }
+        Check("ISLAND_ROOTS_HANG_IN_THE_AIR_UNDER_THE_EDGE", roots.Count >= DesertIslandGen.RootCount * 3 / 4 && wrong.Length == 0 && longest > 8f && DesertIslandGen.Roots(1000)[0].x[1] == roots[0].x[1],
+            wrong.Length > 0 ? wrong : $"{roots.Count} roots ({points} points below the surface of the rock), the longest {longest:F1} m, the same for the same world");
+
+        var lanterns = DesertIslandGen.Lanterns(1000);
+        bool hang = lanterns.Count == 7; string lampWhy = ""; float lowest = float.MaxValue, shortest = float.MaxValue;
+        foreach (var l in lanterns)
+        {
+            float surface = DesertIsland.DeckY - DesertIslandGen.SurfaceDepth(l.x, l.z, 1000), bottom = l.y - l.chain - DesertIslandGen.LanternHeight;
+            lowest = Math.Min(lowest, bottom); shortest = Math.Min(shortest, l.chain);
+            if (Math.Abs(l.y - surface) > 1.5f) { hang = false; lampWhy += $" a chain starts {l.y - surface:F1} m off the rock;"; }
+            if (bottom < DesertIsland.DeckY - DesertIsland.Thickness + 1.9f || !DesertIsland.OverPlate(l.x, l.z, -3f)) { hang = false; lampWhy += " a lantern hangs under the tip or off the island;"; }
+            for (int i = 0; i < body.VertexCount; i++)
+                if (body.y[i] < l.y - 1.5f && body.y[i] > bottom - 0.3f && (body.x[i] - l.x) * (body.x[i] - l.x) + (body.z[i] - l.z) * (body.z[i] - l.z) < 0.8f)
+                { hang = false; lampWhy += $" rock goes through the chain or the lantern at ({l.x:F0},{l.z:F0});"; break; }
+        }
+        Check("ISLAND_LANTERNS_HANG_CLEAR_UNDER_THE_ROCK", hang && shortest >= 2f,
+            lampWhy.Length > 0 ? lampWhy : $"{lanterns.Count} lanterns on chains of {shortest:F0} m and more, the lowest {-lowest:F0} m under the deck, nothing through them");
     }
 
     /// <summary>The vehicles of the island (<see cref="DesertIslandYard"/>): a bay for every bike inside the hangar and the hangar clear of the cathedral and the runway, the runway long enough for the

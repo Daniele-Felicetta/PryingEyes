@@ -14,7 +14,6 @@ namespace PryingEyes.Deserto
         float ropeLength = 210f;
         const int RopePoints = 30;
         readonly Vector3[] ropePts = new Vector3[RopePoints];
-        readonly float[] ropeW = new float[RopePoints];
         readonly Keyframe[] ropeKeys = new Keyframe[RopePoints];
         AnimationCurve ropeWidth;
 
@@ -131,10 +130,8 @@ namespace PryingEyes.Deserto
 
             // the weight and the lantern at the lower end: what one looks for from the ground, at night too
             var m = new IslandMesh { surf = IslandMesh.Smooth };
-            m.Frustum(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 0f, 0f), 0.06f, 0.15f, 10, new Color(0.16f, 0.16f, 0.17f));
-            m.emit = 0.46f;
-            m.Box(new Vector3(0f, 0.2f, 0f), new Vector3(0.24f, 0.28f, 0.24f), new Color(1f, 0.74f, 0.32f));
-            m.emit = 0f;
+            m.Frustum(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 0f, 0f), 0.06f, 0.15f, 10, Iron);
+            m.Lantern(Vector3.zero, 0.24f, 0.32f, Iron, Lamp);
             var foot = new GameObject("Capo della corda");
             foot.transform.SetParent(transform, false);
             ropeFootT = foot.transform;
@@ -163,18 +160,31 @@ namespace PryingEyes.Deserto
             ropeLine.SetPositions(ropePts);
             // a rope as thin as a finger would be no more than a hair from far away: every point of it is as wide as the eye can still make out, from the eye that is nearest to that point
             // (so the part that the climber holds is a rope of 5 cm, and the part 150 m below him is half a metre across and still a thread of three pixels)
-            for (int i = 0; i < RopePoints; i++) ropeW[i] = RopeWidthFor(NearestEyeDistance(ropePts[i]));
-            for (int i = 0; i < RopePoints; i++)
-            {
-                float t = i / (float)(RopePoints - 1), dt = 1f / (RopePoints - 1);
-                float slopeBefore = i > 0 ? (ropeW[i] - ropeW[i - 1]) / dt : 0f, slopeAfter = i < RopePoints - 1 ? (ropeW[i + 1] - ropeW[i]) / dt : 0f;
-                ropeKeys[i] = new Keyframe(t, ropeW[i], slopeBefore, slopeAfter);          // straight between the points
-            }
             ropeWidth ??= new AnimationCurve();
-            ropeWidth.keys = ropeKeys;
-            ropeLine.widthMultiplier = 1f;
-            ropeLine.widthCurve = ropeWidth;
+            WidthByEye(ropeLine, ropePts, ropeKeys, ropeWidth);
             if (ropeFootT != null) ropeFootT.position = ropePts[RopePoints - 1];
+        }
+
+        /// <summary>A rope drawn through the points 'pts' gets its width point by point (<see cref="RopeWidthFor"/> of the eye nearest to each), straight between them. A line renderer reads its curve along the
+        /// length of the line, so the time of a key is the share of the length up to its point (the points need not be evenly spaced).</summary>
+        static void WidthByEye(LineRenderer line, Vector3[] pts, Keyframe[] keys, AnimationCurve curve)
+        {
+            int n = pts.Length;
+            float total = 0f, run = 0f;
+            for (int i = 1; i < n; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) run += Vector3.Distance(pts[i - 1], pts[i]);
+                keys[i] = new Keyframe(total > 0.01f ? run / total : i / (float)(n - 1), RopeWidthFor(NearestEyeDistance(pts[i])));
+            }
+            for (int i = 0; i < n - 1; i++)
+            {
+                float slope = (keys[i + 1].value - keys[i].value) / Mathf.Max(1e-5f, keys[i + 1].time - keys[i].time);
+                keys[i].outTangent = slope; keys[i + 1].inTangent = slope;
+            }
+            curve.keys = keys;
+            line.widthMultiplier = 1f;
+            line.widthCurve = curve;
         }
 
         /// <summary>How far the nearest eye (the camera of a player, one for each seat of a split screen) is from a world point (m); a huge number if there is none.</summary>

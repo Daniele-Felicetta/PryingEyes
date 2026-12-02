@@ -482,12 +482,13 @@ namespace PryingEyes.Deserto
             var isl = DesertIslandBody.Active ? DesertIslandBody.I : null;
             if (isl != null)
             {
-                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough
+                // the way home is the rope that hangs from the island: where its end is now (not the sand where the cathedral used to be); inside a dungeon's building the gate line is enough, and from
+                // DesertHome.ShowFrom on the golden arrow at the top says it with the distance (said twice, the line went on to a third line)
                 if (!isl.Carries(p) && gate.Length == 0)
                 {
                     Vector3 foot = isl.RopeFoot;
                     float df = Flat(p, foot);
-                    home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
+                    if (df < DesertHome.ShowFrom) home = df < 6f ? "  ·  la corda dell'isola è qui" : $"  ·  la corda dell'isola a {Rounded(df)} m{DirText(p, look, foot.x, foot.z)}";
                 }
             }
             else
@@ -500,13 +501,16 @@ namespace PryingEyes.Deserto
                 }
             }
             string text = place + dung + gate + home;
-            if (dung.Length > 0 && text.Length > MaxWhere) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
+            var land = DesertBiomes.At(p.x, p.z, DesertWorld.Seed).Dominant;
+            int room = MaxWhere - (land == Biome.Desert ? 0 : DesertMode.BiomeName(land).Length + 5);      // fuori dal deserto il nome del bioma sta nella stessa riga (FloorDirector.DesertObjective)
+            if (dung.Length > 0 && text.Length > room) text = dung + gate + home;      // la riga e' larga quanto la scritta: il dungeon vale piu' del luogo piu' vicino
             nearTexts[si] = text;
             return text;
         }
 
-        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e il bioma sta nei 110 che la scritta tiene.</summary>
-        const int MaxWhere = 84;
+        /// <summary>Quanto puo' essere lunga la parte dei luoghi nella prima riga dell'obiettivo (caratteri): con l'ora e la fase (fino a 18) sta negli 88 che entrano nella scritta senza andare a capo
+        /// (e' stretta, per fermarsi prima dell'etichetta della freccia: HUD.cs).</summary>
+        const int MaxWhere = 70;
 
         /// <summary>Il dungeon non ancora vinto piu' vicino tra i luoghi noti (in 'dist' la distanza dal suo perimetro), o null.</summary>
         Site NearestDungeon(Vector3 p, out float dist)

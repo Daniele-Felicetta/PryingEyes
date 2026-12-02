@@ -179,6 +179,7 @@ namespace PryingEyes.Deserto
             }
 
             // ---------------------------------------------------------------- a bike at 79 km/h: brought down before the rim, held to the limit on the chute
+            Vector3 pastFoot = Vector3.zero;
             ResetGarage();
             SetPoints(0);
             yield return Frames(3);
@@ -201,6 +202,12 @@ namespace PryingEyes.Deserto
                     $"al bordo {ride.speedAtRim:F1} m/s ({ride.speedAtRim * 3.6f:F0} km/h), sullo scivolo al massimo {ride.maxSpeedOnChute:F1} m/s (il limite e' {limit:F1} m/s = {limit * 3.6f:F0} km/h in orizzontale, {DesertSlide.SpeedLimit:F0} m/s lungo la pendenza)");
                 Check("scivolo: tutto lo scivolo in sella, senza urti e senza staccarsi dal ponte, sempre dentro i muri", ride.crashes == 0 && ride.air < 0.03f && ride.maxLateral < hw - 0.2f && ride.sMax > total, $"{ride.crashes} urti, in aria il {ride.air * 100f:F1}%, mai a piu' di {ride.maxLateral:F2} m dal centro (i muri sono a {hw:F1}), arrivato a {ride.sMax:F0} di {total:F0} m in {ride.time:F1} s");
                 Check("scivolo: in fondo la moto passa sulla sabbia senza fermarsi e senza staccarsi", pl.Riding && pl.RideGrounded && ride.endGap < 0.6f && Mathf.Abs(pl.RideSpeed) > 4f, $"in sella {pl.Riding}, a terra {pl.RideGrounded}, {ride.endGap:F2} m sopra la sabbia, {pl.RideSpeed:F1} m/s");
+                var swept = DesertScatter.I.StandingOn(isl.SlideClearFrom, isl.SlideClearTo, DesertSlide.Width * 0.5f + 1f);
+                Check("scivolo: al piede dello scivolo e davanti, niente della sabbia da urtare o che lo attraversi (sassi, cespugli, alberi)", swept.drawn == 0 && swept.solid == 0, $"li' ci sono {swept.grow} cose della sabbia, se ne disegnano {swept.drawn}, se ne urtano {swept.solid}");
+                // a world where nothing grows at the foot proves nothing above: the strip itself is looked at too, on the foot and 20 m past it, where the bike goes on
+                pastFoot = isl.SlideFootWorld + isl.SlideDirection * 20f;
+                Check("scivolo: la striscia tenuta sgombra copre il piede e 20 m oltre", DesertScatter.I.KeptClear(isl.SlideFootWorld) && DesertScatter.I.KeptClear(pastFoot),
+                    $"al piede {DesertScatter.I.KeptClear(isl.SlideFootWorld)}, 20 m oltre {DesertScatter.I.KeptClear(pastFoot)}, da {isl.SlideClearFrom:F0} a {isl.SlideClearTo:F0}");
                 yield return StopAndDismount();
             }
             else yield break;
@@ -263,6 +270,9 @@ namespace PryingEyes.Deserto
             if (chosen) Interact.TryUse();
             yield return null;
             Check("scivolo: tirata la leva si abbassa la sbarra e lo scivolo comincia a ritirarsi", isl.SlideStateNow == DesertIslandBody.SlideState.Out && isl.SlideOut, $"stato {isl.SlideStateNow}");
+            // a bike left on the pad in front of the rim, before the barrier is down and the bikes on the chute are taken away
+            bike.Park(isl.SlideSurfacePoint(-1.2f, 0f) + Vector3.up * 0.05f, heading);
+            Vector3 padLocal = isl.LocalOf(bike.transform.position);
             yield return WaitFor(() => isl.SlideStateNow == DesertIslandBody.SlideState.Retracted, 60f);
             yield return Frames(3);
             bool anyLeft = GameObject.Find("Scivolo") != null;
@@ -270,6 +280,10 @@ namespace PryingEyes.Deserto
             yield return WaitFor(() => isl.Speed > 0.3f, 15f);
             Check("scivolo: ritirato, non resta niente, la sabbia in fondo e' lasciata andare e l'isola riparte", isl.SlideStateNow == DesertIslandBody.SlideState.Retracted && !anyLeft && !isl.SlideOut && DesertTerrain.Pins.Count == 0 && !isl.HoldIsland && isl.Speed > 0.3f && isl.Path > pathNow,
                 $"stato {isl.SlideStateNow}, resti {anyLeft}, punti tenuti {DesertTerrain.Pins.Count}, isola trattenuta {isl.HoldIsland}, {isl.Speed:F2} m/s ({isl.Path - pathNow:F1} m dopo)");
+            Check("scivolo: ritirato, la sabbia davanti al piede torna com'era", pastFoot != Vector3.zero && !DesertScatter.I.KeptClear(pastFoot), $"20 m oltre il piede di prima ancora tenuta sgombra: {DesertScatter.I.KeptClear(pastFoot)}");
+            Vector3 padNow = isl.LocalOf(bike.transform.position);
+            Check("scivolo: la moto lasciata sul pianerottolo davanti al bordo resta sull'isola, posata sul suolo (non e' portata sulla sabbia con quelle sullo scivolo)", isl.Carries(bike.transform.position) && Mathf.Abs(padNow.y - DesertIsland.DeckY) < 0.4f && Mathf.Abs(padNow.x - padLocal.x) < 0.5f && Mathf.Abs(padNow.z - padLocal.z) < 0.5f,
+                $"nel riferimento dell'isola era a {padLocal:F2}, ora e' a {padNow:F2} (sull'isola {isl.Carries(bike.transform.position)})");
             string liftOk = isl.SlideLeverPrompt();
             Check("scivolo: ritirato, la leva torna a offrire lo scivolo e l'ascensore e' di nuovo libero", liftOk != null && liftOk.StartsWith("CALA LO SCIVOLO") && isl.LiftState == DesertLift.State.Docked && !isl.SlideOut, $"leva '{liftOk?.Replace("\n", " / ")}'");
             DesertBike.BotReset();

@@ -13,6 +13,7 @@ namespace PryingEyes.Deserto
     /// <c>DesertIslandGen.cs</c>, checked by <c>tools/desertlab</c>. This is the part that lives in the scene:
     ///  - <c>DesertIslandBody.cs</c>: the root that moves (a kinematic body, so that its compound of colliders is moved cheaply), the carrying of the players, the cathedral docked on it, hiring;
     ///  - <c>DesertIslandBody.Rock.cs</c>: the rock, the jetty with its davit and the cleats for the ropes of the men;
+    ///  - <c>DesertIslandBody.Under.cs</c>: the roots and the lanterns that hang under the rock;
     ///  - <c>DesertIslandBody.Rope.cs</c>: the climbing rope (its length, its sway, the points where it is taken and left);
     ///  - <c>DesertIslandBody.Men.cs</c>: the men on the sand with their ropes;
     ///  - <c>DesertIslandBody.Posts.cs</c>: what the player uses (<c>IslandPost</c>: the hiring bell, the brake lever, the two ends of the rope).
@@ -109,6 +110,7 @@ namespace PryingEyes.Deserto
             island.position = go.transform.position;
             island.BuildRock();
             island.BuildJetty();
+            island.BuildUnder();
             island.BuildPosts();
             island.BuildRope();
             island.BuildLift();
@@ -126,10 +128,11 @@ namespace PryingEyes.Deserto
             if (I == this) I = null;
             if (crew != null) Destroy(crew.gameObject);
             if (ropeMaterial != null) Destroy(ropeMaterial);
-            if (haulerMaterial != null) Destroy(haulerMaterial);
+            ClearCrew();
             ClearHangar();
             ClearLift();
             ClearSlide();
+            ClearUnder();
             if (propMaterial != null) Destroy(propMaterial);
             if (rockMaterial != null) Destroy(rockMaterial);
             if (rockMesh != null) Destroy(rockMesh);
@@ -219,6 +222,20 @@ namespace PryingEyes.Deserto
             TickHangar(dt);
             TickLift(dt);
             TickSlide(dt);
+            TickUnder(dt);
+            KeepSandClear();
+        }
+
+        /// <summary>The sand under the lift and at the foot of the chute is kept clear of rocks, bushes and trees while they are down: they came up through the platform, and a boulder at the foot
+        /// of the chute is a wall at 49 km/h. Said at every frame (it costs a look-up): the things of the sand are made anew with the desert.</summary>
+        void KeepSandClear()
+        {
+            var sand = DesertScatter.I;
+            if (sand == null) return;
+            if (liftState != DesertLift.State.Docked) sand.Clear("ascensore", liftClearFrom, liftClearTo, DesertLift.Width * 0.5f + 1f);
+            else sand.Unclear("ascensore");
+            if (slideState != SlideState.Retracted) sand.Clear("scivolo", slideClearFrom, slideClearTo, DesertSlide.Width * 0.5f + 1.5f);
+            else sand.Unclear("scivolo");
         }
 
         void CarryEveryone()
@@ -269,6 +286,19 @@ namespace PryingEyes.Deserto
         }
 
         System.Func<float, float, bool> edgeOpen;
+
+        /// <summary>How far a world point is, on the flat, from the middle of the plateau (m).</summary>
+        float FromMiddle(Vector3 world)
+        {
+            Vector3 l = world - position;
+            return new Vector2(l.x - DesertIsland.PlateauCentreX, l.z - DesertIsland.PlateauCentreZ).magnitude;
+        }
+
+        /// <summary>How high a plane that is at 'here' may climb (a world height): over the sand, or near the island to a little over its deck, so that it can come back (<see cref="DesertFlight.CeilingAt"/>).</summary>
+        public float FlightCeiling(Vector3 here, float sandY, bool grounded) => DesertFlight.CeilingAt(sandY, position.y + DesertIsland.DeckY, FromMiddle(here), grounded);
+
+        /// <summary>Is this point near enough the island for a plane in the air to climb over its deck?</summary>
+        public bool InFlightReach(Vector3 world) => FromMiddle(world) <= DesertFlight.IslandReach;
 
         // ------------------------------------------------------------------ the men
         public const int Max = DesertIsland.MaxMen;
@@ -324,7 +354,7 @@ namespace PryingEyes.Deserto
         public string StatusText()
         {
             string crew = men == 0 ? "nessun uomo alle corde" : men == 1 ? "1 uomo alle corde" : men + " uomini alle corde";
-            string go = men == 0 ? "ferma" : halted ? "frenata" : speed < 0.05f ? "parte" : $"{speed:F1} m/s";
+            string go = men == 0 ? "ferma" : halted ? "frenata" : speed < 0.05f ? "parte" : Num(speed) + " m/s";          // with a comma, as on the board
             return $"{crew} · {go} · {path:F0} m percorsi";
         }
     }

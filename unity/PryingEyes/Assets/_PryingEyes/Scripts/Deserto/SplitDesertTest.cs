@@ -622,10 +622,12 @@ namespace PryingEyes.Deserto
             string t0 = seats[0].hud.DesertObjectiveShown, t1 = seats[1].hud.DesertObjectiveShown;
             Debug.Log("[PryingEyes] splitdesertotest: obiettivo posto 1: " + t0.Replace("\n", " / "));
             Debug.Log("[PryingEyes] splitdesertotest: obiettivo posto 2: " + t1.Replace("\n", " / "));
-            // the way home: the cathedral on the sand, or (with the flying island) the rope that hangs from it
-            string home = DesertIslandBody.Active ? "la corda dell'isola a" : "cattedrale a";
-            Check("l'obiettivo del posto 2 dice la strada di casa (e' lontano)", t1.Contains(home));
-            Check("l'obiettivo del posto 1 non la dice (e' alla cattedrale)", !t0.Contains(home) && !t0.Contains("cattedrale a"));
+            // the way home: the cathedral on the sand, or (with the flying island) the rope that hangs from it, which far away the golden arrow says alone
+            if (DesertIslandBody.Active)
+                Check("il posto 2 (lontano) ha la freccia della corda e la riga non ne ripete la distanza", seats[1].hud.GuideArrowShown && seats[1].hud.GuideArrowText.StartsWith("corda dell'isola  ·  ") && !t1.Contains("la corda dell'isola a "),
+                    $"freccia accesa {seats[1].hud.GuideArrowShown} '{seats[1].hud.GuideArrowText}'");
+            else Check("l'obiettivo del posto 2 dice la strada di casa (e' lontano)", t1.Contains("cattedrale a"));
+            Check("l'obiettivo del posto 1 non la dice (e' alla cattedrale)", !t0.Contains("la corda dell'isola a") && !t0.Contains("cattedrale a"));
             Check("i due obiettivi sono diversi", t0 != t1);
             Check("e' una riga d'orario seguita dal luogo vicino al posto 2", farSite == null || t1.Contains(" m"));
         }

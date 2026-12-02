@@ -36,8 +36,8 @@ namespace PryingEyes.Deserto
 
         // ------------------------------------------------------------------ the runway
         /// <summary>The runway runs south along x = <see cref="RunwayX"/>, from its north end to the edge of the island, where the plane leaves the rock. A plane needs to roll about 30 m to reach the speed it
-        /// flies at (<see cref="DesertFlight.TakeoffSpeed"/>); the first parks 70 m from the edge. It flies on level at the height of the deck: above the ceiling that the flight keeps over the sand,
-        /// a plane does not climb (and does not have to).</summary>
+        /// flies at (<see cref="DesertFlight.TakeoffSpeed"/>); the first parks 70 m from the edge. It flies on level at the height of the deck, which is above the ceiling that the flight keeps over the
+        /// sand; near the island a plane in the air may climb over the deck again (<see cref="DesertFlight.CeilingAt"/>), so that it can come back and land here.</summary>
         public const float RunwayX = 72f, RunwayHalfWidth = 3.6f, RunwayNorthZ = 92f, FirstPlaneZ = 40f, PlanePitch = 9f;
         /// <summary>The painted strip stops this far before the edge: the rounded corner of the plateau cuts into the last few metres, and the plane leaves the rock over the corner.</summary>
         public const float RunwayPaintStop = 4f;

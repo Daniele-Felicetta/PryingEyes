@@ -27,6 +27,13 @@ namespace PryingEyes
         float rideSimT;
         bool rideGrounded = true, rideDismount, rideHintJump, rideBoosting;
         string rideHint;
+        /// <summary>How much farther than from his own feet a rider reaches a lever (m): the eye of the saddle sits back from the front wheel.</summary>
+        const float SaddleReach = 0.9f;
+#if !PE_DISTRIBUTION_BUILD
+        bool rideTestUse;
+        /// <summary>For tests: as if Use were pressed in the saddle in the next frame.</summary>
+        internal void RideTestUse() => rideTestUse = true;
+#endif
 
         public bool Riding => bike != null;
         /// <summary>Il turbo e' inserito (Maiusc col gas, e la velocita' oltre il massimo normale): lo legge il tachimetro.</summary>
@@ -54,6 +61,17 @@ namespace PryingEyes
             vel.x = Mathf.Sin(rideHeading) * speed; vel.z = Mathf.Cos(rideHeading) * speed;
             rideTop = Mathf.Max(rideTop, speed + 1f);
             rideSpeedShown = speed;
+        }
+
+        /// <summary>For tests: a plane in the air at 'at', heading 'heading' (radians), at 'speed' (m/s): to try a landing on the runway without flying the whole way round.</summary>
+        internal void RideTestInAir(Vector3 at, float heading, float speed)
+        {
+            if (!Riding) return;
+            Teleport(at);
+            rideHeading = heading; yaw = heading; rideLook = rideLookPrev = 0f;
+            vel = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)) * speed;
+            rideTop = Mathf.Max(rideTop, speed + 1f); rideSpeedShown = speed;
+            rideGrounded = false; rideDismount = false; rideHistN = 0; rideCrashCool = 0.5f;
         }
 #endif
 
@@ -265,6 +283,13 @@ namespace PryingEyes
             if (plane) { boostKey = false; handbrake = false; }
             bool canExit = !plane || rideGrounded;
             bool usePressed = inputEnabled && (SeatInput.GetKeyDown(KeyCode.F) || TouchControls.Down(TouchControls.Action.Use));
+#if !PE_DISTRIBUTION_BUILD
+            if (rideTestUse) { usePressed = true; rideTestUse = false; }
+#endif
+            // the levers of the flying island (the lift and the call of it, the slide, the halt, the bell) are used from the saddle, without getting off, when the bike stands almost still and one looks at them
+            bool lever = rideGrounded && Mathf.Abs(rideSpeedShown) < 1.5f && DesertIslandBody.Active && !GameMenu.Blocked
+                && Proc.Interact.Tick(cam, DesertIslandBody.UsableFromSaddle, SaddleReach);
+            if (usePressed && lever) { Proc.Interact.TryUse(); usePressed = false; if (bike == null) return; }
             if (usePressed)
             {
                 if (plane)
@@ -360,7 +385,8 @@ namespace PryingEyes
             {
                 Vector3 here = transform.position;
                 sandY = DesertWorld.Height(here.x, here.z);
-                flightVy = DesertFlight.VerticalSpeed(along, grounded, climb, rideDismount || braking, DesertFlight.Ceiling + sandY - here.y);
+                float ceiling = DesertIslandBody.Active ? DesertIslandBody.I.FlightCeiling(here, sandY, grounded) : DesertFlight.Ceiling + sandY;
+                flightVy = DesertFlight.VerticalSpeed(along, grounded, climb, rideDismount || braking, ceiling - here.y);
                 vel.y = grounded && flightVy <= 0f ? -4f : Mathf.MoveTowards(grounded ? Mathf.Max(0f, vel.y) : vel.y, flightVy, 15f * dt);
             }
             else vel.y = grounded ? -4f : Mathf.Max(vel.y - gravity * dt, -30f);
@@ -452,20 +478,22 @@ namespace PryingEyes
             if (plane)
             {
                 string use = "[" + PadControls.UseKey + "]";
-                // on the flying island the plane is above the ceiling of the flight: it does not climb off the ground, it rolls along the runway and leaves the rock at its end
+                // on the flying island the plane is above the ceiling of the flight: it does not climb off the ground, it rolls along the runway and leaves the rock at its end; near the island, in the air, it
+                // may climb over the deck again and land on the runway (DesertFlight.CeilingAt)
                 bool onIsland = DesertIslandBody.Active && DesertIslandBody.I.Carries(transform.position);
                 string takeoff = onIsland ? (PadControls.Preferred ? "Stick ↑ lungo la pista: dal bordo dell'isola si vola" : "W lungo la pista: dal bordo dell'isola si vola")
                     : PadControls.Preferred ? "Stick ↑ + A decolla" : "W + Spazio decolla";
+                string climbBack = !rideGrounded && DesertIslandBody.Active && DesertIslandBody.I.InFlightReach(transform.position) ? (PadControls.Preferred ? "A" : "Spazio") + " sali fino alla pista dell'isola   ·   " : "";
                 rideHint = rideDismount ? (rideGrounded ? "Frenata per scendere" : "Atterraggio in corso   " + use + " annulla")
                     : rideGrounded ? takeoff + "   ·   " + use + " scendi"
-                    : use + " atterra e scendi";
+                    : climbBack + use + " atterra e scendi";
             }
             else if (rideHint == null || canJumpOff != rideHintJump)
             {
                 rideHintJump = canJumpOff;
                 rideHint = "[" + PadControls.UseKey + "] " + (canJumpOff ? "salta dalla moto" : "scendi");
             }
-            hud?.SetPrompt(rideHint);
+            if (!lever) hud?.SetPrompt(rideHint);          // at a lever its own line stays
 
             // ---- il rumore: il motore si sente, piu' lontano quanto piu' si corre
             rideNoiseT -= dt;

@@ -24,5 +24,17 @@ namespace PryingEyes.Deserto
             if (climb && speed >= TakeoffSpeed) return Math.Clamp(headroom * 2f, 0f, ClimbSpeed);
             return 0f;
         }
+
+        /// <summary>The ceiling over the sand is far under the flying island: within <see cref="IslandReach"/> of the middle of its plateau (measured on the flat) a plane that is in the air may climb to
+        /// <see cref="IslandClearance"/> over its deck, so that it can come back and land on the runway. A plane that rolls on the deck does not lift off it: it flies off the end of the runway.</summary>
+        public const float IslandReach = 500f, IslandClearance = 40f;
+
+        /// <summary>How high a plane may climb (a world height): over the sand at <paramref name="sandY"/>, and near the flying island whose deck is at <paramref name="deckY"/>
+        /// (<paramref name="fromIsland"/> metres on the flat from the middle of the plateau; a huge number where there is no island).</summary>
+        public static float CeilingAt(float sandY, float deckY, float fromIsland, bool grounded)
+        {
+            float open = sandY + Ceiling;
+            return !grounded && fromIsland <= IslandReach ? Math.Max(open, deckY + IslandClearance) : open;
+        }
     }
 }

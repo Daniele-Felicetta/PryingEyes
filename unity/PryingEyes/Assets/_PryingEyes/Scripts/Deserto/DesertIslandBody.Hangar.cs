@@ -30,6 +30,12 @@ namespace PryingEyes.Deserto
         public int HangarRows => hangarRows;
         public bool HangarLampsOn => hangarLit;
         public bool HasHangar => hangarRoot != null;
+        /// <summary>The height of the middle of the name boards over the deck: the tops of the bikes are far under it and one walks under them.</summary>
+        public const float NameBoardHeight = 2.32f;
+        /// <summary>Where the bell that calls the vehicles home stands (island frame): against the south-west corner of the roof, on the way one comes from the cathedral, clear of the way out of the first bay.</summary>
+        public static readonly Vector3 RecallPosition = new Vector3(50.4f, 0f, 6.5f);
+        IslandPost recallPost;
+        public IslandPost RecallSpot => recallPost;
 
         /// <summary>Builds the hangar for so many rows (one for each seat of a split screen) and the runway. Rebuilt when asked again (the tests do it after filling or emptying a garage).</summary>
         public void BuildHangar(int rows)
@@ -87,17 +93,20 @@ namespace PryingEyes.Deserto
             var sign = DesertGarageSite.WorldText(hangarRoot, "Insegna", new Vector3(cx, top + hS - 0.2f, z0 - 0.56f), Quaternion.identity, new Vector2(Mathf.Max(5f, w * 0.9f), 0.46f), "HANGAR  ·  BOZZO MOTO", 40, SignGold);
             sign.fontStyle = FontStyle.Bold;
 
-            // ---- the name board of every bay of the first row, on a post at its west side, facing west (the way one comes from the cathedral)
+            // ---- the name board of every bay of the first row, hung from the sheet on two thin rods at the west side of its bay, over the head, facing west (the way one comes from the cathedral): on posts at
+            // the height of the eye they were a fence in front of the bikes
             hangarNames.Clear();
             var steel = HangarMaterial(HangarSteel, 0.55f, 0.45f);
             var board = HangarMaterial(HangarBoard, 0.2f, 0.4f);
             for (int k = 0; k < DesertIslandYard.Bays; k++)
             {
                 DesertIslandYard.Bay(0, k, out float bx, out float bz);
-                float tx = bx - 1.45f;
-                Prim(PrimitiveType.Cube, "Paletto", new Vector3(tx, top + 0.805f, bz), new Vector3(0.06f, 1.61f, 0.06f), steel);
-                Prim(PrimitiveType.Cube, "Tabella", new Vector3(tx - 0.0f, top + 1.78f, bz), new Vector3(0.04f, 0.34f, 0.92f), board);
-                hangarNames.Add(DesertGarageSite.WorldText(hangarRoot, "Nome " + (k + 1), new Vector3(tx - 0.025f, top + 1.78f, bz), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.88f, 0.30f), "", 26, SignGold));
+                float tx = bx - 1.45f, hung = top + NameBoardHeight;
+                float under = Mathf.Lerp(roofS.y, roofN.y, Mathf.InverseLerp(roofS.z, roofN.z, bz)) - 0.035f;          // the underside of the sheet over this bay
+                for (int s = -1; s <= 1; s += 2)
+                    Prim(PrimitiveType.Cube, "Tirante", new Vector3(tx, (under + hung + 0.17f) * 0.5f, bz + s * 0.36f), new Vector3(0.018f, under - hung - 0.17f, 0.018f), steel);
+                Prim(PrimitiveType.Cube, "Tabella", new Vector3(tx, hung, bz), new Vector3(0.04f, 0.34f, 0.92f), board);
+                hangarNames.Add(DesertGarageSite.WorldText(hangarRoot, "Nome " + (k + 1), new Vector3(tx - 0.025f, hung, bz), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.88f, 0.30f), "", 26, SignGold));
             }
 
             // ---- the lamps under the sheet: lit at night
@@ -117,11 +126,13 @@ namespace PryingEyes.Deserto
                 lg.localPosition = new Vector3(cx, ly - 0.25f, lz);
                 var l = lg.gameObject.AddComponent<Light>();
                 l.type = LightType.Point; l.range = 14f; l.intensity = 2.6f; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
+                Stealth.SetLightLayers(l, 3u);          // the bodies and the arms too
                 hangarLamps.Add(l);
                 bulb.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
 
             BuildRunway();
+            BuildRecall();
             hangarLit = false;
             hangarT = 0f;
             DesertGarage.Bought -= OnHangarBought;
@@ -155,6 +166,77 @@ namespace PryingEyes.Deserto
             AttachMesh(hangarRoot, mesh, ShadowCastingMode.On);
         }
 
+        // ------------------------------------------------------------------ the bell that calls the vehicles home
+        /// <summary>A stone post with a big brass counter bell and a lantern on a rod behind it: F (from the saddle too) brings home every vehicle of the player that was left away from its place, on the sand
+        /// as well, which the island may by now have left far behind.</summary>
+        void BuildRecall()
+        {
+            var go = new GameObject("Campanello del richiamo").transform;
+            go.SetParent(hangarRoot, false);
+            go.localPosition = RecallPosition;
+            var m = new IslandMesh { surf = IslandMesh.Stone };
+            m.Box(new Vector3(0f, 0.45f, 0f), new Vector3(0.56f, 0.9f, 0.56f), PierStone);
+            m.Box(new Vector3(0f, 0.94f, 0f), new Vector3(0.7f, 0.08f, 0.7f), PierDark);
+            m.surf = IslandMesh.Smooth;
+            var brass = new Color(0.66f, 0.44f, 0.17f);
+            m.Frustum(new Vector3(0f, 0.98f, 0f), new Vector3(0f, 1.02f, 0f), 0.24f, 0.24f, 20, Iron);          // the plate
+            m.Frustum(new Vector3(0f, 1.02f, 0f), new Vector3(0f, 1.09f, 0f), 0.21f, 0.195f, 20, brass, false, false);          // the dome, in rings
+            m.Frustum(new Vector3(0f, 1.09f, 0f), new Vector3(0f, 1.15f, 0f), 0.195f, 0.145f, 20, brass, false, false);
+            m.Frustum(new Vector3(0f, 1.15f, 0f), new Vector3(0f, 1.185f, 0f), 0.145f, 0.05f, 20, brass, false, true);
+            m.Frustum(new Vector3(0f, 1.185f, 0f), new Vector3(0f, 1.23f, 0f), 0.016f, 0.016f, 8, Iron);          // the button
+            m.Frustum(new Vector3(0f, 1.23f, 0f), new Vector3(0f, 1.255f, 0f), 0.042f, 0.03f, 10, brass);
+            m.Beam(new Vector3(0.24f, 0.98f, 0.24f), new Vector3(0.24f, 1.72f, 0.24f), 0.04f, 0.04f, Iron);          // the rod of the lantern, behind
+            m.Lantern(new Vector3(0.24f, 1.72f, 0.24f), 0.18f, 0.22f, Iron, Lamp);
+            var mesh = m.ToMesh("Isola: campanello del richiamo");
+            hangarMeshes.Add(mesh);
+            AttachMesh(go, mesh, ShadowCastingMode.On);
+            var bc = go.gameObject.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, 0.5f, 0f); bc.size = new Vector3(0.56f, 1.0f, 0.56f);
+            // what it is for, on the two faces one comes upon: the west one (from the cathedral) and the south one (from the forecourt)
+            for (int face = 0; face < 2; face++)
+            {
+                var at = face == 0 ? new Vector3(-0.285f, 0.52f, 0f) : new Vector3(0f, 0.52f, -0.285f);
+                var sign = DesertGarageSite.WorldText(go, "Cartello", at, Quaternion.Euler(0f, face == 0 ? 90f : 0f, 0f), new Vector2(0.52f, 0.36f), "RICHIAMA\nI MEZZI", 14, SignGold);
+                sign.fontStyle = FontStyle.Bold; sign.resizeTextMinSize = 6;
+            }
+            var lg = new GameObject("Luce").transform;
+            lg.SetParent(go, false);
+            lg.localPosition = new Vector3(0.24f, 1.84f, 0.07f);
+            var l = lg.gameObject.AddComponent<Light>();
+            l.type = LightType.Point; l.range = 8f; l.intensity = 3f; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
+            Stealth.SetLightLayers(l, 3u);
+            hangarLamps.Add(l);
+            recallPost = go.gameObject.AddComponent<IslandPost>();
+            recallPost.island = this; recallPost.kind = IslandPost.Kind.Recall; recallPost.local = RecallPosition + new Vector3(0f, 1.2f, 0f); recallPost.radius = 2.8f;
+        }
+
+        /// <summary>"2 MOTO E L'AEREO": what the bell would call home for this player (null when everything is where it belongs); 'n' is how many.</summary>
+        static string Strays(PlayerController p, out int n)
+        {
+            DesertBikes.CountStrayed(p, out int bikes, out int planes);
+            n = bikes + planes;
+            if (n == 0) return null;
+            string moto = bikes == 0 ? null : bikes == 1 ? "1 MOTO" : bikes + " MOTO";
+            string aerei = planes == 0 ? null : planes == 1 ? "L'AEREO" : planes + " AEREI";
+            return moto == null ? aerei : aerei == null ? moto : moto + " E " + aerei;
+        }
+
+        public string RecallPrompt(PlayerController p)
+        {
+            string what = Strays(p, out _);
+            return what == null ? "CAMPANELLO DEI MEZZI: SONO TUTTI AL LORO POSTO" : $"SUONA IL CAMPANELLO: RICHIAMA {what}\nCiò che hai lasciato in giro, anche giù sulla sabbia, torna al suo posto";
+        }
+
+        public void RecallUse(PlayerController p)
+        {
+            string what = Strays(p, out int n);
+            if (what == null) { Sfx.UI(SoundBank.BookNo, 0.6f); Say("I tuoi mezzi sono tutti al loro posto: non c'è niente da richiamare."); return; }
+            DesertBikes.ReturnHome(p);
+            Sfx.At(SoundBank.Bell, WorldOf(RecallPosition + new Vector3(0f, 1.2f, 0f)), 1f, 0.85f, 4f, 60f);
+            DesertGarageSite.Delivered(WorldOf(new Vector3(DesertIslandYard.HangarX0, DesertIsland.DeckY, DesertIslandYard.HangarZ0)));          // the thud and the dust of something put down in the hangar
+            Say($"Un colpo di campanello: {what.ToLowerInvariant()} {(n == 1 ? "torna al suo posto" : "tornano al loro posto")}.");
+        }
+
         Material HangarMaterial(Color c, float metal, float smooth)
         {
             var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Isola: hangar" };
@@ -181,6 +263,7 @@ namespace PryingEyes.Deserto
         {
             if (hangarRoot != null) Destroy(hangarRoot.gameObject);
             hangarRoot = null;
+            recallPost = null;
             hangarNames.Clear();
             hangarLamps.Clear();
             foreach (var mesh in hangarMeshes) if (mesh != null) Destroy(mesh);

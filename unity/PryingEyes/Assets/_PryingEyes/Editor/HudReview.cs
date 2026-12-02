@@ -147,6 +147,22 @@ namespace PryingEyes.EditorTools
             // 17.6 is a daylight of about 0.4: the half sun, and shades half way between the day's and the night's
             new Scenario { name = "desert-dusk", background = "sand", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 17.6f, "tramonto"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Dawn) },
             new Scenario { name = "desert-night", background = "night", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 23.5f, "notte"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Moon) },
+            // the longest the desert says with the flying island: the first line takes two, the second goes under it, and neither runs into the label of the arrow
+            new Scenario { name = "desert-far", background = "sand", desert = true, sizes = new[] { HD, Ref, Wide }, setup = h =>
+            {
+                DesertSetup(h, 17.6f, "tramonto");
+                h.SetObjective("17:36  ·  tramonto  ·  praterie  ·  dungeon a 1200 m, davanti a sinistra  ·  la corda dell'isola a 1400 m, dietro a sinistra\n"
+                    + "<color=#b8ae9c>La corda dell'isola pende dal molo: agganciati e ti tira su  ·  moto: maniglia dell'ascensore</color>");
+                h.SetGuideArrow(true, -150f, 1400f, "corda dell'isola  ·  1,4 km", new Color(1f, 0.80f, 0.42f));
+                Set(h, "arrowAngle", -150f);
+            }, verify = (h, tag) =>
+            {
+                var head = h.Part("Objective").GetComponent<Text>();
+                var sub = h.Part("ObjectiveSub").GetComponent<Text>();
+                Check(tag + " the long first line takes two lines", head.preferredHeight > 24f, head.preferredHeight.ToString("F0"));
+                float headBottom = head.rectTransform.anchoredPosition.y - Mathf.Min(head.preferredHeight, head.rectTransform.rect.height);
+                Check(tag + " the second line sits under the first", sub.rectTransform.anchoredPosition.y <= headBottom + 0.5f, $"second at {sub.rectTransform.anchoredPosition.y:F0}, the first ends at {headBottom:F0}");
+            } },
         };
 
         static void DesertVerify(HUD h, string tag, HudArt.Glyph glyph)
@@ -161,7 +177,8 @@ namespace PryingEyes.EditorTools
             Set(h, "objectiveAge", 20f);
             Call(h, "UpdateObjective", 0.016f);
             Check(tag + " the second line has faded out after the hold", sub.color.a < 0.01f, sub.color.a.ToString("F2"));
-            Check(tag + " the first line rests at half strength", Mathf.Abs(h.Part("Objective").GetComponent<Text>().color.a - 0.96f * 0.55f) < 0.02f, h.Part("Objective").GetComponent<Text>().color.a.ToString("F2"));
+            float rest = 0.96f * Mathf.Lerp(0.55f, 0.85f, Mathf.Clamp01(Deserto.DesertMode.Clock.Now.daylight));
+            Check(tag + " the first line rests at half strength by night, nearly whole in the glare of the day", Mathf.Abs(h.Part("Objective").GetComponent<Text>().color.a - rest) < 0.02f, h.Part("Objective").GetComponent<Text>().color.a.ToString("F2") + " wanted " + rest.ToString("F2"));
             Check(tag + " the top left corner is shaded for the sky", h.Part("OmbraInAlto").GetComponent<Image>().color.a > 0.15f);
             Check(tag + " no letter carries an outline any more", h.GetComponentsInChildren<Outline>(true).Length == 0);
         }
@@ -357,6 +374,10 @@ namespace PryingEyes.EditorTools
             // the safe frame: in on a screen wider than 2:1, the whole of it on a 16:9 one, and the medallion is inside it
             float want = Mathf.Max(0f, (size.x / (float)size.y * 720f - 1440f) * 0.5f);
             Check(tag + " the safe frame is " + want.ToString("F0") + " units", Mathf.Abs(hud.FrameInset - want) < 1f, "is " + hud.FrameInset.ToString("F1"));
+            var shade = hud.Part("FondoVita") as RectTransform;
+            var shadeTop = hud.Part("OmbraInAlto") as RectTransform;
+            Check(tag + " the corner shades reach as far into a wide frame as on 16:9", shade != null && shadeTop != null && Mathf.Abs(shade.sizeDelta.x - (700f + want)) < 1f && Mathf.Abs(shadeTop.sizeDelta.x - (820f + want)) < 1f,
+                shade == null || shadeTop == null ? "no shade" : shade.sizeDelta.x.ToString("F0") + " and " + shadeTop.sizeDelta.x.ToString("F0"));
             var medallion = hud.Part("Vitali");
             if (medallion != null)
             {

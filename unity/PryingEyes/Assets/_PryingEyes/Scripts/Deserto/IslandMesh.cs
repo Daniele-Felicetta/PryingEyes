@@ -136,6 +136,40 @@ namespace PryingEyes.Deserto
             }
         }
 
+        /// <summary>The round grip at the end of a lever, with its middle at 'at' and a radius 'r' (a cylinder with its edges taken off): a box there looked like a toy brick.</summary>
+        public void Knob(Vector3 at, float r, Color col)
+        {
+            float wasSurf = surf;
+            surf = Smooth;
+            Vector3 low = at - Vector3.up * (r * 0.45f), high = at + Vector3.up * (r * 0.45f);
+            Frustum(at - Vector3.up * r, low, r * 0.5f, r, 10, col, true, false);
+            Frustum(low, high, r, r, 10, col, false, false);
+            Frustum(high, at + Vector3.up * r, r, r * 0.5f, 10, col, false, true);
+            surf = wasSurf;
+        }
+
+        /// <summary>A lantern that stands with its floor at 'at' (or hangs with it there): an iron floor and four corner bars, the glass between them that shines with its own light, a hipped iron roof and a
+        /// knob on top. 'w' is the width of the floor and 'h' the height of the box under the roof's top (the knob rises 7% above it).</summary>
+        public void Lantern(Vector3 at, float w, float h, Color iron, Color glass)
+        {
+            float wasEmit = emit, wasSurf = surf;
+            surf = Smooth;
+            emit = 0f;
+            Box(at + new Vector3(0f, h * 0.05f, 0f), new Vector3(w, h * 0.1f, w), iron);
+            float bar = w * 0.11f, off = (w - bar) * 0.5f;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    Box(at + new Vector3(sx * off, h * 0.41f, sz * off), new Vector3(bar, h * 0.62f, bar), iron);
+            emit = 0.46f;
+            float pane = w - bar * 1.3f;
+            Box(at + new Vector3(0f, h * 0.41f, 0f), new Vector3(pane, h * 0.62f, pane), glass, false, false);
+            emit = 0f;
+            Box(at + new Vector3(0f, h * 0.745f, 0f), new Vector3(w, h * 0.05f, w), iron);
+            Frustum(at + new Vector3(0f, h * 0.77f, 0f), at + new Vector3(0f, h * 0.97f, 0f), w * 0.70f, w * 0.17f, 8, iron);
+            Box(at + new Vector3(0f, h * 1.01f, 0f), new Vector3(w * 0.15f, h * 0.12f, w * 0.15f), iron);
+            emit = wasEmit; surf = wasSurf;
+        }
+
         public Mesh ToMesh(string name)
         {
             var m = new Mesh { name = name };
