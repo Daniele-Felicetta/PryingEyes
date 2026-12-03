@@ -27,12 +27,12 @@ namespace PryingEyes.Pista
             new Entry(302, 2828, "Saliscendi scorrevole"),
             new Entry(64, 2508, "Corto, veloce e collinare"),
             new Entry(53, 2936, "Tecnico e piatto: tanti tornanti"),
-            new Entry(236, 3084, "Il piu' tecnico: quindici tornanti"),
+            new Entry(236, 3084, "Il più tecnico: quindici tornanti"),
             new Entry(92, 2938, "Tornanti in salita"),
             new Entry(97, 3612, "Misto e lungo"),
             new Entry(291, 3506, "Collinare, senza respiro"),
             new Entry(111, 4055, "Lungo e scorrevole"),
-            new Entry(165, 4139, "Il piu' lungo: la pista di punta"),
+            new Entry(165, 4139, "Il più lungo: la pista di punta"),
         };
 
         public static int Count { get { return All.Length; } }

@@ -12,11 +12,16 @@ namespace PryingEyes
         const float RoundPulseTime = 1.6f;
         static readonly Color RoundInk = new Color(0.90f, 0.21f, 0.17f);
         static readonly Color RoundHot = new Color(1f, 0.30f, 0.22f);
+        static Font numerals;
+
+        /// <summary>The face of the numeral: a serif whose figures all stand on the line. The serif of the HUD (Georgia) has old-style figures, and its 3, 4, 5, 7 and 9 hung down onto
+        /// the word PUNTI under them.</summary>
+        static Font Numerals() => numerals != null ? numerals : numerals = Font.CreateDynamicFontFromOSFont(new[] { "Palatino Linotype", "Book Antiqua", "Times New Roman" }, 52);
 
         void BuildRoundUI()
         {
             roundText = MakeText("Round", new Vector2(0f, 0f), new Vector2(198f, 108f), new Vector2(230f, 62f), 52, TextAnchor.LowerLeft, "", RoundInk, FontStyle.Bold);
-            roundText.font = Serif();
+            roundText.font = Numerals();
         }
 
         /// <summary>n = 0 spegne il numero (nuova partita). 'pulse' lo fa lampeggiare.</summary>

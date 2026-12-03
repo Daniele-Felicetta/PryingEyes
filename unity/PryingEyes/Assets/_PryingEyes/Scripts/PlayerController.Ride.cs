@@ -164,7 +164,7 @@ namespace PryingEyes
                 if (Physics.CheckCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.3f, 0.34f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) continue;
                 spot = p; found = true; break;
             }
-            if (!found) { hud?.Toast("Non c'e' spazio per scendere qui."); rideDismount = false; return; }
+            if (!found) { hud?.Toast("Non c'è spazio per scendere qui."); rideDismount = false; return; }
             ThirdPersonView.BeginRideTransition(this);
             b.Park(root, h);
             EndRide();

@@ -147,6 +147,67 @@ namespace PryingEyes
             if (sackPlate != null) { var plate = sackPlate.color; plate.a = desertLook ? Mathf.Lerp(0.55f, 0.86f, day) : 0.5f; sackPlate.color = plate; }
         }
 
+        // ------------------------------------------------------------------ the bands behind the writings that no corner shade reaches
+        /// <summary>The announcement in the middle of the sky and the two lines of the objective run far past the dark part of the corner shade: each of the two has a soft band of its own, sized
+        /// to its words. Under the announcement it is faint in the rooms and strong in the glare of the desert's day; the objective has its band in the desert by day only.</summary>
+        Image bannerBand, objectiveBand;
+        const float BannerBandHeight = 170f, BannerStrength = 0.82f, ObjectiveStrength = 0.74f, ObjectiveMargin = 12f;
+
+        void BuildBands()
+        {
+            objectiveBand = MakeBand("FasciaObiettivo", true);
+            bannerBand = MakeBand("FasciaAnnuncio", false);
+            var rt = bannerBand.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, -168f); rt.sizeDelta = new Vector2(1000f, BannerBandHeight);        // the middle of the two lines of the announcement
+        }
+
+        Image MakeBand(string name, bool fromEdge)
+        {
+            var image = MakeImage(name, new Color(1f, 1f, 1f, 0f));
+            image.sprite = HudArt.Band(fromEdge);
+            return image;
+        }
+
+        /// <summary>The band of the announcement is as long as its longer line: the words end inside its darker part.</summary>
+        void FitBannerBand()
+        {
+            if (bannerBand == null) return;
+            float words = Mathf.Max(bannerText.preferredWidth, bannerSub.preferredWidth);
+            bannerBand.rectTransform.sizeDelta = new Vector2(Mathf.Min(words / 0.62f + 120f, 1500f), BannerBandHeight);
+        }
+
+        void SetBannerBand(float shown)
+        {
+            if (bannerBand == null) return;
+            var c = bannerBand.color; c.a = shown * Mathf.Lerp(0.28f, BannerStrength, Glare); bannerBand.color = c;
+        }
+
+        /// <summary>One band behind the two lines of the objective (one each looked like two grey stripes with a seam of sky between them): from the edge of the screen to past the end of the
+        /// longer line, as strong as the day behind it and as the lines themselves. While the advice fades the band closes up on the first line.</summary>
+        void BackObjective()
+        {
+            if (objectiveBand == null) return;
+            float first = objectiveText.text.Length == 0 ? 0f : objectiveText.color.a;
+            float second = objectiveSub == null || objectiveSub.text.Length == 0 ? 0f : objectiveSub.color.a;
+            float alpha = Mathf.Max(first, second) * ObjectiveStrength * Glare;
+            var c = objectiveBand.color; c.a = alpha; objectiveBand.color = c;
+            if (alpha <= 0f) return;
+            float top = objectiveText.rectTransform.anchoredPosition.y, right = RightEnd(objectiveText, 500f), bottom = Foot(objectiveText);
+            if (second > 0f)
+            {
+                float held = Mathf.Clamp01(second * 2f);
+                right = Mathf.Lerp(right, Mathf.Max(right, RightEnd(objectiveSub, 640f)), held);
+                bottom = Mathf.Lerp(bottom, Foot(objectiveSub), held);
+            }
+            Pin(objectiveBand.rectTransform, new Vector2(0f, 1f), new Vector2(-frameInset, top + ObjectiveMargin),
+                new Vector2((frameInset + right) / HudArt.BandFull + 24f, top - bottom + 2f * ObjectiveMargin));
+        }
+
+        static float RightEnd(Text line, float widest) => line.rectTransform.anchoredPosition.x + Mathf.Min(line.preferredWidth, widest);
+
+        static float Foot(Text line) => line.rectTransform.anchoredPosition.y - Mathf.Min(line.preferredHeight, line.rectTransform.rect.height);
+
         // ------------------------------------------------------------------ the chip: where you are
         Image chipGlyph, chipRule;
         int chipShown = -1;
@@ -242,7 +303,8 @@ namespace PryingEyes
             // at rest it is half there; in the glare of the desert's day it stays nearly whole, or it cannot be read against the sky
             SetAlpha(objectiveText, Dim, Mathf.Lerp(Mathf.Lerp(0.55f, 0.85f, Glare), 1f, fresh));
             float covered = objectivePushed && bannerT > 0f ? FadeAlpha(bannerT, BannerTime) : 0f;
-            if (objectiveSub != null) SetAlpha(objectiveSub, new Color(0.84f, 0.80f, 0.72f), fresh * (1f - covered));
+            if (objectiveSub != null) SetAlpha(objectiveSub, Color.Lerp(new Color(0.84f, 0.80f, 0.72f), Ink, Glare), fresh * (1f - covered));
+            BackObjective();
         }
     }
 }

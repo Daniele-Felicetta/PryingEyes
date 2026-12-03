@@ -51,12 +51,27 @@ namespace PryingEyes
         public static float Fov { get { Load(); return fov; } }
         /// <summary>The angle across the picture, in degrees, that a field of view of <paramref name="vertical"/> gives on this screen once the ceiling of ViewField is applied: what the eye
         /// notices at the edges, and what the Image page and the camera page of the desert hub show for the setting.</summary>
-        public static float FovAcross(float vertical)
-        {
-            float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
-            return ViewField.Across(ViewField.Standing(vertical, aspect), aspect);
-        }
+        public static float FovAcross(float vertical) => ViewField.Across(ViewField.Standing(vertical, ViewShape), ViewShape);
         public static string FovLabel(float vertical) => Mathf.RoundToInt(FovAcross(vertical)) + "°";
+        static float ScreenAspect => aspectOverride > 0f ? aspectOverride : Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
+        /// <summary>Only for the checks: when above zero it stands for the shape of the screen (width over height) in the field-of-view rows.</summary>
+        internal static float aspectOverride = 0f;
+        /// <summary>The shape the field-of-view rows speak of: the screen's, or with the screen shared that of the narrowest part, the one where the choice shows the most.</summary>
+        static float ViewShape
+        {
+            get
+            {
+                float screen = ScreenAspect;
+                if (!SplitScreen.Active) return screen;
+                float narrowest = float.MaxValue;
+                foreach (var seat in Seats.All) narrowest = Mathf.Min(narrowest, Seats.ViewAspect(seat, screen * seat.view.width / seat.view.height));
+                return narrowest;
+            }
+        }
+        /// <summary>Where the field-of-view sliders end on this screen (ViewField.SliderMax), and where they show the choice: one made for a narrower screen is shown at the end and
+        /// kept as it is until the slider is moved.</summary>
+        public static float FovSliderMax => ViewField.SliderMax(ViewShape);
+        public static float FovShown => Mathf.Min(Fov, FovSliderMax);
         public static float Motion { get { Load(); return motion; } }
         public static float CoopHudScale { get { Load(); return coopHud; } }
         /// <summary>Visuale in terza persona (0.8.0): la camera sta dietro la spalla del proprio personaggio. Predefinita: prima persona.</summary>

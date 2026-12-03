@@ -316,7 +316,7 @@ namespace PryingEyes.Proc
             if (closerCol != null) closerCol.enabled = false;
             var gm = GameManager.I;
             string msg = data.kind == AnnexKind.Torre ? "Qualcosa si muove alla base della torre." : data.kind == AnnexKind.Cripta ? "Il sigillo della botola si dissolve."
-                : data.kind == AnnexKind.Sacrario ? "Il muro rientra su un cunicolo basso: chinati (C) e segui la luce rossa." : "L'edera si ritira: c'è una porta.";
+                : data.kind == AnnexKind.Sacrario ? "Il muro rientra su un cunicolo basso: chinati (" + (PadControls.Preferred ? "B" : "C") + ") e segui la luce rossa." : "L'edera si ritira: c'è una porta.";
             gm?.hud?.Toast(msg);
             if (data.kind == AnnexKind.Sacrario)
             {

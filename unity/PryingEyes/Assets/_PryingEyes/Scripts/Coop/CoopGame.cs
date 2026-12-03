@@ -238,7 +238,7 @@ namespace PryingEyes
                     if (!r.Ok || s == Coop.Slot) return;
                     names[s] = nm; looks[s] = lk; levels[s] = Mathf.Clamp(lv, 1, Characters.Leveling.MaxLevel);
                     GetPlayer(s)?.SetName(nm);
-                    GameManager.I?.hud?.Toast(nm + " e' entrato nella partita.");
+                    GameManager.I?.hud?.Toast(nm + " è entrato nella partita.");
                     break;
                 }
                 case CoopKind.PlayerLeft:
@@ -311,7 +311,7 @@ namespace PryingEyes
             net.SendToSlot(slot, CoopKind.Welcome, w.ToArray());
             net.SendToAll(CoopKind.PlayerJoined, w.Reset().U8(slot).Str(NameOf(slot)).Str(LookOf(slot)).U16(LevelOf(slot)).ToArray(), true, slot);
             GetPlayer(slot);
-            GameManager.I?.hud?.Toast(NameOf(slot) + " e' entrato nella partita.");
+            GameManager.I?.hud?.Toast(NameOf(slot) + " è entrato nella partita.");
             Debug.Log($"[PryingEyes] coop: {NameOf(slot)} (slot {slot}) salutato: piano {epochFloor} seme {fd.runSeed} epoca {Epoch}");
             HostWorldWelcome(slot);
         }

@@ -41,6 +41,12 @@ stretches whatever stands there (along the radius, 1 / cos squared times: 3.5 ti
 of 75° was 123° across, the default is now 67° from top to bottom and 115° across (the first ceiling, 105°, left 57° and was too narrow for the maintainer). The ceiling never cuts the picture below 45° from top to bottom, so a window much
 wider than tall (the bottom third of a screen shared by three) goes over it instead of becoming a slit.
 
+The slider ends where the picture stops opening on the screen in use (`ViewField.SliderMax`: at 66.6 of 75 on 3440x1440, at 75 on 16:9 and narrower), so that all of its travel does
+something; until 3 December 2026 it ran to 75 on 3440x1440 too, and more than a quarter of its travel, with the default of 70 in it, changed nothing. A wider choice made on another
+screen shows at the end of the slider and is kept until the slider is moved. The camera page of the desert hub ([the-desert.md](the-desert.md)) does the same. With the screen shared,
+both the end of the slider and the degrees speak of the narrowest part: two players side by side on 3440x1440 have the whole range back and read 80° at the default (the row
+used to say 115°, the figure of the whole screen), while three or four read like the screen, whose shape their quarters have.
+
 A sprint, a slide, a landing, the wings, the grapple and the kicks open the view a few degrees (a sprint 7°: 109.5° across on 16:9, 120° on 3440x1440, where its own ceiling stops it) and a bike
 up to 10° at its top speed (it was 17: 136° across on 3440x1440), under a ceiling of their own of 120° across (`ViewField.Moving`; the intensity of the movements scales
 them as before). Aiming never opens the view and keeps the zoom its weapon was made for, also when the ceiling shortened the standing view (`ViewField.Aimed`). The
@@ -99,8 +105,9 @@ when a controller is in use, and **Torna al menu** warns that the split screen c
 
 ## Choosing how to play
 
-**Gioca** (and **Ricomincia dalla cattedrale** after the suspended-expedition question) opens the panel **Come vuoi giocare?** with two buttons,
-**Standard** and **Il deserto**, and **Indietro** (`GameMenu.Mode.cs`). The focus starts on the mode played last time, so Enter or A repeats it; B
+**Gioca** (and **Ricomincia dalla cattedrale** after the suspended-expedition question) opens the panel **Come vuoi giocare?** with three buttons,
+**Standard**, **Il deserto** and (since 0.10) **Su pista**, and **Indietro** (`GameMenu.Mode.cs`). Its second line says what the modes share: Standard
+and the desert the same cathedral and warehouse, the track its own garage. The focus starts on the mode played last time, so Enter or A repeats it; B
 or **Indietro** goes back to the main menu. The choice is kept in `PlayerPrefs` (`PryingEyes.GameMode`; the automated tests never write it) and
 `-deserto` forces the desert. Since 0.9.1 **Ospita una partita** (Cooperativa) asks it too: the same panel, titled **Che partita ospiti?**, whose choice opens the door
 (`GameMenu.HostNow`) and whose **Indietro** and B go back to the co-op panel; a guest is never asked, it starts where the host plays. Split screen asks it too (0.9.1): after
@@ -111,7 +118,8 @@ if it did not start and then **Chi gioca?** shows the reason); **Indietro** and 
 
 Since 0.9.0 the main menu has **Personaggi** (`GameMenu.Characters.cs`): the list of the characters, the selected
 one with its level bar and its figures, **Nuovo personaggio** (a name and the look chosen with **Aspetto**; with no character, **Gioca** and the
-co-op panel open it first), and **Elimina** with a confirmation that says where the file goes. The character in use shows under **Gioca** and in the
+co-op panel open it first), and **Elimina** with a confirmation that says where the file goes. The list shows five at a time, with its pages under
+it, and the experience bar is as wide as the column of the name; everything sits above the lower ornament. The character in use shows under **Gioca** and in the
 co-op panel (*Il tuo personaggio*). In the pause menu **Torna al menu** opens *Tornare al menu?*, which offers **Salva e torna al menu** beside
 **Annulla** and **Lascia la partita** when saving is possible (`GameMenu.Run.cs`; the panel says why not when it is not), and **Gioca** with a
 suspended expedition asks *Una spedizione ti aspetta* with **Riprendi la spedizione** and **Ricomincia dalla cattedrale**. What is kept and the rules:
@@ -139,7 +147,9 @@ comandi** opens it on the page of the device in use. Under the quote *Voi guarda
 wording when a controller is the device in use (`Tips`, `TipFor` in `GameMenu.Design.cs`; every sentence restates something the game says
 elsewhere: the guide, the scoreboard, the systems' comments). The pause screen has a line under *In pausa* with where you are, said as on the
 scoreboard (`HUD.PlaceLine`: the wave and the floor, *La cattedrale*, or in the desert the day and the hour), then points, kills and playing time
-(`PauseStatsText`).
+(`PauseStatsText`). In the catacombs, once the Campanile is built, a brass button comes under **Riprendi**, **Suona la campanella del ritorno**,
+and the others close up to make room for it (`LayoutPause`; until 3 December 2026 it was added at the bottom, under the ornament and over the key
+hints).
 
 **Wiki**, after **Come si gioca** in the main menu, opens the wiki of the game in the browser (`WikiLink.cs`). A built player has its own copy: `Editor/WikiBundle.cs` copies `wiki/site` and `wiki/img` after each build into `PryingEyes_Data\StreamingAssets\wiki`. Where there is no copy the entry is greyed out. In the editor it opens the wiki of the repository.
 
@@ -237,6 +247,19 @@ four sizes every text of **Come vuoi giocare?** fits its box and the version lab
 describes both ways, and **Indietro** returns to the main menu. The photograph (1280x720) was looked at: it showed the two descriptions touching the lower edge of the
 buttons, so they were moved 14 units down and the review was run again (same result, and the photograph was looked at again). `-padtest -nowaves` 89 of 89
 ([controller.md](controller.md#verification)). **Not verified**: the panel with a physical controller, and its look in a real player window.
+
+On 3 December 2026 `MenuReview.Run` gained checks of the layout of every panel: nothing that can be pressed crosses the ornament lines, no two
+controls sit on each other, no free writing sits on a control or on another writing, and no action of the guide wraps. It also photographs the screens of
+the track (preparation, licences, championship; the garage needs the game running), the pause with the return bell, and the list of the characters at its
+fullest. The first run of the new checks on the screens as they were found **Indietro** crossing the lower ornament in **Personaggi**, the warning about
+unreadable saves written over it, and the experience bar off the column of the name; the pause with the bell had its extra button under the ornament.
+After the fixes: 4290 of 4290 checks, and the photos of the pause (with and without the bell), the characters, the guide's keys and the mode panel
+were looked at. **Not verified**: these panels in a real player window and with a physical controller.
+
+Later the same day, with the slider of the field of view that ends at the ceiling of the screen: `MenuReview.Run` passed 4301 of 4301 checks (the new ones take the screen to have the shape of
+each size; the Immagine page at 3440x1440 was looked at, 115° with the slider at its end), and the camera page of the desert hub passed its checks in the player (`-desertotest -desertonly menu`,
+48 of 48, one of them on a screen taken to be 3440x1440). With the shared screen (two and three players on the four sizes, with seats made up for the check) `MenuReview.Run` passed
+4309 of 4309. **Not verified**: the slider in a real player window, shared or not.
 
 Source: `GameMenu.cs`, `GameMenu.Design.cs`, `GameMenu.Display.cs`, `GameMenu.Settings.cs`, `GameMenu.Help.cs`, `GameMenu.Split.cs`,
 `GameMenu.Characters.cs`, `GameMenu.Mode.cs`, `GameMenu.Run.cs`, `MenuWidgets.cs`, `MenuSound.cs`, `MenuMusic.cs`, `MenuEngraving.cs`, `GameSettings.cs`, `GameSettings.More.cs`, `VideoSettings.cs`.

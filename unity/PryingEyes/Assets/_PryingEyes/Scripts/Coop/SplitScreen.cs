@@ -155,10 +155,10 @@ namespace PryingEyes
         public static bool Begin(int count, bool p1Pad, out string error, System.Collections.Generic.IList<PryingEyes.Characters.CharacterRecord> cast = null)
         {
             error = null;
-            if (Active) { error = "Lo split screen e' gia' avviato"; return false; }
-            if (!Supported) { error = "Lo split screen c'e' solo nel gioco per Windows"; return false; }
-            if (!GameManager.proc) { error = "Lo split screen c'e' solo ai piani dell'hotel"; return false; }
-            if (Coop.Active || Coop.WaitingForHost) { error = "C'e' gia' una partita in rete"; return false; }
+            if (Active) { error = "Lo split screen è già avviato"; return false; }
+            if (!Supported) { error = "Lo split screen c'è solo nel gioco per Windows"; return false; }
+            if (!GameManager.proc) { error = "Lo split screen c'è solo ai piani dell'hotel"; return false; }
+            if (Coop.Active || Coop.WaitingForHost) { error = "C'è già una partita in rete"; return false; }
             return Seats.Begin(count, p1Pad, out error, cast);
         }
 

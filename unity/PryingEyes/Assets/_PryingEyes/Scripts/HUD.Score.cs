@@ -79,7 +79,7 @@ namespace PryingEyes
             scoreA = Mathf.MoveTowards(scoreA, want ? 1f : 0f, Time.unscaledDeltaTime * 8f);
             SetScoreAlpha(scoreA);
             // il cartello d'uso ("... [F]") e l'annuncio al centro stanno dove si apre il tabellone: gli cedono il posto, e tornano quando si chiude
-            StandAside(promptText, 1f - scoreA); StandAside(bannerText, 1f - scoreA); StandAside(bannerSub, 1f - scoreA);
+            StandAside(promptText, 1f - scoreA); StandAside(bannerText, 1f - scoreA); StandAside(bannerSub, 1f - scoreA); StandAside(bannerBand, 1f - scoreA);
             if (scoreA <= 0f) return;
             var gm = GameManager.I;
             if (gm == null) return;

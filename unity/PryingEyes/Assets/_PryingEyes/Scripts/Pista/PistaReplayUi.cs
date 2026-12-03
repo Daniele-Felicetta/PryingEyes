@@ -62,7 +62,7 @@ namespace PryingEyes.Pista
             timeText = PistaHud.Label(rt, "Tempo", bc, new Vector2(0f, 0f), new Vector2(-BarW * 0.5f, 70f), new Vector2(240f, 30f), 24, TextAnchor.LowerLeft, Ink, "", FontStyle.Bold);
             modeText = PistaHud.Label(rt, "Modo", bc, new Vector2(1f, 0f), new Vector2(BarW * 0.5f, 70f), new Vector2(560f, 30f), 22, TextAnchor.LowerRight, Dim, "", FontStyle.Bold);
             hint = PistaHud.Label(rt, "Comandi", bc, bc, new Vector2(0f, 16f), new Vector2(1200f, 26f), 16, TextAnchor.LowerCenter, Dim,
-                "SPAZIO  pausa     SX DX  salta 5 s (con MAIUSC 30)     SU GIU  velocita'     C  camera     TAB  pilota     H  nascondi     P  foto     T  esci", FontStyle.Normal);
+                "SPAZIO  pausa     SX DX  salta 5 s (con MAIUSC 30)     SU GIÙ  velocità     C  camera     TAB  pilota     H  nascondi     P  foto     T  esci", FontStyle.Normal);
             toast = PistaHud.Label(rt, "Avviso", tc, tc, new Vector2(0f, -120f), new Vector2(900f, 56f), 40, TextAnchor.MiddleCenter, Ink, "", FontStyle.Bold);
             ended = PistaHud.Label(rt, "Fine", cc, cc, new Vector2(0f, 0f), new Vector2(900f, 90f), 60, TextAnchor.MiddleCenter, Ink, "", FontStyle.Bold);
         }

@@ -35,11 +35,11 @@ namespace PryingEyes
         {
             error = null;
             var gm = GameManager.I;
-            if (Split) { error = "Lo split screen e' gia' avviato"; return false; }
+            if (Split) { error = "Lo split screen è già avviato"; return false; }
             if (count < SplitScreen.MinPlayers || count > SplitScreen.MaxPlayers) { error = "Da due a quattro giocatori"; return false; }
-            if (gm == null || gm.player == null || gm.player.cam == null || gm.player.weapon == null || gm.hud == null) { error = "Il gioco non e' pronto"; return false; }
-            if (!GameManager.proc) { error = "Lo split screen c'e' solo ai piani dell'hotel"; return false; }
-            if (Coop.Active || Coop.WaitingForHost) { error = "C'e' gia' una partita in rete"; return false; }
+            if (gm == null || gm.player == null || gm.player.cam == null || gm.player.weapon == null || gm.hud == null) { error = "Il gioco non è pronto"; return false; }
+            if (!GameManager.proc) { error = "Lo split screen c'è solo ai piani dell'hotel"; return false; }
+            if (Coop.Active || Coop.WaitingForHost) { error = "C'è già una partita in rete"; return false; }
 
             All.Clear(); byRoot.Clear();
             // chi gioca in ogni posto: i personaggi scelti (o, dove manca la scelta, il locale e poi i piu' recenti non ancora presi), con un

@@ -133,7 +133,7 @@ namespace PryingEyes
 
         public static bool StartHost(ushort port = CoopProtocol.DefaultPort, bool localOnly = false)
         {
-            if (!Available) { lastStatus = "La cooperativa nella citta' e' in preparazione"; return false; }
+            if (!Available) { lastStatus = "La cooperativa nella città è in preparazione"; return false; }
             if (Active) return false;
 #if PRYINGEYES_FISHNET
             KeepRunning(true);
@@ -144,14 +144,14 @@ namespace PryingEyes
             Debug.Log($"[PryingEyes] coop: ospito sulla porta {port}{(localOnly ? " (solo locale)" : "")}");
             return true;
 #else
-            lastStatus = "La cooperativa non c'e' in questa versione";
+            lastStatus = "La cooperativa non c'è in questa versione";
             return false;
 #endif
         }
 
         public static bool StartJoin(string address, ushort port = CoopProtocol.DefaultPort)
         {
-            if (!Available) { lastStatus = "La cooperativa nella citta' e' in preparazione"; return false; }
+            if (!Available) { lastStatus = "La cooperativa nella città è in preparazione"; return false; }
             if (Active) return false;
             address = (address ?? "").Trim();
             if (address.Length == 0) { lastStatus = "Scrivi l'indirizzo dell'ospite"; return false; }
@@ -165,7 +165,7 @@ namespace PryingEyes
             Debug.Log($"[PryingEyes] coop: mi collego a {address}:{port}");
             return true;
 #else
-            lastStatus = "La cooperativa non c'e' in questa versione";
+            lastStatus = "La cooperativa non c'è in questa versione";
             return false;
 #endif
         }

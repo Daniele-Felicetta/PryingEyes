@@ -115,6 +115,7 @@ namespace PryingEyes
 
             BuildShades();           // HUD.Skin.cs: le ombre morbide degli angoli, sotto a tutto il resto
             BuildFrame();            // HUD.Skin.cs: la cornice di sicurezza degli schermi larghi: da qui gli angoli nascono li' dentro, finche' non si torna alla radice (AtRoot)
+            BuildBands();            // HUD.Skin.cs: the soft bands behind the announcement and behind the objective, under every writing
 
             // componente furtiva (HUD.Stealth.cs): torcia, segnalini dei preti, freccia dell'ascensore, ping
             BuildStealthUI();
@@ -154,8 +155,9 @@ namespace PryingEyes
             MakeCrosshair();
             MakeHitmarker();
             AtRoot(BuildDamageDirections);
-            bannerText = MakeText("Banner", new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(1000, 66), 54, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
-            bannerSub = MakeText("BannerSub", new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(1000, 30), 20, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
+            // the two lines of the announcement are apart: at -118 and -170 the g or p of the title was written over the second line
+            bannerText = MakeText("Banner", new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(1000, 66), 54, TextAnchor.MiddleCenter, "", Ink, FontStyle.Normal);
+            bannerSub = MakeText("BannerSub", new Vector2(0.5f, 1), new Vector2(0, -182), new Vector2(1000, 30), 20, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
             toastText = MakeText("Toast", new Vector2(0.5f, 0), new Vector2(0, 75), new Vector2(400, 58), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
             bannerText.font = Serif(); bannerSub.font = Serif();
             foreach (var text in new[] { weaponNameText, objectiveText, objectiveSub })
@@ -433,6 +435,7 @@ namespace PryingEyes
             UpdatePuntiUI(dt);
             UpdatePerksUI(dt);
             UpdateMagicUI(dt);
+            UpdateEquipKeys();
             UpdateCoopUI();
             UpdateBossUI(dt);
             UpdateMedalUI(dt);
@@ -444,7 +447,8 @@ namespace PryingEyes
                 bannerT -= dt;
                 float a = FadeAlpha(bannerT, BannerTime);
                 SetAlpha(bannerText, Ink, a);
-                SetAlpha(bannerSub, Dim, a);
+                SetAlpha(bannerSub, Color.Lerp(Dim, Ink, Glare), a);       // against a sky that is nearly white the grey of the second line would be lost
+                SetBannerBand(a);
                 if (bannerT <= 0f) { bannerText.text = ""; bannerSub.text = ""; }
             }
             if (toastT > 0f)
@@ -538,6 +542,7 @@ namespace PryingEyes
             bannerText.text = t; bannerSub.text = sub;
             bannerT = BannerTime;
             SetAlpha(bannerText, Ink, 0f); SetAlpha(bannerSub, Dim, 0f);
+            FitBannerBand(); SetBannerBand(0f);
         }
 
         public void Toast(string s)

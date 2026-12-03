@@ -311,6 +311,15 @@ static class Program
         Check("VIEW_NO_CHOICE_GOES_OVER_THE_CEILING", held, $"every angle of the setting on eight shapes of picture is at most {ViewField.MaxAcross} across (or at the {ViewField.MinVertical} degrees that the ceiling never cuts below)");
         Check("VIEW_A_LARGER_CHOICE_NEVER_SHOWS_LESS", grows && ViewField.Standing(45f, hd) < ViewField.Standing(60f, hd) && ViewField.Standing(60f, hd) < ViewField.Standing(70f, hd),
             "the setting only ever opens the view, up to the ceiling");
+        bool allTravel = true;
+        foreach (float a in shapes)
+        {
+            float end = ViewField.SliderMax(a);
+            for (float v = ViewField.MinVertical; v <= end + 1e-3f; v += 0.5f) allTravel &= Math.Abs(ViewField.Standing(v, a) - Math.Min(v, end)) < 1e-3f;
+            allTravel &= ViewField.Standing(ViewField.MaxVertical, a) == end && end >= ViewField.MinVertical && end <= ViewField.MaxVertical;
+        }
+        Check("VIEW_THE_SLIDER_ENDS_WHERE_THE_PICTURE_STOPS_OPENING", allTravel && ViewField.SliderMax(hd) == ViewField.MaxVertical && ViewField.SliderMax(wide) < ViewField.DefaultVertical,
+            $"up to its end every setting is shown as chosen, on eight shapes of picture: the end is {ViewField.SliderMax(hd):F0} on 16:9 and {ViewField.SliderMax(wide):F1} on 3440x1440, where the rest of the old slider changed nothing");
         float narrow = ViewField.Standing(ViewField.DefaultVertical, 4.8f);
         Check("VIEW_A_VERY_WIDE_WINDOW_KEEPS_A_USABLE_HEIGHT", narrow == ViewField.MinVertical && ViewField.Across(narrow, 4.8f) > ViewField.MaxAcross,
             $"a window 4.8 times wider than tall (the bottom third of a 3440x1440 screen shared by three) is {narrow:F0} degrees top to bottom and {ViewField.Across(narrow, 4.8f):F0} across, not a slit");

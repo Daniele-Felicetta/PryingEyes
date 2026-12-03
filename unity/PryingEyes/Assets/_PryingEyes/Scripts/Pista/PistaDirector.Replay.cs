@@ -163,7 +163,7 @@ namespace PryingEyes.Pista
             int best = 0;
             for (int i = 1; i < ReplaySpeeds.Length; i++) if (Mathf.Abs(ReplaySpeeds[i] - speed) < Mathf.Abs(ReplaySpeeds[best] - speed)) best = i;
             replaySpeed = ReplaySpeeds[best];
-            if (replayUi != null) replayUi.Toast("VELOCITA' x" + replaySpeed.ToString("0.##"), 1.2f);
+            if (replayUi != null) replayUi.Toast("VELOCITÀ x" + replaySpeed.ToString("0.##"), 1.2f);
         }
 
         void ReplayStepSpeed(int dir)

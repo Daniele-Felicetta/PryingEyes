@@ -41,7 +41,7 @@ for about a second before giving up, because Windows does this often.
 | `Unreadable` | The disk refused (locked, denied). The file is fine. | Skips it this time; the character list says so. |
 | `Corrupt` | Not JSON, or not shaped like a save (no version, not an object). | Moves the file to `quarantine/`; if the `.bak` is a good save it takes the place (`Recovered`). |
 | `WrongFormat` | Valid JSON, but another kind of document. | Left where it is; the character list says so. |
-| `TooNew` | Written by a newer game. | **Never opened, never overwritten.** The character list says "e' di una versione piu' nuova del gioco (non lo tocco)", and saving over it is refused. Going back to an older game never loses a newer save. |
+| `TooNew` | Written by a newer game. | **Never opened, never overwritten.** The character list says "è di una versione più nuova del gioco (non lo tocco)", and saving over it is refused. Going back to an older game never loses a newer save. |
 | `TooOld` | Older than the oldest version the chain can still upgrade. | Left where it is. It cannot happen while the chain starts at version 1. |
 | `MigrationFailed` | A step threw. | Left where it is; nothing is written. |
 

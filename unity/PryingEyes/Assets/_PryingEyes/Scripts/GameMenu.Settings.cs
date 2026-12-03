@@ -90,7 +90,8 @@ namespace PryingEyes
                 GameSettings.Brightness, 0f, 1f, GameSettings.SetBrightness, Pct, out vBrightness);
             sFov = AddSlider(p, "Campo visivo", "Quanto si vede da lato a lato. Più ampio mostra di più ma stira i bordi; il gioco si ferma a " + Mathf.RoundToInt(ViewField.MaxAcross) + "°.",
                 GameSettings.Fov, ViewField.MinVertical, ViewField.MaxVertical, GameSettings.SetFov, FovText, out vFov);
-            AddChoice(p, "Qualità delle ombre", "Ombre meno nitide e meno lontane alleggeriscono molto la scheda video.",
+            SyncFovSlider();
+            AddChoice(p, "Qualità delle ombre","Ombre meno nitide e meno lontane alleggeriscono molto la scheda video.",
                 () => ShadowNames[GameSettings.ShadowQuality],
                 d => GameSettings.SetShadowQuality(Wrap(GameSettings.ShadowQuality + d, ShadowNames.Length)));
             AddChoice(p, "Risoluzione di rendering", "Disegna il gioco più piccolo e lo ingrandisce: più fotogrammi, meno nitidezza.",
@@ -221,7 +222,7 @@ namespace PryingEyes
             {
                 set(v);
                 text.text = format(v);
-                if (preview.HasValue) MenuSound.PreviewVolume(preview.Value); else MenuSound.Slide(Mathf.InverseLerp(min, max, v));
+                if (preview.HasValue) MenuSound.PreviewVolume(preview.Value); else MenuSound.Slide(Mathf.InverseLerp(slider.minValue, slider.maxValue, v));
             });
             AddFeedback(slider, hint, true);
             p.rows.Add(slider);
@@ -355,7 +356,7 @@ namespace PryingEyes
             SetSlider(sAmbience, vAmbience, GameSettings.Ambience);
             SetSlider(sMenuMusic, vMenuMusic, GameSettings.MenuMusic);
             SetSlider(sBrightness, vBrightness, GameSettings.Brightness);
-            SetSlider(sFov, vFov, GameSettings.Fov, FovText);
+            SyncFovSlider();
             SetSlider(sGrain, vGrain, GameSettings.GrainAmount);
             SetSlider(sVignette, vVignette, GameSettings.VignetteAmount);
             SetSlider(sBloom, vBloom, GameSettings.BloomAmount);
@@ -375,5 +376,17 @@ namespace PryingEyes
         static string Pct(float v) => Mathf.RoundToInt(v * 100f) + "%";
         static string SensText(float v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "×";
         static string FovText(float v) => GameSettings.FovLabel(v);       // the angle from side to side on this screen, not the one from top to bottom the camera is given
+
+        /// <summary>The field-of-view slider ends where the picture stops opening on this screen (GameSettings.FovSliderMax), so all of its travel does something; a wider choice made on
+        /// another screen shows at the end and is kept until the slider is moved. Changing the range of a Slider announces a new value (and it would be saved), so the value is put inside
+        /// the new range first, without a word.</summary>
+        void SyncFovSlider()
+        {
+            if (sFov == null) return;
+            float end = GameSettings.FovSliderMax;
+            sFov.SetValueWithoutNotify(Mathf.Min(sFov.value, end));
+            sFov.maxValue = end;
+            SetSlider(sFov, vFov, GameSettings.FovShown, FovText);
+        }
     }
 }

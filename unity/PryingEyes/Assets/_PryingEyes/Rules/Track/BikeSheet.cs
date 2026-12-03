@@ -9,20 +9,20 @@ namespace PryingEyes.Pista
     public static class BikeSheet
     {
         public const int BarCount = 7;
-        public static readonly string[] BikeBarNames = { "Potenza", "Coppia", "Velocita'", "Ripresa", "Frenata", "Leggerezza", "Maneggevolezza" };
+        public static readonly string[] BikeBarNames = { "Potenza", "Coppia", "Velocità", "Ripresa", "Frenata", "Leggerezza", "Maneggevolezza" };
 
         /// <summary>What the garage says about each bike, in a sentence or two (no figures in it: the bars and the numbers carry those, and they change when the bike does).</summary>
         static readonly string[] Blurbs =
         {
             "La superbike di riferimento: quattro cilindri che urlano agli alti giri, lunga e stabile, impenna nelle prime due marce se si apre il gas.",
-            "Leggera e pronta nei cambi di direzione, con meta' della spinta della sorella maggiore: si vince in curva, non sul rettilineo.",
+            "Leggera e pronta nei cambi di direzione, con metà della spinta della sorella maggiore: si vince in curva, non sul rettilineo.",
             "Una naked da strada, senza carena: coppia piena ai medi, facile da guidare, ma l'aria la ferma presto in fondo al rettilineo.",
-            "Un due tempi da Gran Premio in piccolo: pesa quanto il pilota e vive di velocita' in curva. La moto con cui si comincia.",
+            "Un due tempi da Gran Premio in piccolo: pesa quanto il pilota e vive di velocità in curva. La moto con cui si comincia.",
             "Tre cilindri che ululano: leggera e agile, con una coppia piatta che perdona gli errori.",
-            "Un bicilindrico a V: un muro di coppia gia' ai bassi giri, un battito al posto dell'urlo. Impenna nelle prime tre marce.",
-            "La piu' veloce in rettilineo e la piu' pesante: passo lungo e ingresso in curva pigro, non ama i tornanti.",
-            "Un due tempi V4 da Gran Premio: la potenza arriva tutta insieme sopra i 9000 giri e il peso e' quasi niente. La piu' difficile da guidare.",
-            "Una naked con il motore di una superbike: molta potenza e molta aria addosso, piu' adatta alle curve che ai rettilinei.",
+            "Un bicilindrico a V: un muro di coppia già ai bassi giri, un battito al posto dell'urlo. Impenna nelle prime tre marce.",
+            "La più veloce in rettilineo e la più pesante: passo lungo e ingresso in curva pigro, non ama i tornanti.",
+            "Un due tempi V4 da Gran Premio: la potenza arriva tutta insieme sopra i 9000 giri e il peso è quasi niente. La più difficile da guidare.",
+            "Una naked con il motore di una superbike: molta potenza e molta aria addosso, più adatta alle curve che ai rettilinei.",
         };
 
         /// <summary>The sentence of a bike of the roster.</summary>

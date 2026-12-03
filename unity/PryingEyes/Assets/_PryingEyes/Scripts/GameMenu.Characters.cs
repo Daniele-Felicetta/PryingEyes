@@ -14,6 +14,7 @@ namespace PryingEyes
     {
         static readonly CultureInfo Italian = CultureInfo.GetCultureInfo("it-IT");
         const int CharRows = 5;
+        const float CharColumn = 480f;                              // the right column: name, experience bar and details
 
         RectTransform charPanel, charCreatePanel, charDeletePanel, castPanel;
         RectTransform charFrom;                                    // da dove si e' arrivati (principale, cooperativa): "Indietro" torna li'
@@ -50,27 +51,29 @@ namespace PryingEyes
             for (int i = 0; i < CharRows; i++)
             {
                 int row = i;
-                var b = MakeButton(charPanel, "", new Vector2(-300, 128 - i * 56), () => PickCharacterRow(row));
-                ResizeButton(b, new Vector2(480, 50), 22);
+                var b = MakeButton(charPanel, "", new Vector2(-300, 128 - i * 52), () => PickCharacterRow(row));
+                ResizeButton(b, new Vector2(480, 46), 22);
                 charRowButtons[i] = b;
             }
-            charPrev = MakeButton(charPanel, "‹  prima", new Vector2(-440, -158), () => { charPage--; RefreshCharacters(); });
-            ResizeButton(charPrev, new Vector2(190, 38), 18);
-            charNext = MakeButton(charPanel, "dopo  ›", new Vector2(-160, -158), () => { charPage++; RefreshCharacters(); });
-            ResizeButton(charNext, new Vector2(190, 38), 18);
-            charPageLabel = Label(charPanel, "Pagina", new Vector2(-300, -158), new Vector2(110, 24), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Normal);
+            charPrev = MakeButton(charPanel, "‹  prima", new Vector2(-445, -128), () => { charPage--; RefreshCharacters(); });
+            ResizeButton(charPrev, new Vector2(190, 34), 18);
+            charNext = MakeButton(charPanel, "dopo  ›", new Vector2(-155, -128), () => { charPage++; RefreshCharacters(); });
+            ResizeButton(charNext, new Vector2(190, 34), 18);
+            charPageLabel = Label(charPanel, "Pagina", new Vector2(-300, -128), new Vector2(90, 24), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Normal);
 
-            charName = Label(charPanel, "NomeScelto", new Vector2(250, 126), new Vector2(480, 50), 36, TextAnchor.MiddleLeft, "", Ink, FontStyle.Normal);
-            Plate(charPanel, "Barra fondo", new Vector2(250, 92), new Vector2(440, 6), new Color(0.69f, 0.53f, 0.30f, 0.25f));
-            charBar = Plate(charPanel, "Barra esperienza", new Vector2(30, 92), new Vector2(0, 6), new Color(0.78f, 0.62f, 0.36f, 0.95f));
+            charName = Label(charPanel, "NomeScelto", new Vector2(250, 126), new Vector2(CharColumn, 50), 36, TextAnchor.MiddleLeft, "", Ink, FontStyle.Normal);
+            Plate(charPanel, "Barra fondo", new Vector2(250, 92), new Vector2(CharColumn, 6), new Color(0.69f, 0.53f, 0.30f, 0.25f));
+            charBar = Plate(charPanel, "Barra esperienza", new Vector2(250 - CharColumn * 0.5f, 92), new Vector2(0, 6), new Color(0.78f, 0.62f, 0.36f, 0.95f));
             var barRect = charBar.rectTransform; barRect.pivot = new Vector2(0f, 0.5f);      // cresce da sinistra
-            charXp = Label(charPanel, "Esperienza", new Vector2(250, 70), new Vector2(480, 24), 16, TextAnchor.MiddleLeft, "", Brass, FontStyle.Normal);
-            charBody = Label(charPanel, "Dettagli", new Vector2(250, -58), new Vector2(480, 220), 17, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
+            charXp = Label(charPanel, "Esperienza", new Vector2(250, 70), new Vector2(CharColumn, 24), 16, TextAnchor.MiddleLeft, "", Brass, FontStyle.Normal);
+            charBody = Label(charPanel, "Dettagli", new Vector2(250, -48), new Vector2(CharColumn, 200), 17, TextAnchor.UpperLeft, "", Dim, FontStyle.Normal);
 
-            charNewButton = MakeButton(charPanel, "Nuovo personaggio", new Vector2(-190, -206), () => OpenCharacterCreate(charPanel, false));
-            charDeleteButton = MakeButton(charPanel, "Elimina", new Vector2(190, -206), OpenCharacterDelete);
-            charNote = Label(charPanel, "Nota", new Vector2(0, -246), new Vector2(1100, 26), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
-            MakeButton(charPanel, "Indietro", new Vector2(0, -278), CharactersBackNow);
+            // under the list: the pages, the two buttons, the line of the warnings and "Indietro", all above the ornament ("Indietro" used to cross it, with the warning written over it)
+            charNewButton = MakeButton(charPanel, "Nuovo personaggio", new Vector2(-190, -186), () => OpenCharacterCreate(charPanel, false));
+            charDeleteButton = MakeButton(charPanel, "Elimina", new Vector2(190, -186), OpenCharacterDelete);
+            foreach (var b in new[] { charNewButton, charDeleteButton }) ResizeButton(b, new Vector2(340, 46), 22);
+            charNote = Label(charPanel, "Nota", new Vector2(0, -228), new Vector2(1100, 24), 15, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
+            ResizeButton(MakeButton(charPanel, "Indietro", new Vector2(0, -268), CharactersBackNow), new Vector2(340, 44), 22);
 
             // --- il personaggio nuovo
             charCreatePanel = Stretch(backdrop, "NuovoPersonaggio");
@@ -189,7 +192,7 @@ namespace PryingEyes
                 text.text = (inUse ? "◆  " : "     ") + c.name + "   ·   liv. " + c.Level;
                 text.alignment = TextAnchor.MiddleLeft;
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
-                text.rectTransform.sizeDelta = new Vector2(450, 50);
+                text.rectTransform.sizeDelta = new Vector2(450, 46);
                 b.GetComponent<Image>().color = inUse ? new Color(0.29f, 0.23f, 0.13f) : BtnColor;
             }
             charPrev.gameObject.SetActive(pages > 1 && charPage > 0);
@@ -234,8 +237,8 @@ namespace PryingEyes
         void SetBar(float k)
         {
             if (charBar == null) return;
-            charBar.rectTransform.sizeDelta = new Vector2(440f * Mathf.Clamp01(k), 6f);
-            charBar.rectTransform.anchoredPosition = new Vector2(250f - 220f, 92f);
+            charBar.rectTransform.sizeDelta = new Vector2(CharColumn * Mathf.Clamp01(k), 6f);
+            charBar.rectTransform.anchoredPosition = new Vector2(250f - CharColumn * 0.5f, 92f);
         }
 
         static string Date(string iso)
@@ -282,7 +285,7 @@ namespace PryingEyes
                 createError.text = problem == NameProblem.Empty ? "Scrivi un nome."
                     : problem == NameProblem.TooLong ? "Al massimo " + CharacterNames.MaxLength + " caratteri."
                     : problem == NameProblem.NoLetters ? "Il nome ha bisogno di almeno una lettera o una cifra."
-                    : problem == NameProblem.Taken ? "C'e' gia' un personaggio con questo nome."
+                    : problem == NameProblem.Taken ? "C'è già un personaggio con questo nome."
                     : "Non sono riuscito a salvare il personaggio (controlla il disco).";
                 return;
             }
@@ -306,7 +309,7 @@ namespace PryingEyes
         {
             var c = charShown;
             if (c == null) return;
-            deleteText.text = c.name + " (livello " + c.Level + ") esce dall'elenco con la sua cattedrale.\nIl file va nella cartella \"deleted\" dei salvataggi: si puo' rimettere a mano.";
+            deleteText.text = c.name + " (livello " + c.Level + ") esce dall'elenco con la sua cattedrale.\nIl file va nella cartella \"deleted\" dei salvataggi: si può rimettere a mano.";
             Show(charDeletePanel);
         }
 

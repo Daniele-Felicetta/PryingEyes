@@ -64,7 +64,7 @@ namespace PryingEyes.Pista
                 var r = NewFriend(slot);
                 race.PlaceOnGrid(r, race.racers.Count - 1);
                 if (Ready) AddView(r);
-                hud.Banner(r.name + " e' in griglia", "", 2.4f);
+                hud.Banner(r.name + " è in griglia", "", 2.4f);
                 added = true;
             }
             SendRoster(slot);
@@ -96,7 +96,7 @@ namespace PryingEyes.Pista
             race.Retire(r);
             HideView(r.id);
             lastPose.Remove(r.id);
-            hud.Banner(r.name + " si e' ritirato", "", 2.4f);
+            hud.Banner(r.name + " si è ritirato", "", 2.4f);
             SendRosterToAll(-1);
         }
 
@@ -266,10 +266,10 @@ namespace PryingEyes.Pista
                 var rc = FriendRacer(rosterTmp[i]);
                 race.PlaceOnGrid(rc, rosterTmp[i].grid);
                 if (Ready) AddView(rc);
-                hud.Banner(rc.name + " e' in griglia", "", 2.4f);
+                hud.Banner(rc.name + " è in griglia", "", 2.4f);
             }
             for (int i = 0; i < rosterTmp.Count && i < race.racers.Count; i++)
-                if (rosterTmp[i].Dnf && !race.racers[i].dnf) { race.Retire(race.racers[i]); HideView(i); hud.Banner(race.racers[i].name + " si e' ritirato", "", 2.4f); }
+                if (rosterTmp[i].Dnf && !race.racers[i].dnf) { race.Retire(race.racers[i]); HideView(i); hud.Banner(race.racers[i].name + " si è ritirato", "", 2.4f); }
         }
 
         /// <summary>A rider of the host's roster as it is here: me with my own bike, everybody else a pose that arrives.</summary>

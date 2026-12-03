@@ -133,7 +133,7 @@ namespace PryingEyes.Proc.MapArt
         static readonly string[] NoteTexts =
         {
             "NON GUARDARE\nGLI OCCHI", "LA CANDELA\nNON BASTA", "SENTO UN\nRESPIRO", "L'ASCENSORE\nMENTE", "NON FERMARTI",
-            "SONO GIA' PASSATO\nDI QUI", "LE PORTE\nSI RICORDANO", "CI VEDONO\nDAL BUIO", "NON FIDARTI\nDELLE LUCI", "CONTA\nI PASSI",
+            "SONO GIÀ PASSATO\nDI QUI", "LE PORTE\nSI RICORDANO", "CI VEDONO\nDAL BUIO", "NON FIDARTI\nDELLE LUCI", "CONTA\nI PASSI",
         };
 
         /// <summary>Quattro appunti a mano sulla carta, due a sinistra e due a destra del piano: non dicono niente di utile, ed e' il punto. Stanno a

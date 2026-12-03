@@ -83,7 +83,7 @@ namespace PryingEyes.Pista
 
             string targets = "Oro " + PistaHud.Clock(t.gold) + "     Argento " + PistaHud.Clock(t.silver) + "     Bronzo " + PistaHud.Clock(t.bronze);
             string mine;
-            if (licence.counted == 0) mine = "Serve un giro lanciato senza cadute: il primo giro e' di lancio e una caduta lo annulla";
+            if (licence.counted == 0) mine = "Serve un giro lanciato senza cadute: il primo giro è di lancio e una caduta lo annulla";
             else
             {
                 Medal next = medal == Medal.None ? Medal.Bronze : medal == Medal.Bronze ? Medal.Silver : medal == Medal.Silver ? Medal.Gold : Medal.None;

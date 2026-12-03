@@ -21,11 +21,13 @@ namespace PryingEyes
         int modeSplitCount;
         System.Collections.Generic.IList<Characters.CharacterRecord> modeSplitCast;
 
+        const string ModeSharedLine = "Standard e deserto hanno la stessa cattedrale e lo stesso magazzino; la pista ha il suo garage.";
+
         void BuildMode()
         {
             modePanel = Stretch(backdrop, "ModoDiGioco");
             modeTitle = Label(modePanel, "Titolo", new Vector2(0, 196), new Vector2(1000, 70), 48, TextAnchor.MiddleCenter, "Come vuoi giocare?", Ink, FontStyle.Normal);
-            modeSubtitle = Label(modePanel, "Sottotitolo", new Vector2(0, 146), new Vector2(1000, 30), 20, TextAnchor.MiddleCenter, "La cattedrale e il magazzino sono gli stessi in tutte e due.", Dim, FontStyle.Italic);
+            modeSubtitle = Label(modePanel, "Sottotitolo", new Vector2(0, 146), new Vector2(1000, 30), 20, TextAnchor.MiddleCenter, ModeSharedLine, Dim, FontStyle.Italic);
             // tre colonne: la standard, il deserto e (dalla 0.10) la moto su pista (GameMenu.Pista.cs)
             MakeButton(modePanel, "Standard", new Vector2(-380, 70), () => ChooseMode(false));
             MakeButton(modePanel, "Il deserto", new Vector2(0, 70), () => ChooseMode(true));
@@ -48,7 +50,7 @@ namespace PryingEyes
             modeForSplit = forSplit;
             if (modeTitle != null) modeTitle.text = forCoop ? "Che partita ospiti?" : forSplit ? "Che partita giocate?" : "Come vuoi giocare?";
             if (modeSubtitle != null) modeSubtitle.text = forCoop ? "Gli altri entrano nella tua, fino a quattro: ognuno ha le sue armi e i suoi punti."
-                : forSplit ? "Giocate tutti la stessa, sullo stesso schermo: ognuno ha le sue armi e i suoi punti." : "La cattedrale e il magazzino sono gli stessi in tutte e due.";
+                : forSplit ? "Giocate tutti la stessa, sullo stesso schermo: ognuno ha le sue armi e i suoi punti." : ModeSharedLine;
             if (modePistaButton != null) modePistaButton.interactable = !forSplit;         // la moto su pista non c'e' a schermo condiviso
             Show(modePanel);
             // la scelta dell'ultima volta e' gia' selezionata: Invio (o A) la ripete, la croce porta alle altre

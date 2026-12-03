@@ -330,10 +330,10 @@ namespace PryingEyes
                     sb.Append("<color=#4DCCD1>●</color> ").Append(b.Def != null ? b.Def.name : "Moto").Append("  <color=#9a8f78>").Append(state).Append("</color>\n");
                 }
                 if (total > shown) sb.Append("<color=#9a8f78>e altre ").Append(total - shown).Append("</color>");
-                if (total == 0) sb.Append("<color=#9a8f78>Nessuna: il garage e' vuoto.</color>");
+                if (total == 0) sb.Append("<color=#9a8f78>Nessuna: il garage è vuoto.</color>");
                 bikeText.text = sb.ToString().TrimEnd('\n');
                 string goal = h.objectiveText != null ? h.objectiveText.text : "";
-                goalText.text = string.IsNullOrEmpty(goal) ? "<color=#9a8f78>Niente di preciso: il deserto e' tuo.</color>" : goal;
+                goalText.text = string.IsNullOrEmpty(goal) ? "<color=#9a8f78>Niente di preciso: il deserto è tuo.</color>" : goal;
             }
         }
     }

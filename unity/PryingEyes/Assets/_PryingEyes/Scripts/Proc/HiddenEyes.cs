@@ -66,7 +66,7 @@ namespace PryingEyes.Proc
             var w = gm != null && gm.player != null ? gm.player.weapon : null;
             bool blessed = w != null && w.CanConsecrate && w.Consecrate();
             gm?.AddPoints(blessed ? 1000 : 3500);
-            gm?.hud?.Banner("LA VISIONE", blessed ? "Tre occhi aperti: l'arma che hai in mano e' consacrata." : "Tre occhi aperti: +3500 punti.");
+            gm?.hud?.Banner("LA VISIONE", blessed ? "Tre occhi aperti: l'arma che hai in mano è consacrata." : "Tre occhi aperti: +3500 punti.");
             Sfx.UI(SoundBank.Consecrate, 0.9f, 1f);
             if (GameManager.autoTest) Debug.Log($"[PryingEyes] occhi di vetro: tutti e {Total}, {(blessed ? "arma consacrata" : "punti")}");
         }

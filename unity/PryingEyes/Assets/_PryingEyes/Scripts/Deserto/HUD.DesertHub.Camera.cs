@@ -34,6 +34,7 @@ namespace PryingEyes
             int row;
             bool dragging;
             float shownFov = -1f;
+            Setting fovSetting;     // its slider ends where the picture stops opening on this screen (GameSettings.FovSliderMax)
 
             public HubCameraPage() { label = "Telecamera"; }
 
@@ -46,10 +47,10 @@ namespace PryingEyes
 
             public override void Build(HUD h, RectTransform parent)
             {
-                Add(new Setting
+                Add(fovSetting = new Setting
                 {
                     title = "Campo visivo", note = "Quanto si vede da lato a lato. In sella si allarga da solo con la velocità, fino a " + Mathf.RoundToInt(ViewField.RideOpening) + "° in più.",
-                    min = ViewField.MinVertical, max = ViewField.MaxVertical, step = 1f, def = ViewField.DefaultVertical, get = () => GameSettings.Fov, set = GameSettings.SetFov, fmt = GameSettings.FovLabel,
+                    min = ViewField.MinVertical, max = GameSettings.FovSliderMax, step = 1f, def = ViewField.DefaultVertical, get = () => GameSettings.FovShown, set = GameSettings.SetFov, fmt = GameSettings.FovLabel,
                 });
                 Add(new Setting
                 {
@@ -208,6 +209,7 @@ namespace PryingEyes
 
             public override void Tick(HUD h, in HubInput inp, float dt)
             {
+                fovSetting.max = GameSettings.FovSliderMax;
                 int hover = -1;
                 Vector2 q = inp.Local;
                 if (inp.pointerIn) for (int i = 0; i < settings.Count; i++) if (settings[i].rect.Contains(q)) hover = i;

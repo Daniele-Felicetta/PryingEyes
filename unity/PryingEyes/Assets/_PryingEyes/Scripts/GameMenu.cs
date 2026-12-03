@@ -92,6 +92,7 @@ namespace PryingEyes
             {
                 int step = Input.GetKeyDown(KeyCode.PageDown) ? 1 : Input.GetKeyDown(KeyCode.PageUp) ? -1 : 0;
                 if (step != 0) CyclePage(step);
+                if (sFov != null && !Mathf.Approximately(sFov.maxValue, GameSettings.FovSliderMax)) SyncFovSlider();      // the window changed shape under the open settings
             }
             // Esc e Start (di qualunque controller) aprono e chiudono la pausa; l'Esc che ha appena chiuso il grimorio o il menu di Select no
             bool toggle = (Input.GetKeyDown(KeyCode.Escape) && !GrimoireUI.ClosedThisFrame && !HUD.HubClosedThisFrame) || TouchControls.Down(TouchControls.Action.Pause) || PadControls.PausePressed;
@@ -258,7 +259,7 @@ namespace PryingEyes
             int secs = Mathf.FloorToInt(Time.timeSinceLevelLoad);
             var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
             return HUD.PlaceLine("  ·  ").ToUpperInvariant() + "   ·   " + gm.score.ToString("N0", it) + " PUNTI   ·   "
-                + gm.kills + " UCCISIONI   ·   " + secs / 60 + ":" + (secs % 60).ToString("00");
+                + gm.kills.ToString("N0", it) + (gm.kills == 1 ? " UCCISIONE   ·   " : " UCCISIONI   ·   ") + secs / 60 + ":" + (secs % 60).ToString("00");
         }
 
         void Pause()
@@ -268,10 +269,28 @@ namespace PryingEyes
             if (pauseStats != null) pauseStats.text = PauseStatsText();
             if (pauseNet != null) pauseNet.text = NetInfo();
             var fd = Proc.FloorDirector.I;
-            if (bellButton != null) bellButton.gameObject.SetActive(Cattedrale.Fabbrica.CampanellaPronta && fd != null && !fd.InHub && fd.floor >= 1);
+            LayoutPause(TestBell ?? (Cattedrale.Fabbrica.CampanellaPronta && fd != null && !fd.InHub && fd.floor >= 1));
             Show(pausePanel);
             shownHints = null; RefreshHints();       // la frase "per riprendere" nomina i tasti del dispositivo in uso
             Refresh();
+        }
+
+        Button[] pauseButtons;
+
+        /// <summary>The buttons of the pause, evenly spaced from under the summary down to above the lower ornament. In the catacombs, once the Campanile is built, the bell of the return
+        /// comes right under "Riprendi" and the others close up to make room for it (it used to be added at the bottom, under the ornament and over the key hints).</summary>
+        void LayoutPause(bool bell)
+        {
+            if (pauseButtons == null) return;
+            bellButton.gameObject.SetActive(bell);
+            float y = 10f, step = bell ? 56f : 68f;
+            foreach (var b in pauseButtons)
+            {
+                if (b == bellButton && !bell) continue;
+                ResizeButton(b, new Vector2(b == bellButton ? 380f : 340f, bell ? 46f : 52f), bell ? 22 : 24);
+                b.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, y);
+                y -= step;
+            }
         }
 
         void Resume()
@@ -400,14 +419,16 @@ namespace PryingEyes
             Label(pausePanel, "Titolo", new Vector2(0, 198), new Vector2(1000, 80), 60, TextAnchor.MiddleCenter, "In pausa", Ink, FontStyle.Normal);
             pauseStats = Label(pausePanel, "Riepilogo", new Vector2(0, 144), new Vector2(1000, 26), 17, TextAnchor.MiddleCenter, "", Brass, FontStyle.Normal);
             pauseHint = Label(pausePanel, "Sottotitolo", new Vector2(0, 104), new Vector2(1000, 34), 22, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
-            MakeButton(pausePanel, "Riprendi", new Vector2(0, 10), Resume);
-            MakeButton(pausePanel, "Impostazioni", new Vector2(0, -60), () => OpenSettings(pausePanel));
-            MakeButton(pausePanel, "Come si gioca", new Vector2(0, -130), () => OpenHelp(pausePanel));
-            MakeButton(pausePanel, "Torna al menu", new Vector2(0, -200), AskLeave);
-            MakeButton(pausePanel, "Esci dal gioco", new Vector2(0, -270), Quit);
+            var resume = MakeButton(pausePanel, "Riprendi", Vector2.zero, Resume);
+            var settings = MakeButton(pausePanel, "Impostazioni", Vector2.zero, () => OpenSettings(pausePanel));
+            var guide = MakeButton(pausePanel, "Come si gioca", Vector2.zero, () => OpenHelp(pausePanel));
+            var leave = MakeButton(pausePanel, "Torna al menu", Vector2.zero, AskLeave);
+            var quit = MakeButton(pausePanel, "Esci dal gioco", Vector2.zero, Quit);
             // la campanella del ritorno (il Campanile della cattedrale): c'e' solo nelle catacombe, una volta per spedizione
-            bellButton = MakeButton(pausePanel, "Suona la campanella del ritorno", new Vector2(0, -332), RingBell);
-            bellButton.gameObject.SetActive(false);
+            bellButton = MakeButton(pausePanel, "Suona la campanella del ritorno", Vector2.zero, RingBell);
+            bellButton.GetComponent<Image>().color = new Color(0.29f, 0.23f, 0.13f);         // in brass: it is the one thing of this screen that cannot be done again
+            pauseButtons = new[] { resume, bellButton, settings, guide, leave, quit };       // from the top down
+            LayoutPause(false);
             pauseNet = Label(pausePanel, "Rete", new Vector2(0, 66), new Vector2(1100, 36), 16, TextAnchor.MiddleCenter, "", Dim, FontStyle.Italic);
 
             leavePanel = Stretch(backdrop, "LasciaPartita");

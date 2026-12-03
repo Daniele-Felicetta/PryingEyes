@@ -56,7 +56,7 @@ namespace PryingEyes.Deserto
             }
         }
 
-        public static readonly string[] BarNames = { "Velocita'", "Ripresa", "Maneggevolezza", "Frenata" };
+        public static readonly string[] BarNames = { "Velocità", "Ripresa", "Maneggevolezza", "Frenata" };
     }
 
     /// <summary>Il catalogo delle moto del deserto, nell'ordine del negozio (la moto di casa, poi dalla piu' economica alla piu' cara). L'ordine non e' quello dei salvataggi: ogni moto si ricorda per il suo
@@ -151,7 +151,7 @@ namespace PryingEyes.Deserto
             "Due tempi da Gran Premio in formato tascabile: pesa come chi la guida e canta come una zanzara arrabbiata.",
             "Tre cilindri, un solo ululato. Agile e perdonante, la preferita di chi sbaglia spesso.",
             "Un bicilindrico a V che batte come un cuore: coppia da subito, impenna se la guardi male.",
-            "La piu' veloce e la piu' pesante: lunga come un autobus, dritta come un fuso.",
+            "La più veloce e la più pesante: lunga come un autobus, dritta come un fuso.",
             "Due tempi V4 da Gran Premio: tutta la potenza arriva insieme, e la moto non ti avvisa.",
             "Il motore di una superbike senza vestiti addosso: curve e rabbia, aria in faccia.",
         };

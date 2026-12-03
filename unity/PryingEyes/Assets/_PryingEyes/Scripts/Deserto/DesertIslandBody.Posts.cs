@@ -25,7 +25,8 @@ namespace PryingEyes.Deserto
 
         static string Num(float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
-        /// <summary>The lines on the board at the bell: what the bell is for, and how things stand now (the same for everyone; what a player has is in the line that F shows).</summary>
+        /// <summary>The lines on the board at the bell: what the bell is for, and how things stand now (the same for everyone, so it names no key: the line that appears at the bell
+        /// says which, for the keyboard or the controller of whoever stands there, and what that player has).</summary>
         public string HireBoardText()
         {
             string uomini = men == 1 ? "1 UOMO" : men + " UOMINI";
@@ -34,7 +35,7 @@ namespace PryingEyes.Deserto
             string next;
             if (men >= Max) next = "TUTTI GLI UOMINI SONO ALLE CORDE";
             else { var c = NextCost; next = "IL PROSSIMO: " + c.points + " punti, " + Risorse.Testo(Materials(c)); }
-            return "<b>ASSOLDA GLI UOMINI CHE TIRANO L'ISOLA</b>\nDa sola non si muove: più uomini tirano le corde, più va veloce.\n<b>SUONA LA CAMPANA (F)</b> per assoldarne uno\n" + now + "\n" + next;
+            return "<b>ASSOLDA GLI UOMINI CHE TIRANO L'ISOLA</b>\nDa sola non si muove: più uomini tirano le corde, più va veloce.\n<b>SUONA LA CAMPANA</b> per assoldarne uno\n" + now + "\n" + next;
         }
 
         /// <summary>The line of the objective on the island (the second line of the text on the screen): what to do, and how things stand.</summary>

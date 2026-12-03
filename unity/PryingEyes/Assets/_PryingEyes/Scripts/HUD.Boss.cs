@@ -60,7 +60,8 @@ namespace PryingEyes
             else bossLagV = Mathf.MoveTowards(bossLagV, bossShown, dt * 0.45f);
             bossFill.rectTransform.sizeDelta = new Vector2(BossW * bossShown, 7f);
             bossLag.rectTransform.sizeDelta = new Vector2(BossW * bossLagV, 7f);
-            SetBossAlpha(bossA);
+            // an announcement is written over the same spot (the boss's own arrival first of all, title on name): the bar comes as it goes
+            SetBossAlpha(bossA * (1f - (bannerT > 0f ? FadeAlpha(bannerT, BannerTime) : 0f)));
             if (bossA <= 0f && !on) { bossShown = 1f; bossLagV = 1f; }
         }
     }

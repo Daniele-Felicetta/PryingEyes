@@ -11,6 +11,9 @@ static partial class Program
 {
     static bool IsAscii(string s) { foreach (char ch in s) if (ch > 127) return false; return true; }
 
+    /// <summary>A text the player reads: ASCII and the accented letters of Italian, nothing else (a curly quote or a mangled byte would show as such).</summary>
+    static bool IsItalian(string s) { foreach (char ch in s) if (ch > 127 && "àèéìòùÀÈÉÌÒÙ".IndexOf(ch) < 0) return false; return true; }
+
     /// <summary>Ride a licence test alone with a computer rider at a pace, the way the game's race scores it (the first lap is the standing-start one, a lap with a fall does not count).</summary>
     static LicenceRun RideLicence(LicenceTest t, float pace, out int falls, out double plan)
     {
@@ -41,18 +44,18 @@ static partial class Program
                 var t = all[i];
                 if (t.id.Length == 0 || !ids.Add(t.id)) bad += " id" + i;
                 if (!pairs.Add(t.circuit + "/" + t.bike)) bad += " repeated" + i;
-                if (t.name.Length < 3 || t.brief.Length < 20 || !IsAscii(t.name) || !IsAscii(t.brief) || !IsAscii(t.id)) bad += " text" + i;
+                if (t.name.Length < 3 || t.brief.Length < 20 || !IsItalian(t.name) || !IsItalian(t.brief) || !IsAscii(t.id)) bad += " text" + i;
                 if (t.circuit < 0 || t.circuit >= Catalogue.Count) bad += " circuit" + i;
                 if (t.bike < 0 || t.bike >= Bikes.Count) bad += " bike" + i;
                 if (t.aids < 0 || t.aids > 2 || t.hour < 0 || t.hour > 2) bad += " rules" + i;
                 if (t.licence != i / Licences.PerLicence) bad += " licence" + i;
             }
             bool names = Licences.Names.Length * Licences.PerLicence == all.Length && Licences.Taglines.Length == Licences.Names.Length;
-            foreach (var n in Licences.Names) if (!IsAscii(n)) names = false;
-            foreach (var n in Licences.Taglines) if (!IsAscii(n)) names = false;
+            foreach (var n in Licences.Names) if (!IsItalian(n)) names = false;
+            foreach (var n in Licences.Taglines) if (!IsItalian(n)) names = false;
             Check("LICENCE_TESTS_ARE_WELL_FORMED", all.Length == 9 && names && bad.Length == 0,
-                all.Length + " tests in " + Licences.Names.Length + " licences" + (bad.Length == 0 ? ", keys unique, circuits and bikes in range, no pair repeated, texts in plain ASCII" : ", problems:" + bad),
-                "nine tests, three licences of three, every key unique, every circuit a named one and every bike in the roster, plain ASCII");
+                all.Length + " tests in " + Licences.Names.Length + " licences" + (bad.Length == 0 ? ", keys unique and in ASCII, circuits and bikes in range, no pair repeated, texts in Italian letters" : ", problems:" + bad),
+                "nine tests, three licences of three, every key unique and in ASCII, every circuit a named one and every bike in the roster, texts in Italian letters");
         }
 
         // ---- the targets
