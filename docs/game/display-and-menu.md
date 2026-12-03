@@ -43,7 +43,9 @@ wider than tall (the bottom third of a screen shared by three) goes over it inst
 
 The slider ends where the picture stops opening on the screen in use (`ViewField.SliderMax`: at 66.6 of 75 on 3440x1440, at 75 on 16:9 and narrower), so that all of its travel does
 something; until 3 December 2026 it ran to 75 on 3440x1440 too, and more than a quarter of its travel, with the default of 70 in it, changed nothing. A wider choice made on another
-screen shows at the end of the slider and is kept until the slider is moved. The camera page of the desert hub ([the-desert.md](the-desert.md)) does the same.
+screen shows at the end of the slider and is kept until the slider is moved. The camera page of the desert hub ([the-desert.md](the-desert.md)) does the same. With the screen shared,
+both the end of the slider and the degrees speak of the narrowest part: two players side by side on 3440x1440 have the whole range back and read 80° at the default (the row
+used to say 115°, the figure of the whole screen), while three or four read like the screen, whose shape their quarters have.
 
 A sprint, a slide, a landing, the wings, the grapple and the kicks open the view a few degrees (a sprint 7°: 109.5° across on 16:9, 120° on 3440x1440, where its own ceiling stops it) and a bike
 up to 10° at its top speed (it was 17: 136° across on 3440x1440), under a ceiling of their own of 120° across (`ViewField.Moving`; the intensity of the movements scales
@@ -256,7 +258,8 @@ were looked at. **Not verified**: these panels in a real player window and with 
 
 Later the same day, with the slider of the field of view that ends at the ceiling of the screen: `MenuReview.Run` passed 4301 of 4301 checks (the new ones take the screen to have the shape of
 each size; the Immagine page at 3440x1440 was looked at, 115° with the slider at its end), and the camera page of the desert hub passed its checks in the player (`-desertotest -desertonly menu`,
-48 of 48, one of them on a screen taken to be 3440x1440). **Not verified**: the slider in a real player window.
+48 of 48, one of them on a screen taken to be 3440x1440). With the shared screen (two and three players on the four sizes, with seats made up for the check) `MenuReview.Run` passed
+4309 of 4309. **Not verified**: the slider in a real player window, shared or not.
 
 Source: `GameMenu.cs`, `GameMenu.Design.cs`, `GameMenu.Display.cs`, `GameMenu.Settings.cs`, `GameMenu.Help.cs`, `GameMenu.Split.cs`,
 `GameMenu.Characters.cs`, `GameMenu.Mode.cs`, `GameMenu.Run.cs`, `MenuWidgets.cs`, `MenuSound.cs`, `MenuMusic.cs`, `MenuEngraving.cs`, `GameSettings.cs`, `GameSettings.More.cs`, `VideoSettings.cs`.

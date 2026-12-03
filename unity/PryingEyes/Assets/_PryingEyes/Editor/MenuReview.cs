@@ -471,7 +471,8 @@ namespace PryingEyes.EditorTools
         }
 
         /// <summary>The field-of-view slider on a screen of this shape: it ends where the picture stops opening (66.6 on 3440x1440, 75 on 16:9 and narrower) and shows the saved
-        /// default there without rewriting it. Where the screen cuts the range, a move still writes the choice, and a narrower screen brings the whole range back.</summary>
+        /// default there without rewriting it. With the screen shared it follows the narrowest part. Where the screen cuts the range, a move still writes the choice, and a narrower
+        /// screen brings the whole range back.</summary>
         static void CheckFieldOfView(GameMenu menu, Vector2Int size)
         {
             float aspect = size.x / (float)size.y, end = ViewField.SliderMax(aspect), shown = Mathf.Min(ViewField.DefaultVertical, end);
@@ -482,6 +483,7 @@ namespace PryingEyes.EditorTools
             Check(tag + ": the default shows at " + slider.value.ToString("0.0") + " (" + label.text + ") and stays " + GameSettings.Fov,
                 Mathf.Abs(slider.value - shown) < 0.01f && label.text == Mathf.RoundToInt(ViewField.Across(shown, aspect)) + "°"
                 && Mathf.Approximately(GameSettings.Fov, ViewField.DefaultVertical));
+            CheckSharedScreen(menu, slider, label, tag, aspect);
             if (end >= ViewField.MaxVertical) return;
             slider.value = 60f;
             Check(tag + ": a move writes the choice (" + GameSettings.Fov + ")", Mathf.Approximately(GameSettings.Fov, 60f));
@@ -493,6 +495,26 @@ namespace PryingEyes.EditorTools
                 Mathf.Approximately(slider.maxValue, ViewField.MaxVertical) && Mathf.Approximately(slider.value, ViewField.MaxVertical));
             GameSettings.SetFov(ViewField.DefaultVertical);
             ScreenShape(aspect); menu.SendMessage("SyncFovSlider");
+        }
+
+        /// <summary>With the screen shared the field-of-view row speaks of the narrowest part: half the width for two players, which opens further than the whole screen; for
+        /// three, the upper quarters, which have the screen's own shape (the wide part below them changes the least).</summary>
+        static void CheckSharedScreen(GameMenu menu, Slider slider, Text label, string tag, float aspect)
+        {
+            foreach (int players in new[] { 2, 3 })
+            {
+                float part = players == 2 ? aspect * 0.5f : aspect;
+                float end = ViewField.SliderMax(part), shown = Mathf.Min(ViewField.DefaultVertical, end);
+                for (int i = 0; i < players; i++) Seats.All.Add(new Seat(i) { view = SplitScreen.ViewOf(i, players) });
+                try
+                {
+                    menu.SendMessage("SyncFovSlider");
+                    Check(tag + ", shared by " + players + ": the slider ends at " + slider.maxValue.ToString("0.0") + " and the default shows as " + label.text,
+                        Mathf.Abs(slider.maxValue - end) < 0.01f && label.text == Mathf.RoundToInt(ViewField.Across(shown, part)) + "°"
+                        && Mathf.Approximately(GameSettings.Fov, ViewField.DefaultVertical));
+                }
+                finally { Seats.All.Clear(); menu.SendMessage("SyncFovSlider"); }
+            }
         }
 
         /// <summary>The settings take the screen to have this shape (width over height); zero gives them the real one back.</summary>
