@@ -78,7 +78,7 @@ namespace PryingEyes
             lean = 0f;
             Enemy.OnTargetGone(Seats.TargetFor(this));       // chi ti inseguiva cerca un altro (a terra non sei un bersaglio)
             hud?.Banner("A terra", SelfReviveAvailable ? $"Strisci. Tieni {UseKeyName} per rialzarti da solo, o aspetta un compagno."
-                                                         : "Strisci. Solo un compagno ti puo' rialzare.");
+                                                         : "Strisci. Solo un compagno ti può rialzare.");
             hud?.Flash(new Color(0.7f, 0.05f, 0.05f), 0.8f, 0.6f);
             hud?.SetBars(hp, shield);
             Synth.Hurt();
@@ -122,7 +122,7 @@ namespace PryingEyes
         /// <summary>In piedi: con meta' vita e un attimo di tregua. 'by' = chi ti ha rialzato (null = da solo).</summary>
         public void ReviveBy(string by)
         {
-            StandUp(by == null ? $"Ti sei rialzato da solo. Non succedera' di nuovo {FloorAllowances.Here}." : by + " ti ha rialzato.");
+            StandUp(by == null ? $"Ti sei rialzato da solo. Non succederà di nuovo {FloorAllowances.Here}." : by + " ti ha rialzato.");
         }
 
         void StandUp(string line)
@@ -182,7 +182,7 @@ namespace PryingEyes
                 reviveTarget = null; reviveHold = 0f; RevivingProgress = 0f;
                 return true;
             }
-            hud?.SetPrompt(reviveHold > 0.01f ? $"RIALZI {tname.ToUpperInvariant()} {Bar(RevivingProgress)}" : $"{tname.ToUpperInvariant()} E' A TERRA  ·  TIENI {UseKeyName} PER RIALZARLO");
+            hud?.SetPrompt(reviveHold > 0.01f ? $"RIALZI {tname.ToUpperInvariant()} {Bar(RevivingProgress)}" : $"{tname.ToUpperInvariant()} È A TERRA  ·  TIENI {UseKeyName} PER RIALZARLO");
             return true;
         }
 

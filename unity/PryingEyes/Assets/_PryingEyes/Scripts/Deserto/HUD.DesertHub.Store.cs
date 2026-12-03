@@ -369,7 +369,7 @@ namespace PryingEyes
                     barValue[3].text = d.IsPlane ? DesertFlight.Ceiling + " m" : "x" + HubDecimal2(d.brake);
                     for (int i = 0; i < 4; i++)
                     {
-                        barLabel[i].text = d.IsPlane ? PlaneLabels[i] : DesertBikeDef.BarNames[i].ToUpperInvariant().Replace("A'", "À");
+                        barLabel[i].text = d.IsPlane ? PlaneLabels[i] : DesertBikeDef.BarNames[i].ToUpperInvariant();
                         barTrack[i].enabled = barFill[i].enabled = !d.IsPlane;
                         if (!d.IsPlane) HubSetMeter(barFill[i], InfoW, Mathf.Max(0.04f, d.Bar(i)));
                     }

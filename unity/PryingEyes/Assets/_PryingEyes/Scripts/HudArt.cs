@@ -134,6 +134,22 @@ namespace PryingEyes
             }, new Vector2(0f, 0f));
         }
 
+        /// <summary>A soft dark band to put behind writing: full along most of its length and soft at its top and bottom. With <paramref name="fromEdge"/> it starts full at its left end
+        /// (the edge of the screen), fades out to the right and is flat for more of its height (it backs a block of two lines); without it, it fades out at both ends (behind a centred title).
+        /// Same colour as <see cref="Shade"/>; the alpha is given by Image.color.</summary>
+        public static Sprite Band(bool fromEdge)
+        {
+            return Make(fromEdge ? "BandEdge" : "BandMid", 128, 64, (x, y) =>
+            {
+                float u = (x + 0.5f) / 128f, v = Mathf.Abs((y + 0.5f) / 64f * 2f - 1f);
+                float along = fromEdge ? 1f - Smooth(BandFull, 1f, u) : 1f - Smooth(0.46f, 1f, Mathf.Abs(u * 2f - 1f));
+                return C(0.02f, 0.016f, 0.014f, along * (1f - Smooth(fromEdge ? 0.55f : 0.40f, 1f, v)));
+            });
+        }
+
+        /// <summary>The part of an edge band (from its left end) that is at full strength: a writing that is to be backed ends before it.</summary>
+        public const float BandFull = 0.72f;
+
         // ------------------------------------------------------------------ plates
         const int PlateN = 64, PlateR = 14;
 

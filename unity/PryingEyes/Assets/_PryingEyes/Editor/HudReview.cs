@@ -103,6 +103,7 @@ namespace PryingEyes.EditorTools
                 Check(tag + " the torch battery shows while the torch is on", On(h, "Pila"));
                 Check(tag + " the standard game has no shade in the top left corner", h.Part("OmbraInAlto").GetComponent<Image>().color.a < 0.01f);
                 Check(tag + " the chip shows the flame", h.Part("ChipSimbolo").GetComponent<Image>().sprite == HudArt.Icon(HudArt.Glyph.Flame));
+                RoundClearOfThePoints(h, tag);
             } },
             new Scenario { name = "standard-fight", background = "navata", sizes = new[] { HD, Wide }, setup = h =>
             {
@@ -142,6 +143,51 @@ namespace PryingEyes.EditorTools
                 Check(tag + " the second slot is empty, so its diamond is off", On(h, "Posto0") && !h.Part("Posto1").GetComponent<Image>().enabled);
             } },
             new Scenario { name = "desert-day", background = "sand", desert = true, sizes = new[] { HD, Ref, Wide }, setup = h => DesertSetup(h, 12.4f, "giorno"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Sun) },
+            // the way in: the announcement over a morning sky, the brightest place a title is ever shown
+            new Scenario { name = "desert-arrival", background = "salt", desert = true, sizes = new[] { HD, Wide }, setup = h =>
+            {
+                DesertSetup(h, 7.0f, "giorno");
+                h.Banner("IL DESERTO", "La cattedrale vola ma da sola non va: la campana sul molo assolda gli uomini che la tirano.");
+                Set(h, "bannerT", 3.2f);
+            }, verify = (h, tag) =>
+            {
+                Reads(h, tag, "Banner"); Reads(h, tag, "BannerSub");
+                Reads(h, tag, "Objective"); Reads(h, tag, "ObjectiveSub");
+            } },
+            // the same announcement in a dark room: what is behind the title must not turn it into a box
+            new Scenario { name = "standard-arrival", background = "navata", sizes = new[] { HD }, setup = h =>
+            {
+                h.SetWaveLabel("piano"); h.SetWave(1); h.SetRound(1, false);
+                h.SetBars(100f, 0f);
+                var p9 = Def("p9_pieta");
+                h.SetWeapon(p9, p9.ModeLabel(FireMode.Semi), 0, p9, null);
+                h.SetAmmo(15, 90); h.SetScore(500);
+                h.Banner("PIANO I", "Le porte si comprano con i punti: le aree aperte restano per tutti.");
+                Set(h, "bannerT", 3.2f);
+            }, verify = (h, tag) => { Reads(h, tag, "Banner"); Reads(h, tag, "BannerSub"); TitleClearOfItsLine(h, tag); } },
+            // the arrival of a boss: its announcement and its health bar ask for the same place in the sky
+            new Scenario { name = "standard-boss", background = "navata", sizes = new[] { HD }, setup = h =>
+            {
+                h.SetWaveLabel("piano"); h.SetWave(3); h.SetRound(8, false);
+                h.SetBars(100f, 0f);
+                var p9 = Def("p9_pieta");
+                h.SetWeapon(p9, p9.ModeLabel(FireMode.Semi), 0, p9, null);
+                h.SetAmmo(15, 90); h.SetScore(4200);
+                h.Banner("IL CARDINALE", "Il capo dell’ordine è sceso nel piano.");
+                Set(h, "bannerT", 3.2f);
+                FakeBoss(true);
+                Call(h, "UpdateBossUI", 5f);
+            }, verify = (h, tag) =>
+            {
+                try
+                {
+                    var name = h.Part("BossName").GetComponent<Text>();
+                    Check(tag + " the health bar of the boss waits for its announcement", name.color.a < 0.05f && h.Part("BossFill").GetComponent<Image>().color.a < 0.05f, name.color.a.ToString("F2"));
+                    Set(h, "bannerT", 0f); Call(h, "UpdateBossUI", 5f);
+                    Check(tag + " and comes when the announcement has gone", name.color.a > 0.95f && name.text.Length > 0 && h.Part("BossFill").GetComponent<Image>().color.a > 0.95f, name.color.a.ToString("F2"));
+                }
+                finally { FakeBoss(false); }
+            } },
             // the brightest background with the full-day shades: the worst case for the cream letters
             new Scenario { name = "desert-salt", background = "salt", desert = true, sizes = new[] { HD }, setup = h => DesertSetup(h, 14.0f, "giorno"), verify = (h, tag) => DesertVerify(h, tag, HudArt.Glyph.Sun) },
             // 17.6 is a daylight of about 0.4: the half sun, and shades half way between the day's and the night's
@@ -180,6 +226,106 @@ namespace PryingEyes.EditorTools
                 }
             } },
         };
+
+        // ------------------------------------------------------------------ measures on the picture
+        static Camera view;
+
+        /// <summary>The letters of a text as drawn (the quads of its glyphs, descenders included, not the box it is given), in the units of the HUD.</summary>
+        static Rect Glyphs(HUD h, Text t)
+        {
+            var verts = t.cachedTextGenerator.verts;
+            var root = h.transform;
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i + 3 < verts.Count; i += 4)
+            {
+                if ((verts[i].position - verts[i + 2].position).sqrMagnitude < 0.01f) continue;      // a space
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector2 p = root.InverseTransformPoint(t.rectTransform.TransformPoint(verts[i + k].position / t.pixelsPerUnit));
+                    min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+                }
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        /// <summary>The red numeral of the round sits over the word PUNTI: whatever the figures, even the ones that hang below the line in an old-style face, there is air between the two.</summary>
+        static void RoundClearOfThePoints(HUD h, string tag)
+        {
+            var round = h.Part("Round").GetComponent<Text>();
+            var label = h.Part("ScoreLabel").GetComponent<Text>();
+            string kept = round.text;
+            float worst = float.MaxValue; int worstAt = 0;
+            for (int n = 1; n <= 40; n++)
+            {
+                h.SetRound(n, false); Canvas.ForceUpdateCanvases(); view.Render(); Canvas.ForceUpdateCanvases();
+                float gap = Glyphs(h, round).yMin - Glyphs(h, label).yMax;
+                if (gap < worst) { worst = gap; worstAt = n; }
+            }
+            round.text = kept; Canvas.ForceUpdateCanvases();
+            Check(tag + " every round numeral keeps clear of PUNTI (the closest is " + worstAt + " at " + worst.ToString("F1") + " units)", worst >= 6f);
+        }
+
+        /// <summary>The announcement's title and the line under it: whatever the letters, even the ones that hang below the line (g, p, q) over the tall ones of the second line, there is air
+        /// between the two.</summary>
+        static void TitleClearOfItsLine(HUD h, string tag)
+        {
+            var title = h.Part("Banner").GetComponent<Text>();
+            var line = h.Part("BannerSub").GetComponent<Text>();
+            string keptTitle = title.text, keptLine = line.text;
+            title.text = "Campana · Sguardo · In piedi"; line.text = "Le dita lunghe, le labbra d’oro: È l’ultima, davvero.";
+            Canvas.ForceUpdateCanvases(); view.Render(); Canvas.ForceUpdateCanvases();
+            float gap = Glyphs(h, title).yMin - Glyphs(h, line).yMax;
+            title.text = keptTitle; line.text = keptLine; Canvas.ForceUpdateCanvases();
+            Check(tag + " the title keeps clear of the line under it, descenders and all (" + gap.ToString("F1") + " units)", gap >= 4f);
+        }
+
+        static GameObject fakeBoss;
+
+        /// <summary>A boss that is only a name and a health, for the picture of its bar: the component never wakes up in the editor.</summary>
+        static void FakeBoss(bool on)
+        {
+            var set = typeof(Enemy).GetProperty("Boss", Any).GetSetMethod(true);
+            if (fakeBoss != null) UnityEngine.Object.DestroyImmediate(fakeBoss);
+            if (!on) { set.Invoke(null, new object[] { null }); return; }
+            fakeBoss = new GameObject("FalsoCardinale");
+            var boss = fakeBoss.AddComponent<Enemy>();
+            boss.maxHp = 3200f; boss.hp = 2100f;
+            set.Invoke(null, new object[] { boss });
+        }
+
+        static float Linear(Color c) => 0.2126f * Mathf.GammaToLinearSpace(c.r) + 0.7152f * Mathf.GammaToLinearSpace(c.g) + 0.0722f * Mathf.GammaToLinearSpace(c.b);
+
+        /// <summary>A writing reads when its letters stand out from what is behind them: the picture is taken again without any writing, and the ratio of the luminances (as in the accessibility
+        /// guidelines, 3 for large letters) is worked out between the colour of the letters, laid with their alpha, and the mean of the area they fill. The brightest tenth is logged too.</summary>
+        static void Reads(HUD h, string tag, string part)
+        {
+            var text = h.Part(part).GetComponent<Text>();
+            if (text.text.Length == 0) return;
+            var ink = text.color;
+            var area = TightRect(text, view);
+            var texts = h.GetComponentsInChildren<Text>(true);
+            var colours = new Color[texts.Length];
+            for (int i = 0; i < texts.Length; i++) { colours[i] = texts[i].color; var c = colours[i]; c.a = 0f; texts[i].color = c; }
+            Canvas.ForceUpdateCanvases(); view.Render(); Canvas.ForceUpdateCanvases(); view.Render();
+            var target = view.targetTexture;
+            int x = Mathf.Clamp(Mathf.FloorToInt(area.xMin * target.width), 0, target.width - 2), y = Mathf.Clamp(Mathf.FloorToInt(area.yMin * target.height), 0, target.height - 2);
+            int w = Mathf.Clamp(Mathf.CeilToInt(area.width * target.width), 1, target.width - x), hh = Mathf.Clamp(Mathf.CeilToInt(area.height * target.height), 1, target.height - y);
+            var before = RenderTexture.active; RenderTexture.active = target;
+            var image = new Texture2D(w, hh, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(x, y, w, hh), 0, 0); image.Apply(); RenderTexture.active = before;
+            var pixels = image.GetPixels();
+            UnityEngine.Object.DestroyImmediate(image);
+            for (int i = 0; i < texts.Length; i++) texts[i].color = colours[i];
+            Canvas.ForceUpdateCanvases();
+            var light = new float[pixels.Length]; float sum = 0f;
+            for (int i = 0; i < pixels.Length; i++) { light[i] = Linear(pixels[i]); sum += light[i]; }
+            Array.Sort(light);
+            float mean = sum / light.Length, bright = light[(int)(0.9f * (light.Length - 1))];
+            float letters = Linear(ink);
+            float Ratio(float back) { float front = Mathf.Lerp(back, letters, ink.a); return (Mathf.Max(front, back) + 0.05f) / (Mathf.Min(front, back) + 0.05f); }
+            Debug.Log($"HUD REVIEW {tag} contrast of {part}: mean {Ratio(mean):F2}, over the brightest tenth {Ratio(bright):F2}");
+            Check(tag + " " + part + " reads against what is behind it (" + Ratio(mean).ToString("F2") + ", 3 wanted)", Ratio(mean) >= 3f);
+        }
 
         static IEnumerable<string> IslandMessages()
         {
@@ -266,6 +412,7 @@ namespace PryingEyes.EditorTools
             var camera = cameraGo.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(0.02f, 0.02f, 0.02f, 1f);
             camera.nearClipPlane = 0.01f; camera.farClipPlane = 10f;
+            view = camera;
             var desertState = typeof(Deserto.DesertMode).GetProperty("Active", Any);
 
             foreach (var sc in Scenarios())

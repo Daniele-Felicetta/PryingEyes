@@ -549,7 +549,7 @@ namespace PryingEyes
                         if (claimer > 0 && Coop.Game != null) Coop.Game.AwardPoints(claimer, 1000);
                         else GameManager.I.AddPoints(1000);
                         Drops.Spawn(DropKind.Ammo, transform.position + Vector3.up * 0.2f);
-                        GameManager.I?.hud?.Toast("Il Cardinale e' caduto: +1000");
+                        GameManager.I?.hud?.Toast("Il Cardinale è caduto: +1000");
                     }
                     break;
             }

@@ -70,17 +70,17 @@ namespace PryingEyes.Pista
         public static readonly LicenceTest[] All =
         {
             // A1: Scintilla 125, all the aids, at noon
-            new LicenceTest("a1-1", 0, "Il primo giro", "Scintilla 125 sul circuito piu' scorrevole: trova la linea e non frenare troppo tardi.", 0, 3, 0, 1, 85.5f, 91.0f, 100.5f),
-            new LicenceTest("a1-2", 0, "Tornanti", "Una 125 in mezzo ai tornanti: conta la velocita' in curva, non quella sul dritto.", 5, 3, 0, 1, 108.0f, 115.0f, 127.5f),
+            new LicenceTest("a1-1", 0, "Il primo giro", "Scintilla 125 sul circuito più scorrevole: trova la linea e non frenare troppo tardi.", 0, 3, 0, 1, 85.5f, 91.0f, 100.5f),
+            new LicenceTest("a1-2", 0, "Tornanti", "Una 125 in mezzo ai tornanti: conta la velocità in curva, non quella sul dritto.", 5, 3, 0, 1, 108.0f, 115.0f, 127.5f),
             new LicenceTest("a1-3", 0, "Saliscendi", "In cresta la moto si alleggerisce, in discesa carica l'anteriore: frena prima, accelera in uscita.", 3, 3, 0, 1, 95.5f, 101.5f, 112.5f),
             // A2: 600 to 750, sporty aids, in the morning
             new LicenceTest("a2-1", 1, "Il rettilineo", "Argo 600: il lungo rettilineo premia l'uscita dall'ultima curva.", 1, 1, 1, 0, 90.0f, 95.5f, 105.5f),
             new LicenceTest("a2-2", 1, "In salita", "Tigre 675 sui tornanti in salita: in uscita la ruota dietro scivola, apri il gas piano.", 7, 4, 1, 0, 105.5f, 112.5f, 124.5f),
             new LicenceTest("a2-3", 1, "Corta e veloce", "Vigile 750 su pochi metri collinari: un errore costa l'intero giro.", 4, 2, 1, 0, 74.5f, 79.0f, 87.5f),
             // A: 1000 to 1300, sporty aids, in the afternoon
-            new LicenceTest("a-1", 2, "Oltre 850 metri", "Argo 1000: il rettilineo piu' lungo che c'e', e la staccata in fondo fa il tempo.", 2, 0, 1, 2, 97.5f, 104.0f, 114.5f),
-            new LicenceTest("a-2", 2, "Quindici tornanti", "Duca 1200 sul circuito piu' tecnico: coppia da vendere, gomma da risparmiare.", 6, 5, 1, 2, 114.5f, 121.5f, 134.5f),
-            new LicenceTest("a-3", 2, "La pista di punta", "Gigante 1300 sul circuito piu' lungo: oltre quattro chilometri senza respiro.", 11, 6, 1, 2, 129.5f, 138.0f, 152.5f),
+            new LicenceTest("a-1", 2, "Oltre 850 metri", "Argo 1000: il rettilineo più lungo che c'è, e la staccata in fondo fa il tempo.", 2, 0, 1, 2, 97.5f, 104.0f, 114.5f),
+            new LicenceTest("a-2", 2, "Quindici tornanti", "Duca 1200 sul circuito più tecnico: coppia da vendere, gomma da risparmiare.", 6, 5, 1, 2, 114.5f, 121.5f, 134.5f),
+            new LicenceTest("a-3", 2, "La pista di punta", "Gigante 1300 sul circuito più lungo: oltre quattro chilometri senza respiro.", 11, 6, 1, 2, 129.5f, 138.0f, 152.5f),
         };
 
         public static int Count { get { return All.Length; } }

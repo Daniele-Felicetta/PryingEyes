@@ -107,7 +107,7 @@ namespace PryingEyes
                 bool wasReady = ready;
                 ready = false;
                 slotOfClient.Clear(); connOfSlot.Clear(); slotsView.Clear();
-                if (!stopping) { status = wasReady ? "Il server si e' fermato" : "Il server non e' partito"; RaiseClosed(status); }
+                if (!stopping) { status = wasReady ? "Il server si è fermato" : "Il server non è partito"; RaiseClosed(status); }
             }
         }
 

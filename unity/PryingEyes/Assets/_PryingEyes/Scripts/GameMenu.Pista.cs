@@ -21,7 +21,7 @@ namespace PryingEyes
         readonly List<System.Action> pistaRefresh = new List<System.Action>();
         readonly List<MenuChoice> pistaRows = new List<MenuChoice>();
         int pistaSeed;
-        string pistaSubtitleBase = "Un circuito nuovo a ogni gara: quello che vedi qui e' quello che corri.";
+        string pistaSubtitleBase = "Un circuito nuovo a ogni gara: quello che vedi qui è quello che corri.";
         static readonly System.Globalization.CultureInfo PistaIt = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
 
         const float PistaLabelX = -478f, PistaChoiceX = -250f, PistaChoiceW = 300f;
@@ -31,7 +31,7 @@ namespace PryingEyes
             pistaPanel = Stretch(backdrop, "SuPista");
             Label(pistaPanel, "Titolo", new Vector2(0, 262), new Vector2(1000, 70), 48, TextAnchor.MiddleCenter, "Moto su pista", Ink, FontStyle.Normal);
             pistaSubtitle = Label(pistaPanel, "Sottotitolo", new Vector2(0, 214), new Vector2(1100, 30), 20, TextAnchor.MiddleCenter,
-                "Un circuito nuovo a ogni gara: quello che vedi qui e' quello che corri.", Dim, FontStyle.Italic);
+                "Un circuito nuovo a ogni gara: quello che vedi qui è quello che corri.", Dim, FontStyle.Italic);
 
             float y = 170f;
             PistaRow("Circuito", y, () => PistaMode.CircuitIndex < 0 ? "Casuale" : PistaCircuitName(PistaMode.CircuitIndex), PistaCircuitStep); y -= 34f;
@@ -49,7 +49,7 @@ namespace PryingEyes
                 "Aiuti. Completi: ABS, trazione, antimpennata, marce e aiuto in piega." + "\n"
                 + "Sportivi: tutti tranne l'aiuto in piega. Nessuno: solo l'ABS, marce a mano." + "\n"
                 + "Linea di corsa: Completi verde, giallo, rosso; Sportivi i segni di frenata." + "\n"
-                + "Stile. Peso fuori: entra in fretta, piu' dritta. Moto in piega: lenta e stabile.", Dim, FontStyle.Normal);
+                + "Stile. Peso fuori: entra in fretta, più dritta. Moto in piega: lenta e stabile.", Dim, FontStyle.Normal);
 
             // l'anteprima del circuito
             var frame = Rect(pistaPanel, "CorniceMappa", new Vector2(292, 292), new Vector2(300, 40));
@@ -124,7 +124,7 @@ namespace PryingEyes
             if (PistaMode.Chosen == 0) PistaMode.Chosen = PistaMode.CircuitIndex >= 0 ? Catalogue.All[PistaMode.CircuitIndex].seed : Random.Range(1, 1 << 28);
             pistaSeed = PistaMode.Chosen;
             pistaSubtitleBase = modeForCoop ? "Gli altri entrano nella tua gara, fino a quattro: la minimappa mostra tutti."
-                : "Un circuito nuovo a ogni gara: quello che vedi qui e' quello che corri.";
+                : "Un circuito nuovo a ogni gara: quello che vedi qui è quello che corri.";
             cupOpenButton.gameObject.SetActive(!modeForCoop);              // il campionato, come le patenti, si corre da soli
             licenceOpenButton.gameObject.SetActive(!modeForCoop);          // le patenti si fanno da soli
             RefreshPista(true);
@@ -138,7 +138,7 @@ namespace PryingEyes
         {
             foreach (var refresh in pistaRefresh) refresh();
             // with the career the line says the money and is shorter than the usual one, so that it stays clear of the Garage button that crosses it (the career never applies to a cooperative game: the base is the single player's)
-            pistaSubtitle.text = PistaMode.CareerApplies ? "Il circuito che vedi e' quello che corri   -   Carriera: conto " + Economy.Format(PistaCareer.Book.Money) + " cr" : pistaSubtitleBase;
+            pistaSubtitle.text = PistaMode.CareerApplies ? "Il circuito che vedi è quello che corri   -   Carriera: conto " + Economy.Format(PistaCareer.Book.Money) + " cr" : pistaSubtitleBase;
             var spec = PistaMode.SpecFor(PistaMode.Bike);          // the bike as it will be raced: with the level of tuning in a career
             float rpm;
             float hp = spec.PeakPowerKw(out rpm) * 1.36f;

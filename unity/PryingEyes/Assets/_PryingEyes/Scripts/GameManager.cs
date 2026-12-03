@@ -368,10 +368,10 @@ namespace PryingEyes
         };
         static readonly string[] CityWaveLines =
         {
-            "La strada e' deserta. Senti passi dietro l'angolo.",
+            "La strada è deserta. Senti passi dietro l'angolo.",
             "Qualcuno bussa alle vetrine chiuse.",
             "Dalle traverse arrivano altri infetti.",
-            "Il quartiere non e' mai stato evacuato.",
+            "Il quartiere non è mai stato evacuato.",
         };
         static readonly Vector3 BellPos = new Vector3(24f, 1.3f, 2f);
 

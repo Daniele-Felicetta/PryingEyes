@@ -36,7 +36,7 @@ namespace PryingEyes.Pista
 
         public static readonly Cup[] All =
         {
-            new Cup("c125", "Coppa 125", "125 GP", "La piccola due tempi: si vive di velocita' in curva, e i quattro circuiti sono quelli di chi comincia.", 3, 1251, 0, 3, 4, 7),
+            new Cup("c125", "Coppa 125", "125 GP", "La piccola due tempi: si vive di velocità in curva, e i quattro circuiti sono quelli di chi comincia.", 3, 1251, 0, 3, 4, 7),
             new Cup("csup", "Coppa Supersport", "Supersport", "Argo 600 o Tigre 675: dal circuito veloce a quello che non da' respiro.", 3, 6001, 1, 5, 8, 9),
             new Cup("csbk", "Coppa Superbike", "Superbike", "Argo 1000 o Duca 1200: dal rettilineo di 850 metri alla pista di punta.", 3, 10001, 2, 6, 10, 11),
         };

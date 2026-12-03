@@ -17,6 +17,9 @@ namespace PryingEyes
         /// <summary>Solo per la revisione del menu (MenuReview): finge che si possa salvare, per vedere il pannello con il terzo bottone.</summary>
         public static bool? TestCanSave;
 
+        /// <summary>For the menu review (MenuReview) only: pretends the return bell of the Campanile is, or is not, there, to see the pause with one button more.</summary>
+        public static bool? TestBell;
+
         void BuildRun()
         {
             runPanel = Stretch(backdrop, "SpedizioneSospesa");

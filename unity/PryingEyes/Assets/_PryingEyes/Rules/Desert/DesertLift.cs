@@ -147,21 +147,21 @@ namespace PryingEyes.Deserto
             for (float dx = -hx; dx <= hx + 1e-3f; dx += 0.5f)
                 for (float dz = -hz - 1f; dz <= hz + 1f + 1e-3f; dz += 0.5f)
                 {
-                    if (blocked(cx + dx, cz + dz)) { s.why = "c'e' acqua o un edificio sotto la piattaforma"; return s; }
+                    if (blocked(cx + dx, cz + dz)) { s.why = "c'è acqua o un edificio sotto la piattaforma"; return s; }
                     if (Math.Abs(dz) > hz) continue;
                     float g = ground(cx + dx, cz + dz);
                     hi = Math.Max(hi, g); lo = Math.Min(lo, g);
                 }
             s.plateY = hi + Clear;
             s.relief = hi - lo;
-            if (s.relief > MaxRelief) { s.why = "il terreno sotto la piattaforma e' troppo ripido"; return s; }
+            if (s.relief > MaxRelief) { s.why = "il terreno sotto la piattaforma è troppo ripido"; return s; }
             float tan = (float)Math.Tan(RampAngleDeg * Math.PI / 180.0), cos = (float)Math.Cos(RampAngleDeg * Math.PI / 180.0);
             float xe = cx + hx;
             for (float d = 0f; d <= MaxRamp + 1e-3f; d += 0.5f)
             {
                 float y = s.plateY - tan * d;
                 float g = Math.Max(ground(xe + d, cz), Math.Max(ground(xe + d, cz - 1.6f), ground(xe + d, cz + 1.6f)));
-                if (blocked(xe + d, cz)) { s.why = "c'e' acqua o un edificio davanti alla rampa"; return s; }
+                if (blocked(xe + d, cz)) { s.why = "c'è acqua o un edificio davanti alla rampa"; return s; }
                 if (y <= g + 0.05f) { s.ok = true; s.rampLength = d / cos; s.rampFootY = g; return s; }
             }
             s.why = "la sabbia scende troppo per la rampa";

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
@@ -111,6 +112,9 @@ namespace PryingEyes.EditorTools
                 SplitScreen.TestConnected = 0; SplitScreen.TestWanted = 0;
                 // i personaggi (0.9): l'elenco, il nuovo, l'eliminazione e la scelta di chi gioca ai posti dello schermo condiviso
                 Click("Personaggi"); Render("characters", size, camera, menu, output);
+                CheckExperienceBar(menu);
+                FullCharacterList(menu); Render("characters-full", size, camera, menu, output);     // the worst case: five rows, two pages and the long warning
+                Click("Indietro"); Click("Personaggi");
                 Click("Nuovo personaggio"); Render("character-new", size, camera, menu, output); Click("Annulla");
                 Click("Elimina"); Render("character-delete", size, camera, menu, output); Click("Annulla");
                 Click("Indietro");
@@ -140,6 +144,7 @@ namespace PryingEyes.EditorTools
                     Click("Gioca"); Render("mode", size, camera, menu, output);
                     Check("Gioca asks how to play: standard or the desert", HasText(menu, "Come vuoi giocare?") && GameObject.Find("Pulsante Standard") != null && GameObject.Find("Pulsante Il deserto") != null);
                     Check("the mode panel describes both ways", HasText(menu, "I piani sotto la cattedrale") && HasText(menu, "Un deserto enorme"));
+                    CheckTrackScreens(menu, size, camera, output);
                     Click("Indietro");
                     Check("Indietro returns from the mode choice to the main menu", GameObject.Find("Pulsante Gioca") != null && !HasText(menu, "Come vuoi giocare?"));
                 }
@@ -152,8 +157,15 @@ namespace PryingEyes.EditorTools
                     menu.SendMessage("Play"); menu.SendMessage("Pause");
                     Check("pause stops the world", GameMenu.Paused && GameMenu.Blocked && Time.timeScale == 0f);
                     var stats = Field<Text>(menu, "pauseStats");
-                    stats.text = "ONDATA XXIII  ·  PIANO 12  ·  1.234.567 PUNTI  ·  12345 UCCISIONI  ·  123:45";      // il caso peggiore
+                    stats.text = "ONDATA XXIII  ·  PIANO 12  ·  1.234.567 PUNTI  ·  12.345 UCCISIONI  ·  123:45";      // il caso peggiore
                     Render("pause", size, camera, menu, output);
+                    // with the bell of the Campanile (in the catacombs) there is one button more: none of them may leave the frame
+                    Click("Riprendi"); GameMenu.TestBell = true; menu.SendMessage("Pause");
+                    Check("pause shows the return bell", GameObject.Find("Pulsante Suona la campanella del ritorno") != null);
+                    stats.text = "ONDATA XXIII  ·  PIANO 12  ·  1.234.567 PUNTI  ·  12.345 UCCISIONI  ·  123:45";
+                    Render("pause-bell", size, camera, menu, output);
+                    Click("Riprendi"); GameMenu.TestBell = null; menu.SendMessage("Pause");
+                    Check("pause hides the return bell again", GameObject.Find("Pulsante Suona la campanella del ritorno") == null);
                     Click("Torna al menu"); Render("leave", size, camera, menu, output); Click("Annulla");
                     GameMenu.TestCanSave = true;                // con il salvataggio i bottoni sono tre
                     Click("Torna al menu"); Render("leave-save", size, camera, menu, output);
@@ -166,6 +178,115 @@ namespace PryingEyes.EditorTools
             }
             UnityEngine.Object.DestroyImmediate(menu.gameObject);
         }
+
+        /// <summary>The list of the characters at its fullest: five rows, both page buttons and the longest warning about files that cannot be read. Only the look is faked, no file is made.</summary>
+        static void FullCharacterList(GameMenu menu)
+        {
+            var rows = Field<Button[]>(menu, "charRowButtons");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                rows[i].gameObject.SetActive(true);
+                if (i == 0) continue;
+                var row = rows[i].GetComponentInChildren<Text>();         // written as the panel writes a row it fills
+                row.text = "     Wilhelmina Quaranta " + i + "   ·   liv. 40";
+                row.alignment = TextAnchor.MiddleLeft; row.horizontalOverflow = HorizontalWrapMode.Overflow; row.rectTransform.sizeDelta = new Vector2(450, 46);
+            }
+            Field<Button>(menu, "charPrev").gameObject.SetActive(true);
+            Field<Button>(menu, "charNext").gameObject.SetActive(true);
+            Field<Text>(menu, "charPageLabel").text = "2 / 3";
+            Field<Text>(menu, "charNote").text = "2 salvataggi non si leggono (restano nella cartella): 4f6c1e0a-8d2b-4b7e-a0c5-91d3f2e6b7a8: è di una versione più nuova...";
+        }
+
+        /// <summary>The experience bar belongs to the column of the name: it starts where the name starts and is as wide as the column.</summary>
+        static void CheckExperienceBar(GameMenu menu)
+        {
+            var back = (RectTransform)menu.transform.Find("Velo");
+            var name = Local(back, Field<Text>(menu, "charName").rectTransform);
+            var track = Local(back, (RectTransform)menu.transform.Find("Velo/Personaggi/Barra fondo"));
+            var bar = Local(back, Field<Image>(menu, "charBar").rectTransform);
+            Check("the experience bar starts with the name (" + track.xMin.ToString("0") + " and " + bar.xMin.ToString("0") + " for " + name.xMin.ToString("0") + ")",
+                Mathf.Abs(track.xMin - name.xMin) < 1f && Mathf.Abs(bar.xMin - name.xMin) < 1f);
+            Check("the experience bar is as wide as the column (" + track.width.ToString("0") + " for " + name.width.ToString("0") + ")", Mathf.Abs(track.width - name.width) < 1f);
+        }
+
+        /// <summary>The screens of the track (preparation, licences, championship): photographed and laid out like the others. The career stays in memory, as in every automated run. The garage
+        /// is not here: it builds a lit stage in 3D that exists only while the game runs (-pistamenutest photographs it).</summary>
+        static void CheckTrackScreens(GameMenu menu, Vector2Int size, Camera camera, string output)
+        {
+            bool auto = GameManager.autoTest;
+            GameManager.autoTest = true;                // PistaMode.Volatile: the track neither reads nor writes preferences
+            try
+            {
+                Click("Su pista"); Render("track", size, camera, menu, output);
+                Click("Patenti"); Render("track-licences", size, camera, menu, output); Click("Indietro");
+                Click("Campionato"); Render("track-cup", size, camera, menu, output); Click("Indietro");
+                Click("Indietro");
+            }
+            finally { Pista.PistaMode.Requested = false; GameManager.autoTest = auto; }
+        }
+
+        // ---------- the layout ----------
+
+        /// <summary>The rectangle of a piece in the units of the menu (center of the screen = 0).</summary>
+        static Rect Local(RectTransform back, RectTransform rt)
+        {
+            var corners = new Vector3[4]; rt.GetWorldCorners(corners);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            foreach (var w in corners)
+            {
+                Vector2 p = back.InverseTransformPoint(w);
+                min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        /// <summary>The part of a text's box that its letters fill: the size the text wants, put where its alignment puts it.</summary>
+        static Rect Letters(RectTransform back, Text t)
+        {
+            var box = Local(back, t.rectTransform);
+            float w = t.horizontalOverflow == HorizontalWrapMode.Overflow ? t.preferredWidth : Mathf.Min(t.preferredWidth, box.width);
+            float h = Mathf.Min(t.preferredHeight, box.height);
+            int col = (int)t.alignment % 3, row = (int)t.alignment / 3;      // TextAnchor: Upper/Middle/Lower x Left/Center/Right
+            float x = col == 0 ? box.xMin : col == 1 ? box.center.x - w * 0.5f : box.xMax - w;
+            float y = row == 0 ? box.yMax - h : row == 1 ? box.center.y - h * 0.5f : box.yMin;
+            return new Rect(x, y, w, h);
+        }
+
+        static bool Cross(Rect a, Rect b, float tolerance) =>
+            a.xMin < b.xMax - tolerance && b.xMin < a.xMax - tolerance && a.yMin < b.yMax - tolerance && b.yMin < a.yMax - tolerance;
+
+        /// <summary>The two ornament lines of the menu (GameMenu.Design.cs) are the edges of the room: under the lower one are only the key hints and the version. Nothing that can be pressed
+        /// crosses them, no two controls sit on each other and no free writing sits on a control or on another writing.</summary>
+        static void CheckLayout(string name, GameMenu menu)
+        {
+            var back = (RectTransform)menu.transform.Find("Velo");
+            if (back == null || !back.gameObject.activeInHierarchy) return;
+            var controls = new List<(Selectable s, Rect r)>();
+            foreach (var s in back.GetComponentsInChildren<Selectable>()) controls.Add((s, Local(back, (RectTransform)s.transform)));
+            var wrong = new List<string>();
+            foreach (var c in controls)
+                if (c.r.yMin < -297.5f || c.r.yMax > 297.5f) wrong.Add(c.s.name + " crosses a line (" + c.r.yMin.ToString("0") + ".." + c.r.yMax.ToString("0") + ")");
+            for (int i = 0; i < controls.Count; i++)
+                for (int j = i + 1; j < controls.Count; j++)
+                    if (!controls[i].s.transform.IsChildOf(controls[j].s.transform) && !controls[j].s.transform.IsChildOf(controls[i].s.transform) && Cross(controls[i].r, controls[j].r, 0.5f))
+                        wrong.Add(controls[i].s.name + " sits on " + controls[j].s.name);
+            var writings = new List<(Text t, Rect r)>();
+            foreach (var t in back.GetComponentsInChildren<Text>())
+                if (t.text.Length > 0 && t.color.a >= 0.05f && t.GetComponentInParent<Selectable>() == null) writings.Add((t, Letters(back, t)));
+            foreach (var w in writings)
+                foreach (var c in controls)
+                    if (Cross(w.r, c.r, 1f)) wrong.Add("'" + Short(w.t.text) + "' sits on " + c.s.name);
+            for (int i = 0; i < writings.Count; i++)
+                for (int j = i + 1; j < writings.Count; j++)
+                    if (Cross(writings[i].r, writings[j].r, 2f) && !HelpPair(writings[i].t.name, writings[j].t.name)) wrong.Add("'" + Short(writings[i].t.text) + "' sits on '" + Short(writings[j].t.text) + "'");
+            Check(name + " layout: nothing crosses or covers" + (wrong.Count > 0 ? "  [" + string.Join("; ", wrong) + "]" : ""), wrong.Count == 0);
+        }
+
+        static string Short(string s) { s = s.Replace("\n", " "); return s.Length > 40 ? s.Substring(0, 37) + "..." : s; }
+
+        /// <summary>The keys and the actions of a column of the guide are two texts side by side whose headings are wider than the column of the keys and sit over an empty line of the other
+        /// (CheckHelpColumns checks the widths line by line).</summary>
+        static bool HelpPair(string a, string b) => (a.EndsWith(" tasti") && b == a.Replace(" tasti", " azioni")) || (b.EndsWith(" tasti") && a == b.Replace(" tasti", " azioni"));
 
         // ---------- le impostazioni: cosa scrive ogni riga ----------
 
@@ -323,6 +444,17 @@ namespace PryingEyes.EditorTools
                     var a = page.transform.Find(column + " tasti")?.GetComponent<Text>();
                     var b = page.transform.Find(column + " azioni")?.GetComponent<Text>();
                     Check("help column " + column + " aligns", a != null && b != null && a.text.Split('\n').Length == b.text.Split('\n').Length);
+                    // an action that wraps pushes everything under it one line away from its key
+                    if (b != null)
+                    {
+                        string actions = b.text;
+                        foreach (var line in actions.Split('\n'))
+                        {
+                            b.text = line;
+                            Check("help action '" + line + "' stays on one line (" + b.preferredWidth.ToString("0") + ")", b.preferredWidth <= b.rectTransform.rect.width + 0.5f);
+                        }
+                        b.text = actions;
+                    }
                     // il tasto piu' largo deve restare nella sua colonna (104 unita'): il testo ha l'eccedenza aperta e andrebbe sopra l'azione
                     if (a == null) continue;
                     string original = a.text;
@@ -442,6 +574,7 @@ namespace PryingEyes.EditorTools
                 }
             }
             CheckVersionClear(name, menu);
+            CheckLayout(name + "-" + size.x + "x" + size.y, menu);
             camera.Render();
             var before = RenderTexture.active; RenderTexture.active = camera.targetTexture;
             var image = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);

@@ -404,8 +404,8 @@ namespace PryingEyes.Pista
                 stage == null ? "nessuna vetrina" : "moto " + stage.Bike);
             var f0 = BikeSheet.Of(0);
             Check("il nome, la frase e le sette cifre sono quelli della moto", Text("Nome moto") == Bikes.Get(0).name + "  -  " + Bikes.Get(0).klass && Text("Descrizione moto") == BikeSheet.Blurb(0)
-                && Text("Cifra Velocita'") == Mathf.RoundToInt(f0.topKmh) + " km/h" && Text("Cifra Potenza").EndsWith(" CV") && Text("Cifra Coppia") == Mathf.RoundToInt(f0.torque) + " Nm" && Text("Cifra Ripresa").Contains("0-100") && Text("Cifra Frenata").Contains("100-0")
-                && Text("Cifra Leggerezza") == Mathf.RoundToInt(f0.kg) + " kg" && Text("Cifra Maneggevolezza") == BikeSheet.HandlingWord(f0), Text("Nome moto") + " / " + Text("Cifra Velocita'") + " / " + Text("Cifra Ripresa"));
+                && Text("Cifra Velocità") == Mathf.RoundToInt(f0.topKmh) + " km/h" && Text("Cifra Potenza").EndsWith(" CV") && Text("Cifra Coppia") == Mathf.RoundToInt(f0.torque) + " Nm" && Text("Cifra Ripresa").Contains("0-100") && Text("Cifra Frenata").Contains("100-0")
+                && Text("Cifra Leggerezza") == Mathf.RoundToInt(f0.kg) + " kg" && Text("Cifra Maneggevolezza") == BikeSheet.HandlingWord(f0), Text("Nome moto") + " / " + Text("Cifra Velocità") + " / " + Text("Cifra Ripresa"));
             string bars = "";
             for (int i = 0; i < BikeSheet.BarCount; i++)
             {
@@ -435,11 +435,11 @@ namespace PryingEyes.Pista
             if (shots) yield return Shot("menu_8_garage");
 
             // the bike: the row steps, the showroom follows, the figures change
-            string speed0 = Text("Cifra Velocita'");
+            string speed0 = Text("Cifra Velocità");
             while (PistaMode.Bike != 3) Row("Moto").Step(1);
             var f3 = BikeSheet.Of(3);
-            Check("'Moto' passa alla Scintilla 125: il nome, la frase, le cifre e la moto sul piatto cambiano", Text("Nome moto").StartsWith(Bikes.Get(3).name) && Text("Descrizione moto") == BikeSheet.Blurb(3) && Text("Cifra Velocita'") == Mathf.RoundToInt(f3.topKmh) + " km/h"
-                && Text("Cifra Velocita'") != speed0 && Text("Cifra Leggerezza") == Mathf.RoundToInt(f3.kg) + " kg" && stage.Bike == 3 && Value("Moto") == Bikes.Get(3).name, Text("Nome moto") + " / " + Text("Cifra Velocita'") + " / moto sul piatto " + stage.Bike);
+            Check("'Moto' passa alla Scintilla 125: il nome, la frase, le cifre e la moto sul piatto cambiano", Text("Nome moto").StartsWith(Bikes.Get(3).name) && Text("Descrizione moto") == BikeSheet.Blurb(3) && Text("Cifra Velocità") == Mathf.RoundToInt(f3.topKmh) + " km/h"
+                && Text("Cifra Velocità") != speed0 && Text("Cifra Leggerezza") == Mathf.RoundToInt(f3.kg) + " kg" && stage.Bike == 3 && Value("Moto") == Bikes.Get(3).name, Text("Nome moto") + " / " + Text("Cifra Velocità") + " / moto sul piatto " + stage.Bike);
 
             // the colours: 'Di serie' first, then the twelve liveries, round again
             Check("'Colori' parte da 'Di serie' e il campione e' quello della moto", Value("Colori") == "Di serie" && PistaMode.Skin == -1 && Find("Colore principale").GetComponent<Image>().color == Livery.For(Bikes.Get(3).skin).main, Value("Colori"));
@@ -748,7 +748,7 @@ namespace PryingEyes.Pista
             Check("prima del via la tabella mostra gli undici avversari con la loro moto, e il giocatore con la sua", rows, Text("Intestazione classifica") + " / " + Text("Pilota 1") + " " + Text("Pilota 1 valore") + " / " + Text("Pilota 12") + " " + Text("Pilota 12 valore"));
             string note = Text("Nota");
             Check("la nota dice la moto (la prima della classe: quella della preparazione e' di un'altra) e il livello degli avversari",
-                note.StartsWith("In sella: " + Bikes.Get(bike0).name) && note.Contains("non e' di questa classe") && note.Contains("livello esperto, come nella preparazione"), note.Replace((char)10, '/'));
+                note.StartsWith("In sella: " + Bikes.Get(bike0).name) && note.Contains("non è di questa classe") && note.Contains("livello esperto, come nella preparazione"), note.Replace((char)10, '/'));
             Check("senza una stagione 'Ricomincia' non c'e'", Find("Pulsante Ricomincia") == null);
             if (shots) yield return Shot("menu_10_campionato_prima");
 

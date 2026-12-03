@@ -27,12 +27,12 @@ namespace PryingEyes.Proc
 
         static readonly string[] CatacombLines =
         {
-            "La scala scende piu' di quanto dovrebbe.",
+            "La scala scende più di quanto dovrebbe.",
             "Le ossa nelle nicchie sono state contate. Ne manca una.",
             "Qui sotto qualcuno ha costruito un albergo. E una chiesa. E poi li ha seppelliti.",
             "Le torce si accendono prima che tu arrivi.",
             "Sopra di te, lontano, suona la campana della tua cattedrale.",
-            "Le catacombe ricordano chi e' gia' sceso.",
+            "Le catacombe ricordano chi è già sceso.",
             "L'aria sa di cera e di terra bagnata.",
             "Ogni cancello si apre solo verso il basso.",
         };

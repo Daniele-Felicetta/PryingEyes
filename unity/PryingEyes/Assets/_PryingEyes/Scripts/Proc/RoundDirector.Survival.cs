@@ -82,7 +82,7 @@ namespace PryingEyes.Proc
             }
             if (bossPending)
             {
-                Seats.ForHuds(h => h.Banner("IL CARDINALE", "Il capo dell'ordine e' sceso nel piano."));
+                Seats.ForHuds(h => h.Banner("IL CARDINALE", "Il capo dell'ordine è sceso nel piano."));
                 Sfx.UI(SoundBank.BossRoar, 0.8f, 0.9f);
             }
             Debug.Log($"[PryingEyes] ondata {Round} (piano {FloorDirector.I.floor}): {target} nemici, {cap} insieme, aree aperte {RoomAccessDoors.I?.Access.OpenRooms.Count}{(moth ? ", Processione" : "")}");

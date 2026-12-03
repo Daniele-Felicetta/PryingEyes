@@ -39,7 +39,7 @@ namespace PryingEyes.Proc
         public bool CanEnterDungeon(out string why)
         {
             why = null;
-            if (dungeon != null || !DesertMode.Active) { why = "Sei gia' in un dungeon."; return false; }
+            if (dungeon != null || !DesertMode.Active) { why = "Sei già in un dungeon."; return false; }
             if (Coop.Active || Seats.Split) { why = "I dungeon si affrontano da soli: non in cooperativa e non a schermo condiviso."; return false; }
             var pl = gm != null ? gm.player : null;
             if (transitioning || !InHub || pl == null) { why = "Aspetta un momento."; return false; }
@@ -77,7 +77,7 @@ namespace PryingEyes.Proc
             yield return GoTo(Rami.Piano(run.branch, 1), false);
             var def = Rami.Tutti[run.branch];
             Sfx.UI(SoundBank.Clang, 0.9f, 0.8f);          // la saracinesca cala alle spalle: il colpo di ferro del cancello
-            Seats.ForHuds(h => h.Banner(def.nome, "Il cancello si e' richiuso. Non si esce finche' " + def.bossTitolo + " non e' caduto."));
+            Seats.ForHuds(h => h.Banner(def.nome, "Il cancello si è richiuso. Non si esce finché " + def.bossTitolo + " non è caduto."));
         }
 
         /// <summary>Il deserto si mette da parte: via il regista (e con lui i luoghi, i nemici e il bottino all'aperto), la sabbia, il cielo e la navmesh a tasselli. Il mondo (seme,
@@ -152,10 +152,10 @@ namespace PryingEyes.Proc
             if (won)
             {
                 string head = "DUNGEON CONQUISTATO";
-                string sub = $"{def.bossTitolo} e' caduto: il trofeo e' al sicuro nella cattedrale. +{bonus} punti.";      // una riga sola: piu' lunga esce dallo schermo
+                string sub = $"{def.bossTitolo} è caduto: il trofeo è al sicuro nella cattedrale. +{bonus} punti.";      // una riga sola: piu' lunga esce dallo schermo
                 yield return GoToHub(null, false, at, run.outYaw, head, sub, run.site);
             }
-            else yield return GoToHub(null, false, null, 0f, "Il dungeon ti ha respinto", "Sei tornato sul sagrato. Il cancello e' di nuovo chiuso: riprova quando vuoi.");
+            else yield return GoToHub(null, false, null, 0f, "Il dungeon ti ha respinto", "Sei tornato sul sagrato. Il cancello è di nuovo chiuso: riprova quando vuoi.");
         }
 
         /// <summary>Il giocatore e' rinato dentro un dungeon: si torna alla cattedrale (il dungeon resta com'era, da rifare).</summary>

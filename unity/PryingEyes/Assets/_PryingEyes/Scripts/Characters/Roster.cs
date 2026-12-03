@@ -119,7 +119,7 @@ namespace PryingEyes.Characters
                         all.Add(rec);
                         continue;
                     }
-                    string why = item.Result == null ? "?" : item.Result.Status == LoadStatus.TooNew ? "e' di una versione piu' nuova del gioco (non lo tocco)" : item.Result.ToString();
+                    string why = item.Result == null ? "?" : item.Result.Status == LoadStatus.TooNew ? "è di una versione più nuova del gioco (non lo tocco)" : item.Result.ToString();
                     problems.Add(item.Id + ": " + why);
                     Debug.LogWarning($"[PryingEyes] personaggi: {item.Id} non si legge: {why}");
                 }
@@ -161,7 +161,7 @@ namespace PryingEyes.Characters
                 var rec = LegacyCathedral.ToCharacter(cathedral, xp, NewUnusedId(), Now(), Application.version);
                 if (!Write(rec)) return;
                 all.Add(rec);
-                File.WriteAllText(marker, "Importato da " + LegacyCathedral.FileName + " il " + Now() + " come " + rec.id + ". Il vecchio file e' rimasto dov'era.\n");
+                File.WriteAllText(marker, "Importato da " + LegacyCathedral.FileName + " il " + Now() + " come " + rec.id + ". Il vecchio file è rimasto dov'era.\n");
                 Debug.Log($"[PryingEyes] personaggi: {LegacyCathedral.FileName} importato come {rec.name} ({rec.id}): livello {rec.Level} ({rec.xp} xp)");
             }
             catch (Exception e)

@@ -74,8 +74,8 @@ namespace PryingEyes.Characters
             JsonItem doc;
             try { doc = JsonItem.Parse(text ?? ""); }
             catch (JsonSyntaxException e) { error = e.Message; return false; }
-            if (!doc.IsObject) { error = "il file non e' un oggetto"; return false; }
-            if (doc.Int("versione", 1) > 1) { error = "il file e' di una versione piu' nuova (" + doc.Int("versione") + ")"; return false; }
+            if (!doc.IsObject) { error = "il file non è un oggetto"; return false; }
+            if (doc.Int("versione", 1) > 1) { error = "il file è di una versione più nuova (" + doc.Int("versione") + ")"; return false; }
             CathedralJson.Tidy(doc);
             cathedral = doc;
             xp = HistoryXp(doc);

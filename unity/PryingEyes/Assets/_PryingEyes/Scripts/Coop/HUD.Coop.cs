@@ -120,7 +120,7 @@ namespace PryingEyes
             // un compagno appena caduto: lo si dice anche al centro dello schermo
             foreach (var m in mates)
             {
-                if (m.downed) { if (matesDown.Add(m.key)) Toast($"{m.name} e' a terra: tieni {(PadControls.Preferred ? "X" : "F")} vicino a lui per rialzarlo."); }
+                if (m.downed) { if (matesDown.Add(m.key)) Toast($"{m.name} è a terra: tieni {(PadControls.Preferred ? "X" : "F")} vicino a lui per rialzarlo."); }
                 else matesDown.Remove(m.key);
             }
         }

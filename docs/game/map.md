@@ -22,7 +22,7 @@ catacombs, and the photos it takes were looked at. Not tried: a real second play
   compass and a 10 m scale bar. The paper fills the whole window; the window grows from the minimap to the sheet in 0.36 s, and it is the same
   drawing, only bigger.
 - **The notes.** Four lines in a shaky hand on the paper, two on each side of the plan, different on every floor ("NON FIDARTI DELLE LUCI",
-  "SONO GIA' PASSATO DI QUI", ...); one is in red. They say nothing useful, which is the point. They show on the big sheet, rarely on the minimap.
+  "SONO GIÀ PASSATO DI QUI", ...); one is in red. They say nothing useful, which is the point. They show on the big sheet, rarely on the minimap.
 - **The sentinel.** A brass eye on the top edge of the frame. It is half closed while nobody looks for you and opens and turns red with `Stealth.Level`.
 - Each player has their own map in their own part of the screen (split screen); what is discovered belongs to everyone.
 - **Cathedral and catacombs.** The cathedral (the hub) has no map. In the catacombs it is the same map: the subtitle names the level ("L'Ossario ·

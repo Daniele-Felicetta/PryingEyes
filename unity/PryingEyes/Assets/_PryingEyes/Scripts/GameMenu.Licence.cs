@@ -25,7 +25,7 @@ namespace PryingEyes
             licencePanel = Stretch(backdrop, "Patenti");
             Label(licencePanel, "Titolo", new Vector2(0, 262), new Vector2(1000, 70), 48, TextAnchor.MiddleCenter, "Patenti", Ink, FontStyle.Normal);
             Label(licencePanel, "Sottotitolo", new Vector2(0, 214), new Vector2(1180, 30), 19, TextAnchor.MiddleCenter,
-                "Tre giri da soli: conta il giro lanciato piu' veloce, senza cadute. Una medaglia su ogni prova e la patente e' tua.", Dim, FontStyle.Italic);
+                "Tre giri da soli: conta il giro lanciato più veloce, senza cadute. Una medaglia su ogni prova e la patente è tua.", Dim, FontStyle.Italic);
             licenceSummary = Label(licencePanel, "Riepilogo", new Vector2(0, 190), new Vector2(1180, 24), 17, TextAnchor.MiddleCenter, "", Brass, FontStyle.Normal);
 
             for (int l = 0; l < Licences.Names.Length; l++)

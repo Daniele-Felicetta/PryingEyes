@@ -96,9 +96,9 @@ namespace PryingEyes
                 sackRows[row].gameObject.SetActive(true); sackDots[row].gameObject.SetActive(true);
                 row++;
             }
-            if (row == 0 && !hub)
+            if (row == 0)
             {
-                sackRows[0].text = "vuoto";
+                sackRows[0].text = hub ? "ancora vuoto" : "vuoto";       // in the cathedral an empty warehouse used to leave its title hanging over nothing
                 sackRows[0].color = Dim;
                 sackRows[0].gameObject.SetActive(true); sackDots[0].gameObject.SetActive(false);
                 row = 1;

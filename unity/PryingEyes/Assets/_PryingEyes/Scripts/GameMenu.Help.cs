@@ -30,7 +30,8 @@ namespace PryingEyes
         };
         static readonly string[] KeysOther =
         {
-            "#ORIENTARSI", "V|Mostra le porte", "M|Mappa", "N|Minimappa", "Tab (tieni)|Tabellone", "M / Tab|Select in superficie", "F8 (tieni)|Tabellone in superficie",
+            "#ORIENTARSI", "V|Mostra le porte", "M|Mappa", "N|Minimappa", "Tab (tieni)|Tabellone",
+            "", "#NEL DESERTO", "M / Tab|Menu Select e mappa", "F8 (tieni)|Tabellone",       // in the desert M and Tab open the Select menu and the scoreboard moves to F8
             "", "#ALTRO", "H|Velo, con il perk", "I|Osserva l'arma", "Esc|Pausa", "F3|Contatore fotogrammi",
         };
 
@@ -48,7 +49,7 @@ namespace PryingEyes
         static readonly string[] PadCross =
         {
             "#CROCE", "Su|Torcia", "(tenuto)|Cambia la pila", "Giù|Carillon", "(tenuto)|Mina", "Sinistra|Sigillo seguente", "(tenuto)|Velo, con il perk",
-            "Destra|Magia seguente", "(tenuto)|Mostra le porte", "", "#ALTRO", "Back|Mappa", "(tenuto)|Tabellone", "Back|Select in superficie", "Start|Pausa",
+            "Destra|Magia seguente", "(tenuto)|Mostra le porte", "", "#ALTRO", "Back|Mappa", "(tenuto)|Tabellone", "Back|Menu Select (deserto)", "Start|Pausa",
         };
 
         // la prima pagina dice la partita che si sta giocando: nel deserto (anche dentro un dungeon) non ci sono piani ne' ascensori
