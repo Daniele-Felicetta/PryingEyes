@@ -2156,13 +2156,15 @@
    "sources": [
     "docs/game/chandeliers.md",
     "docs/game/props-phase5.md",
-    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs"
+    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs",
+    "unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/LampGlow.cs"
    ],
    "tests": "",
    "links": [
     "hazards/chandeliers",
     "hazards/holy-oil-barrels",
-    "props/arr-lampada"
+    "props/arr-lampada",
+    "systems/floor-power"
    ],
    "linked_from": [
     "catalog",
@@ -6445,6 +6447,7 @@
     "catalog",
     "cycles/wave-cycle",
     "glossary",
+    "hazards/broken-lamps",
     "props/arr-lampada",
     "standard-vs-desert"
    ]

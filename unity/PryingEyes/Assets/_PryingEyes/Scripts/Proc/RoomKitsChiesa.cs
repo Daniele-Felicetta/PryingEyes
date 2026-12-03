@@ -46,8 +46,17 @@ namespace PryingEyes.Proc
             cd.objective = objective;
             var flames = new List<Renderer>();
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
-                foreach (var m in r.sharedMaterials)
+            {
+                // una lanterna a fiamma non e' una lampada elettrica: i suoi vetri, modellati col materiale del paralume, tornano vetro
+                // vero, la fiamma dentro si vede e non seguono la corrente
+                var ms = r.sharedMaterials;
+                bool glazed = false;
+                for (int i = 0; i < ms.Length; i++)
+                    if (ms[i] != null && ms[i] == ProcKit.Mat("paralume")) { ms[i] = ProcKit.Mat("vetro_albergo"); glazed = true; }
+                if (glazed) r.sharedMaterials = ms;
+                foreach (var m in ms)
                     if (m != null && m.name.StartsWith("fiamma")) { flames.Add(r); break; }
+            }
             cd.flames = flames.ToArray();
             // i candelabri dell'obiettivo, accesi, sono i fari del piano: luce piu' forte delle candele d'arredo
             var pl = AddLight(c, go.transform.position + Vector3.up * (def.size.y + 0.1f), CandleCol, (name == "chi_ceri" ? 2.6f : 3.8f) * (objective ? 1.9f : 1f), objective ? 8f : 6.5f, true, lit, go.transform, electric: false);
@@ -142,7 +151,15 @@ namespace PryingEyes.Proc
                 var pl = AddLight(c, g.transform.position + Vector3.up * 0.3f, CandleCol, 12f * gain, range, true, true, g.transform, electric: false);
                 g.AddComponent<LampFlicker>().Init(pl);
             }
-            else foreach (var r in g.GetComponentsInChildren<MeshRenderer>()) { foreach (var m in r.sharedMaterials) if (m != null && m.name.StartsWith("fiamma")) { r.enabled = false; break; } }
+            else HideFlames(g);
+        }
+
+        /// <summary>Nasconde le fiamme (mesh a parte, materiale "fiamma") di una corona spenta o caduta.</summary>
+        internal static void HideFlames(GameObject g)
+        {
+            foreach (var r in g.GetComponentsInChildren<MeshRenderer>())
+                foreach (var m in r.sharedMaterials)
+                    if (m != null && m.name.StartsWith("fiamma")) { r.enabled = false; break; }
         }
 
         // ---------------------------------------------------------------- presbiterio

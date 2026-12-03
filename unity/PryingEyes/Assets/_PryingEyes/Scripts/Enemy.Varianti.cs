@@ -88,12 +88,21 @@ namespace PryingEyes
             type == EnemyType.Statua ? (src == DamageSource.Knife || src == DamageSource.Takedown ? 0.15f : 0.40f) : 1f;
 
         // ------------------------------------------------------------------ modelli
+        /// <summary>Riporta la tela del monaco, che e' bordeaux, alla base chiara su cui sono pensate le tinte dell'Appestato e del
+        /// Flagellante (i tre tessuti sono scesi tutti dello stesso rapporto, Editor/MonacoImport.cs).</summary>
+        static readonly Color PaleCloth = new Color(5.20f / 2.20f, 4.88f / 1.15f, 4.30f / 1.45f);
+
         /// <summary>Monaco o abate dal prefab, poi il vestito della variante: tinte per istanza, scala, pezzi aggiunti.</summary>
         static GameObject BuildVariant(EnemyType t, out Material glow, out List<Material> flashes)
         {
             bool heavy = t == EnemyType.Cardinale;
             var g = heavy ? BuildAbate(out glow, out flashes) : BuildMonaco(out glow, out flashes);
             g.name = t.ToString();
+            if (t == EnemyType.Appestato || t == EnemyType.Flagellante)
+            {
+                Tint(g, "Stoffa", PaleCloth, 1f);        // anche l'interno: il suo nome contiene 'Stoffa'
+                Tint(g, "Fibre", PaleCloth, 1f);
+            }
             switch (t)
             {
                 case EnemyType.Appestato:
@@ -118,7 +127,7 @@ namespace PryingEyes
                     glow = EnemyMats.Glow(new Color(0.9f, 0.85f, 0.75f), 0.4f);
                     break;
                 case EnemyType.Cardinale:
-                    // il saio dell'abate e' quasi nero: per la porpora serve un moltiplicatore forte (il monaco lavora gia' cosi', x5)
+                    // il saio dell'abate e' quasi nero: per la porpora serve un moltiplicatore forte
                     Tint(g, "Stoffa", new Color(4.6f, 0.34f, 0.30f), 1.05f);
                     Tint(g, "Sottoveste", new Color(0.95f, 0.92f, 0.86f), 1f);
                     g.transform.localScale = g.transform.localScale * 1.18f;

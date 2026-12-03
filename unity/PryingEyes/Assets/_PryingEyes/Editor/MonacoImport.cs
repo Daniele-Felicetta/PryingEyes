@@ -77,9 +77,11 @@ namespace PryingEyes.EditorTools
             if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder(Dir, "Materials");
             return new System.Collections.Generic.Dictionary<string, Material>
             {
-                { "M_stoffa", Cloth("Monaco_Stoffa", new Color(5.20f, 4.88f, 4.30f)) },
-                { "M_stoffa_interno", Cloth("Monaco_StoffaInterno", new Color(1.60f, 1.54f, 1.42f)) },
-                { "M_fibre", Cloth("Monaco_Fibre", new Color(6.40f, 5.68f, 4.69f)) },
+                // la tela e' scura e rossiccia: queste tinte la portano al bordeaux del disegno. Con la stessa spinta sui tre canali (x5)
+                // nelle sale illuminate usciva rosa cipria
+                { "M_stoffa", Cloth("Monaco_Stoffa", new Color(2.20f, 1.15f, 1.45f)) },
+                { "M_stoffa_interno", Cloth("Monaco_StoffaInterno", new Color(0.677f, 0.363f, 0.479f)) },
+                { "M_fibre", Cloth("Monaco_Fibre", new Color(2.708f, 1.339f, 1.581f)) },
                 { "M_pelle", Lit("Monaco_Pelle", "pelle", Color.white) },
                 { "M_volto", Lit("Monaco_Volto", "volto", Color.white) },
                 { "M_occhio", Eye() },
