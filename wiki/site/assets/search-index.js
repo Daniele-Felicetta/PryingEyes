@@ -180,15 +180,6 @@ window.WIKI_SEARCH = [
 "p": "creatures/vulture.md"
 },
 {
-"t": "The candle cycle",
-"s": "The legacy cycle of the tower, still there with the -candles flag; each floor has candles to light, and lighting them calls enemies, so stealth decides the run.",
-"u": "cycles/candle-cycle.html",
-"c": "system",
-"k": "Cycles",
-"m": "standard",
-"p": "cycles/candle-cycle.md"
-},
-{
 "t": "Day and night",
 "s": "In the desert a day lasts twenty minutes, about twelve of daylight and eight of night; the hour sets the light, the fog and the enemies, which rest by day and wake at night.",
 "u": "cycles/day-night.html",
@@ -388,7 +379,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Shutter (steel and round)",
-"s": "The steel shutter of the Tower: it closes the lifts of the wave-cycle floors until three waves are cleared, and it seals a candle round in the candle cycle.",
+"s": "The steel shutter of the Tower: it closes the lifts of the wave-cycle floors until three waves are cleared; it also sealed a candle round, in the candle cycle that was removed.",
 "u": "gates/shutter.html",
 "c": "structure",
 "k": "Gates",
@@ -685,7 +676,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Sete di sangue",
-"s": "Sete di sangue (blood thirst) is a perk that heals 25 points for every knife kill and 40 for every takedown.",
+"s": "Sete di sangue (blood thirst) is a perk that heals 25 points for every knife kill; it healed 40 for a takedown, which went with the removed candle cycle.",
 "u": "perks/sete-di-sangue.html",
 "c": "object",
 "k": "Perks",
@@ -694,7 +685,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Velo",
-"s": "Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle.",
+"s": "Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle, the only cycle left.",
 "u": "perks/velo.html",
 "c": "object",
 "k": "Perks",
@@ -1261,7 +1252,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Arena (Candela)",
-"s": "The room with a fire-coloured door frame and a candle: in the candle cycle, lighting the candle seals the room and starts a round; in the wave cycle the arena is decoration.",
+"s": "The room with a fire-coloured door frame and a candle: in the removed candle cycle, lighting the candle sealed the room and started a round; in the wave cycle the arena is decoration.",
 "u": "rooms/arena.html",
 "c": "structure",
 "k": "Room roles",
@@ -1279,7 +1270,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Guard room (Guardia)",
-"s": "A room with a steel door frame where one or two guards patrol until they notice you; in the candle cycle that is a matter of stealth.",
+"s": "A room with a steel door frame where one or two guards patrolled until they noticed you, in the removed candle cycle; in the wave cycle nobody waits there.",
 "u": "rooms/guard-room.html",
 "c": "structure",
 "k": "Room roles",
@@ -1297,7 +1288,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Secret room (Segreta)",
-"s": "The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it holds the Consacrazione altar; the candle cycle only.",
+"s": "The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it held the Consacrazione altar; it existed only in the removed candle cycle.",
 "u": "rooms/secret-room.html",
 "c": "structure",
 "k": "Room roles",
@@ -1612,7 +1603,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "The knife",
-"s": "The knife, called Misericordia, is the G key; its stab is loud, while in the candle cycle a takedown from behind is silent and pays 130 points.",
+"s": "The knife, called Misericordia, is the G key: a close-range stab that deals 120 damage and pays 130 points for a kill; the silent takedown from behind went with the removed candle cycle.",
 "u": "systems/knife.html",
 "c": "system",
 "k": "Systems",
@@ -1693,7 +1684,7 @@ window.WIKI_SEARCH = [
 },
 {
 "t": "Stealth",
-"s": "Stealth is the rule set of the candle cycle, where monks, abbots and eyes patrol and search, the lights dim as you go down, and a knife takedown from behind is silent.",
+"s": "Stealth was the rule set of the removed candle cycle, where enemies noticed you by light and noise; no cycle of the game has it now, and what is left under its name is the torch, the ping and the exit arrow.",
 "u": "systems/stealth.html",
 "c": "system",
 "k": "Systems",

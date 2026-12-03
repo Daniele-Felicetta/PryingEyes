@@ -11,15 +11,15 @@ The words of the game and of the project, in alphabetical order inside each grou
 
 ## Modes and time
 
-- **Candle cycle** (`-candles`): the legacy cycle of the standard mode, with stealth and candle rounds. See [the candle cycle](cycles/candle-cycle.md).
+- **Candle cycle**: the first cycle of the standard mode, with stealth and candle rounds, removed in December 2026; the wave cycle replaced it. See [stealth](systems/stealth.md) for what it had.
 - **Day and night**: in the desert a day lasts twenty minutes, about twelve of daylight and eight of night. See [day and night](cycles/day-night.md).
 - **Desert**: the open-world mode of sand, built from one seed, with no waves. See [the desert](modes/desert.md).
 - **Procession of lights** (Processione dei Lumi): every fifth wave of the wave cycle, made only of Veglie. See [the Veglia](enemies/veglia.md).
 - **Sandstorm**: the desert's weather, about one day in two, between 08:00 and 22:00. See [the sandstorm](cycles/sandstorm.md).
 - **Standard mode**: the game of the cathedral, the catacombs, the waves and the trials. See [standard mode](modes/standard.md).
-- **Stealth**: the rules by which enemies notice you, active only in the candle cycle. See [stealth](systems/stealth.md).
+- **Stealth**: the rules by which enemies noticed you, which belonged to the removed candle cycle; no cycle has them now. See [stealth](systems/stealth.md).
 - **Trial** (prova): an optional goal on an even wave of the wave cycle: Testa, Coltello, Esplosivi, Intatto or [Furia](blessings/furia.md). See [Trial: Testa](trials/testa.md).
-- **Wave cycle**: the default cycle of the standard mode, with waves of enemies. See [the wave cycle](cycles/wave-cycle.md).
+- **Wave cycle**: the cycle of the standard mode, with waves of enemies. See [the wave cycle](cycles/wave-cycle.md).
 
 ## Places and structures
 
@@ -95,7 +95,7 @@ The words of the game and of the project, in alphabetical order inside each grou
 - **Controller**: a gamepad; the game adopts the first pad that presses a button. See [controller](systems/controller.md).
 - **Downed**: at zero health you crawl instead of dying, until a teammate revives you. See [downed and revive](systems/downed-and-revive.md).
 - **Floor power** (quadro elettrico): the electrical panel of the wave floors; pulling its lever brings the power back. See [floor power](systems/floor-power.md).
-- **Knife** (coltello): the close-range weapon, on G. In the candle cycle a takedown from behind is silent. See [the knife](systems/knife.md).
+- **Knife** (coltello): the close-range weapon, on G. See [the knife](systems/knife.md).
 - **Medal**: an instant feat, such as a chain of kills, counted on the scoreboard. See [medals](systems/medals.md).
 - **Minimap**: the desert's chart of the sand, north up, with the golden arrow home. See [minimap and way home](systems/minimap-and-way-home.md).
 - **Seat** (posto): one player's place in a split screen. See [split screen](systems/split-screen.md).

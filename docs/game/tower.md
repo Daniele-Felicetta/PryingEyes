@@ -21,25 +21,21 @@ back to the cathedral. That layer is described in [cathedral-and-catacombs.md](c
 each level. The automated tests keep the Tower as it was unless they pass `-catacombe` or `-cattedrale`, and `-torre` brings the Tower
 back when playing.
 
-## 1. Status: two cycles
+## 1. Status: one cycle
 
-| Cycle | Status | Selected by |
-|---|---|---|
-| **Wave cycle** | **Default** since 13 November 2026 (`Proc/SurvivalMode.cs`). Waves start on their own, areas are bought with points, there are no candles and no stealth. | Default. |
-| **Candle cycle** | **Legacy.** Kept for the tests that verify it. Candles are lit, enemies are alerted by stealth, rounds are sealed by shutters. | Command line flag `-candles` or `-legacycycle`. It is also implied by `-oldplan`, `-stealthtest`, `-roundtest`, `-roundshots`, `-knifetest`, `-droptest` and `-architecturesupply`. |
+The Tower has one cycle, the **wave cycle** (`Proc/SurvivalMode.cs`, default since 13 November 2026): waves start on their own, areas are bought with points, there are no candles to light and no stealth. The older **candle cycle** (candles lit one by one, stealth, rounds sealed by shutters) can no longer be run: in December 2026 task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it, and its code goes in the later slices of that task. Section 6 says what it was; `ee23d802` is the last commit where it can still be run.
 
-Notes on the flags (`Proc/SurvivalMode.cs`):
+Notes on the cycle (`Proc/SurvivalMode.cs`):
 
-- `-zombies` forces the wave cycle, even together with the legacy flags. It is checked first.
-- There is no game setting for the cycle. The choice is read from the command line only, once per process.
-- `-nowaves` and `-noenemies` hold the waves still, but the new floor, doors and points stay as in the wave cycle. `-cooptest` also holds them at start (`SurvivalMode.HoldWaves` is true) until the test script releases them with `Hold(false)`.
+- There is no flag and no game setting for the cycle: where the procedural tower runs (`GameManager.proc`), `SurvivalMode.Enabled` is true. The classic hall and the city prototype have no floor director, so it is false there.
+- `-nowaves` and `-noenemies` hold the waves still, but the new floor, doors and points stay as in the game. `-cooptest` also holds them at start (`SurvivalMode.HoldWaves` is true) until the test script releases them with `Hold(false)`; the automated in-player suites hold them too, so that nothing is born by itself while they count.
 - The classic hall (`Hotel.unity`, `HotelBuilder`) stays in the project and is said to be out of the build (not verified).
 
-Sections 2 to 4 describe the floor. Sections 5 and 6 describe the two cycles. Sections 7 onward apply to both cycles unless stated.
+Sections 2 to 4 describe the floor. Section 5 describes the wave cycle and section 6 is the note on the removed one. Sections 7 onward describe the game as it is, with the changes of the removed cycle marked where they matter.
 
 ## 2. Floors, wings and themes
 
-**History of the layout.** The first version built floors from wings: a hotel wing and a church wing, always both, joined by a portal and oriented differently. A floor is made of several such wings, joined by doors: three wings on floors 1 and 2, four on floors 3 and 4, five from floor 5 on (`PlanGen.UnitsFor`). Each wing has about 25 rooms (not verified). That is about 75 rooms on the first floors and about 125 at the bottom, roughly 6,000 m² of rooms on average (not verified). The wing layout is still available with `-oldplan`. The current layouts are the room grid (section 3, default of the candle cycle) and the wave layout (section 4, default of the wave cycle). The classic hall stays in the project but is not in the build (not verified).
+**History of the layout.** The first version built floors from wings: a hotel wing and a church wing, always both, joined by a portal and oriented differently. A floor is made of several such wings, joined by doors: three wings on floors 1 and 2, four on floors 3 and 4, five from floor 5 on (`PlanGen.UnitsFor`). Each wing has about 25 rooms (not verified). That is about 75 rooms on the first floors and about 125 at the bottom, roughly 6,000 m² of rooms on average (not verified). Nothing selects the wing layout any more: its flag `-oldplan` was removed in December 2026 (T24), and the generator code behind it goes in a later step of that task. The current layouts are the room grid (section 3, still the base of the generator) and the wave layout (section 4, the one the game plays). The classic hall stays in the project but is not in the build (not verified).
 
 **Themes.** Every floor has one theme, the same for all its wings:
 
@@ -57,23 +53,23 @@ Theatre and sanatorium have their own plans, materials, lights, fog, sounds, fur
 
 The rest of the furniture (benches, tables, shelves, box seats) is still the hotel's. Themed enemies are phase 4 (see section 12).
 
-## 3. Room grid (default of the candle cycle, phase 4)
+## 3. Room grid (the base layout, phase 4)
 
 The floor is not a hundred small rooms but 13 to 17 large rooms on a grid, as in The Binding of Isaac. Each room is 1x1, 2x1, 1x2 or 2x2 cells (one cell is between 8.4 and 10.8 m on a side, not verified), has one to four doors, and totals about 1,550 m² with 76 m on foot from arrival to exit (not verified).
 
-Each room has a role (`RoomType`). The colour of its door frames tells the role before you enter:
+Each room has a role (`RoomType`). The colour of its door frames tells the role before you enter. The table says what each role was in the candle cycle that this layout was made for; the notes in the last column say what is left of it in the game, which uses the wave layout of section 4:
 
 | Role | Door frame | Contents |
 |---|---|---|
 | **Partenza** (start) | Green | The arrival lift and a modest weapon on the wall. |
-| **Guardia** (guard) | Steel | One or two guards who patrol only their room until they notice you. On the first floor the rooms attached to the start are empty. |
-| **Candela** (arena) | Fire | The candle, a few stone columns, benches as cover where there is room, and the round with its shutters. From 71 to 310 m² (not verified), with one to four doors to close. |
+| **Guardia** (guard) | Steel | One or two guards who patrol only their room until they notice you. On the first floor the rooms attached to the start are empty. In the game nobody waits there: the floor is empty until the first wave (`FloorDirector.cs`, `PopulateFloor` is not called in the wave cycle). |
+| **Candela** (arena) | Fire | The candle, a few stone columns, benches as cover where there is room, and the round with its shutters. From 71 to 310 m² (not verified), with one to four doors to close. In the game the candle is unlit decoration and there is no round. |
 | **Negozio** (shop) | Gold | Two weapons on the wall and the Scrigno. |
 | **Biblioteca** (library) | Violet | The three perk lecterns. |
-| **Segreta** (secret) | Turquoise | Entered only through a low passage, crouching with C or Ctrl. Enemies do not reach it. Inside is the Consacrazione altar. Present on 97% of floors (not verified). Candle cycle only. |
-| **Boss** | Crimson | The exit lift and its guardian: an abbot, or the Direttore or the Primario in the theme. Twice the hit points on floors 1 and 2, two and a half times from floor 3 on. |
+| **Segreta** (secret) | Turquoise | Entered only through a low passage, crouching with C or Ctrl. Enemies do not reach it. Inside is the Consacrazione altar. Present on 97% of floors (not verified). Not generated in the wave layout, so it is not met in the game. |
+| **Boss** | Crimson | The exit lift and its guardian: an abbot, or the Direttore or the Primario in the theme. Twice the hit points on floors 1 and 2, two and a half times from floor 3 on. In the game the guardian is not placed (the exit opens after three waves). |
 
-**Candles** (candle cycle): two up to floor 3, three from floor 4, four from floor 7 (`PlanGrid.cs`).
+**Candles** (the base grid): two up to floor 3, three from floor 4, four from floor 7 (`PlanGrid.cs`). The wave layout always has two, as decoration.
 
 **Plan size.** The grid has 13 main rooms on floors 1 to 3, one more every three floors, up to 17. It has one fewer in simple mode (`PlanGrid.BuildGrid`).
 
@@ -138,21 +134,15 @@ The procedural mode works like Call of Duty: Zombies. There are no candles to li
 
 **Shops and perks.** `F` opens areas, buys perks at the Biblioteca (section 8), and opens the Scrigno and the altar (section 8). Points come from kills, waves and descents.
 
-## 6. Candle cycle (legacy)
+## 6. The candle cycle (removed)
 
-Still available with `-candles` (or `-legacycycle`, `-oldplan`, and the test flags listed in section 1). It is described here as it was.
+The first cycle of the Tower is gone from the game. The wave cycle replaced it on 13 November 2026; on 27 November 2026 the maintainer decided to remove it, and in December task T24 of [the modular plan](../engineering/modular-tasks.md#t24-remove-the-candle-cycle-and-stealth) closed the only way into it: no player could choose it any more and only its own tests still ran it (its code is deleted by the later slices of the task). `ee23d802` is the last commit where it can be run; `git show ee23d802:docs/game/tower.md` is this page as it described the cycle. In short, it was:
 
-**How to play.** You arrive from a lift, sometimes in a hotel atrium and sometimes in a sacristy. Each floor has two to four **candelabra to light** (`F`), one per arena, marked by a cold halo (with `-oldplan`: 4 up to the second floor, then 6, scattered through the rooms). Lighting them calls enemies. When they are all lit, the exit lift opens and you can go down, with a bonus. Weapons are bought with points at the three wall displays on each floor. If you die you respawn at the arrival lift on the same floor.
+- **Candles.** Two to four candelabra to light with `F` on each floor, one per arena (with the wing layout, four up to the second floor and then six). Lighting them called enemies. When all were lit the exit lift opened, with a bonus.
+- **Stealth.** Monks, abbots and eyes patrolled, heard noises and searched the last place they had seen you; the dark and crouching made you harder to notice and the torch easier; a knife strike from behind an enemy that had not seen you was a silent takedown.
+- **Rounds.** The candle of a zone that could be sealed dropped steel shutters over its exits and began a Black Ops Zombies-style round, calm or on alert depending on whether someone already knew about you; the shutters rose when every enemy was down.
 
-**Stealth.** Lights dim as you go down. Monks, abbots and eyes patrol, investigate noises, and search the last point where they saw you. Eyes above the head show suspicion, search and hunt. In the dark and crouched you are harder to notice. The torch increases the distance from which you are seen. Close up it dims itself (below 3.4 m the light falls as the surface gets closer), so the altar, the Scrigno and the wall writing do not become white blocks. The heartbeat and flicker warn when a threat is near.
-
-**Rounds.** Many candles stand in a zone that can be sealed: one to three connected rooms, between 28 and 330 m² (not verified), with at most four openings to close. About 72% of candles have one (not verified). Lighting the candle of a zone drops steel shutters over all its exits and starts a Black Ops Zombies-style round. Inside, the round's enemies spawn: always aggressive, more numerous, tougher and faster each round. The number is unique for the whole run and shown in red at the bottom left.
-
-- If no priest knew about you, the round is **calm**: fewer enemies, starts after 6 seconds, 150 bonus points.
-- If someone was already searching for you, it is on **alert**: more enemies, immediately.
-- When all are down, the shutters rise: reward of 100 points plus 20 per round, shield full, a quarter of the ammo. The candle counts only from then on, and the lift opens with the last one.
-- If you die, the round is cancelled, the candle goes out again, and the round number does not count.
-- Enemies outside hear the noise and press against the shutters, but do not come in until they rise.
+What the wave cycle kept of it is in the other sections: the torch that dims itself close up (section 11), the ping and the arrow to the exit (section 12), the knife as a close-range hit (section 7), and the shutters of the paid areas (section 4).
 
 ## 7. Points
 
@@ -164,15 +154,11 @@ You start with **500** points.
 | A kill | 60 |
 | A lethal headshot | 100 (the lethal hit pays 60 to the body or 100 to the head, not 60 plus the 10 of the hit) |
 | A knife kill | 130 |
-| Takedown with the knife (candle cycle) | 130 |
-| A lit candle (candle cycle) | 60 |
-| A round (candle cycle) | 100 plus 20 per round |
-| Wave cleared (wave cycle) | 100 plus 20 per wave |
+| Wave cleared | 100 plus 20 per wave |
 | Campana (power-up) | 400, with no points for the kills it causes |
-| Ghost bonus (candle cycle) | 200, for a candle lit with no priest having seen you since the last one |
 | Descending a floor | 100 plus 50 times the floor number, and 40% of the ammo (`FloorDirector.Descend`; not in the original text) |
 
-**Knife** (`G`, or KNIFE on touch). MISERICORDIA is always in your pocket and does not replace your weapon. A slash or a stab (120 damage, reach 1.75 m) makes a sound: whoever hears it looks for you, and whoever survives knows where you are and hunts you. Behind a monk or an abbot who is walking and has not seen you, the prompt PRESA ALLE SPALLE (takedown) appears. The strike is silent, kills outright (even the abbot), pays 130 points, and is not a sighting. Takedown reach is 2.35 m (`Knife.cs`). The original text says that within one metre the enemy still notices you from behind; this is not verified. Enemies spawned in a round are never taken down from behind, because they always know where you are. The takedown exists only in the candle cycle (`Stealth.Enabled`). In the wave cycle the knife is only a close-range hit.
+**Knife** (`G`, or KNIFE on touch). MISERICORDIA is always in your pocket and does not replace your weapon. A slash or a stab (120 damage, reach 1.75 m) is a close-range hit and pays 130 points if it kills. The silent takedown from behind (prompt PRESA ALLE SPALLE) belonged to the removed candle cycle (section 6): nobody in the wave cycle ignores you, so nobody can be taken from behind.
 
 ## 8. Perks, shops, shrines
 
@@ -208,13 +194,13 @@ soft spill around the player is brighter and wider (2.6 over 9 m, was 1.5 over 7
 through ordinary windows is more than twice as strong and wider (14 over 12 m with a 50 degree inner cone, was 6 over 8.5 m and 20 degrees),
 the stained glass of the churches 25% stronger, and the ambient light of every theme 25% higher (`FloorDirector.Look.cs`).
 
-Velo is not offered in the wave cycle, so `H` is effectively candle-cycle only.
+Velo is not offered in the wave cycle, so `H` does nothing in the game.
 
 **Scrigno** (the mystery box). A chest of blackened, rotten planks and rusted iron, locked by an iron eye (`Scrigno.cs`; the look is in `ScrignoArt.cs`: textures painted at run time, merged meshes, no assets). While it is closed the eyelids are shut and nothing glows; come within four metres and they part a crack, a red glow shows on the wood, and the eye follows you. For **950** points the eyelids open wide, the clasp clicks, the barrel lid rises to its stop, and a cold, pale light comes up from the chest among tarnished coins, bones and a skull, with a slow mist and a thin column. Weapons of all five grades rise out of it, more and more slowly. It stops on one at random (the higher grades weigh more the deeper you are, never the starting pistol, never ones you already have). The eye keeps watching you and blinks now and then. You have nine seconds to take the weapon with `F`. Otherwise the weapon sinks back, the lid drops, and the points are lost. With full pockets it replaces the weapon in your hands. The opening timing follows the sound (`SoundGen.ChestOpen`): the click at 0 s, the hinge creak from 0.18 s, the thud at 1.32 s, then a funeral toll (a low bell and a second one a semitone above it) and a breath from 1.38 s. The five grades are as stated in the source (not verified).
 
-**Altare della Consacrazione** (the Pack-a-Punch). For **3,000** points it consecrates the weapon in your hands, once per weapon: damage ×1.7, magazine and reserve ×1.5, golden metal and a golden name in the HUD (`Consacrazione.cs`). The altar is in the Segreta on candle-cycle grids. In the wave cycle the Segreta does not exist, so the altar is placed elsewhere.
+**Altare della Consacrazione** (the Pack-a-Punch). For **3,000** points it consecrates the weapon in your hands, once per weapon: damage ×1.7, magazine and reserve ×1.5, golden metal and a golden name in the HUD (`Consacrazione.cs`). The altar was in the Segreta on the base grid. The wave layout has no Segreta, so the altar is placed elsewhere.
 
-**Placement.** The Biblioteca, the Scrigno and the altar are built before the navmesh (they are obstacles). Each is placed at a spot that can be reached on foot (`ShrineKit`, `FloorDirector.ValidateShrines`). In the candle-cycle grid they go in their roles' rooms (Biblioteca, Negozio, Segreta), otherwise in a fallback room.
+**Placement.** The Biblioteca, the Scrigno and the altar are built before the navmesh (they are obstacles). Each is placed at a spot that can be reached on foot (`ShrineKit`, `FloorDirector.ValidateShrines`). On the base grid they go in their roles' rooms (Biblioteca, Negozio, Segreta), otherwise in a fallback room.
 
 ## 9. Power-ups and presences
 
@@ -223,7 +209,7 @@ Velo is not offered in the wave cycle, so `H` is effectively candle-cycle only.
 - **Reliquiario** (relic): ammo of both weapons to the maximum.
 - **Sguardo** (gaze): for 30 s every shot kills.
 - **Offerta** (offering): for 30 s points are doubled.
-- **Campana** (bell): kills everyone in the round and everyone within 22 m, +400 points. But the toll is heard across the whole floor (alarm, 55 m), and the survivors come looking for you. In the candle cycle it is a double-edged weapon.
+- **Campana** (bell): kills everyone in the round and everyone within 22 m, +400 points. The toll is also heard 55 m away (the alarm), which mattered in the candle cycle, where it called the survivors to you; in the wave cycle they already hunt you.
 
 They drop from kills with a 4.5% chance (double with the knife, four times with a takedown). At most four per floor (in [the desert](the-desert.md), where the floor never changes, four per day), drawn from a shuffled bag: all four, then again. They stay on the ground for 30 s and are picked up by passing close. Each has a column of light in its colour (amber, red, gold, blue) and a pool on the floor, so it is visible from far away. The original text says the last eight seconds blink (not verified).
 
@@ -260,6 +246,8 @@ Base light is higher, and the fog softens distance, with cooler tones in the chu
 
 Stained-glass windows with the Occhio are real-time coloured lights that cast the shadows of the pews. Only nearby lights are on, and only the four nearest cast shadows (`LightPool`; a lamp that already casts keeps its shadow until another is 1.5 m nearer, so that standing under a lamp the shadows of the two lamps at the same distance no longer blink: 48 changes in 10 s measured by `-desertonly luci`, none after; the look of the pews' shadows was not verified). A lamp enters or leaves that group over 0.4 s (`LightPool.ShadowFade`, the strength of its shadow rises and falls) instead of at once, every lamp of the pool asks the same medium slice of the shadow atlas (512 px) so that the shadows of all the lights do not change sharpness together when the number of lamps in view crosses 16 slices, and the iron crowns of the chandeliers cast no shadow (their light sits inside the cage of wires); the last three are the "black stripes that flicker" of the beamed ceilings of the towers (see [the desert](the-desert.md), 29 November 2026).
 
+The torch (`Stealth/Torch.cs`) dims itself close up: below 3.4 m its light falls as the surface gets closer, so the altar, the Scrigno and the writing on the walls do not become white blocks.
+
 The wings and rooms have their own ambience (`ProcAmbience.cs`): organ and a long reverb in the church, a hum and a short echo in the hotel, distant tolls, a gramophone waltz.
 
 ## 12. Controls
@@ -274,10 +262,10 @@ Game controls (translated from the original text, checked against the code where
 | `N` | Show or hide the minimap. |
 | `T` | Turn the torch on or off. A battery lasts about 3.5 minutes of light (`Stealth/Torch.cs`, 210 s). |
 | `Y` | Replace the battery when its charge is 80% or less (80% threshold not verified). At zero the torch uses a spare automatically, if you have one. |
-| `F` | Pick up a battery from the floor, buy the door or weapon you are looking at, or (candle cycle) light the candelabrum. |
-| `G` | Knife: a slash (130 points if it kills). In the candle cycle, also the takedown when the prompt appears. |
-| `H` | Veil (candle cycle, if you have the perk): invisible for 5 seconds. |
-| `V` | Ping. For a few seconds it shows pulsing signals on doors still to buy (candle cycle: on unlit candles) and on the lift. Nearby enemies hear it. |
+| `F` | Pick up a battery from the floor, or buy the door or weapon you are looking at. |
+| `G` | Knife: a slash (130 points if it kills). |
+| `H` | Veil: invisible for 5 seconds, if you have the perk. The Biblioteca does not offer it in the wave cycle, so the key does nothing in the game. |
+| `V` | Ping. For a few seconds it shows pulsing signals on doors still to buy and on the lift. Nearby enemies hear it. |
 | `3` / middle mouse | Left hand: tap to cast the selected spell, hold `3` to trace the selected seal on the weapon (needs the grimoires: [arms-and-magic.md](arms-and-magic.md)). |
 | `6` / `7` | Next spell / next seal. |
 
@@ -323,7 +311,7 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 
 - `FloorDirector.cs`: floor direction (hordes, weapons, bots), shrine validation (`ValidateShrines`), death penalty, the map hooks (`MapOpen`, `MiniOn`, what each player discovers). Also `FloorDirector.Bot.cs`, `Look.cs`, `Trailer.cs`.
 - `Map/` (`FloorMap.cs`, `MapView*.cs`, ...; the pen, the painter and the scene, `MapPen.cs`, `MapPainter*.cs` and `MapScene.cs`, are in `Rules/Map/`) and `HUD.Map.cs`: the floor map ([map.md](map.md)).
-- `SurvivalMode.cs`: the cycle selection (section 1) and the speed multiplier.
+- `SurvivalMode.cs`: the wave-cycle switch (section 1), the speed multiplier and the hold the tests use.
 - `RoundDirector.cs`: the round rules in `RoundRules`, the `Shutter`, and the round director (shutters, spawns, reward, cancellation).
 - `RoundDirector.Survival.cs`: the wave cycle.
 - `Enemy.Rounds.cs`: enemies that are always aggressive, movement, removal, and `SetHome` (a guard's home room).
@@ -374,18 +362,16 @@ The floor code is in `unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/` (namesp
 
 Corrections where the code differs from the original text (the section of the former Italian README this page started from, see the top of the page):
 
-1. **Cycle status.** The original describes the candle cycle as the main game in several places. It is now marked as legacy, and the wave cycle as the default since 13 November 2026 (`SurvivalMode.cs`).
+1. **Cycle status.** The original describes the candle cycle as the main game in several places. It was replaced by the wave cycle on 13 November 2026 (`SurvivalMode.cs`) and removed in December 2026 (section 6).
 2. **Wave-cycle speed.** The original says ×1.6 flat. The code gives ×1.6 at wave 1, rising to ×2.2 at wave 10, and ×1.15 for flying enemies (`SurvivalMode.SpeedMultiplier`).
 3. **Grid room count.** The original says 10 to 13 large rooms. The code gives 13 on floors 1 to 3, rising by one every three floors up to 17, and one fewer in simple mode (`PlanGrid.BuildGrid`).
 4. **Wave layout area count.** The original says about 8 main areas. The code gives 7 to 9 (7 on floors 1 to 4, 8 on floors 5 to 8, 9 from floor 9).
-5. **Segreta.** The original describes the Segreta in general. It exists only in the candle-cycle grid. The wave layout has none (`PlanGrid.cs`).
+5. **Segreta.** The original describes the Segreta in general. It exists only in the base grid, which only the tools generate now. The wave layout has none (`PlanGrid.cs`).
 6. **Cardinale.** The original does not mention it. The first enemy of every eighth wave is the Cardinale (`RoundDirector.BeginSurvivalWave`).
 7. **Enemy variants of the wave cycle** (Flagellante, Appestato, Sentinella, Statua) are covered in section 5.
 8. **Descent bonus** (100 plus 50 times the floor, and a quarter of the ammo) is not in the original text. It is added in section 7.
 9. **Code map.** Several files in `Proc/` were not listed, and some files attributed to it are in `Scripts/` (Punti, Knife, SoundKnife, Perks, Medals, Equipment, Enemy.Knife in `Scripts/Stealth/`, Torch in `Scripts/Stealth/`). Both are corrected in section 13.
 10. **Spazzino and Vigile** are not Tower enemies. They belong to the city mode (section 10).
-
-Not confirmed: the knife's "within one metre" rule from the original text (not verified; the code's takedown reach is 2.35 m, `Knife.cs`).
 
 ## 16. Unverified items
 
@@ -399,4 +385,4 @@ Not confirmed: the knife's "within one metre" rule from the original text (not v
 - **`planlab grid` and `planlab regions`** command names (the folder `tools/planlab` exists; the arguments were not checked).
 - **Classic hall not in the build** (`Hotel.unity` and `HotelBuilder` exist in the project, the build contents were not checked).
 - **Occhio della Torre duration:** `PlayerPerks.EyeTime` is 6 s, but whether it is the ping's duration was not checked.
-- **The 97% Segreta** share: not checked. (The map rule, `?` for rooms beyond an open door and the secret room shown only after entry, is checked by `-stealthtest -gridtest` through `FloorMap`.)
+- **The 97% Segreta** share: not checked. (The map rule `?` for rooms beyond an open door is checked by `-stealthtest -gridtest` through `FloorMap`; the secret room shown only after entry was checked on the plan of the candle cycle, and the wave layout has no secret room.)

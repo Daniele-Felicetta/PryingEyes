@@ -61,8 +61,9 @@ namespace PryingEyes
             return best >= minDist;
         }
 
-        /// <summary>Come Fight, ma per le ondate: lascia in waveSeen quanti nemici ha visto nascere, in waveOutside quanti in un'area ancora chiusa
-        /// (alla prima occhiata) e in waveMaxAlive il massimo di vivi contemporaneamente.</summary>
+        /// <summary>Combatte l'ondata (colpi a distanza, dai pupazzi come dai nemici veri, a quelli che da 'minAge' secondi sono in vista) finche' non
+        /// finisce o scade 'timeout': lascia in fightKills i colpi mortali dati, in waveSeen quanti nemici ha visto nascere, in waveOutside quanti in
+        /// un'area ancora chiusa (alla prima occhiata) e in waveMaxAlive il massimo di vivi contemporaneamente.</summary>
         IEnumerator FightWave(RoundDirector rd, float minAge, float timeout)
         {
             var fd = FloorDirector.I; var access = RoomAccessDoors.I;

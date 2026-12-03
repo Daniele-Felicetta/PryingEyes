@@ -28,7 +28,7 @@ Four things are always there. Everything else comes when it is needed and goes w
 | Perks | Only the ones you own, in a row above the medallion: no empty places. A perk you have just taken swells and settles. The Veil shows its key `H` and a dark dial that empties with its cooldown. |
 | Spell and seal | The left hand's two icons above the equipment, with how to change them for 12 seconds when they first appear and for 5 seconds each time one changes. |
 | The torch | The battery of five notches under the points only while the torch is on, being changed, or under 40 %; to its right the spares (`× 2`) and, when the ping is recharging, how long is left. |
-| The last enemies | *ultime 3 presenze*, only for the last five of a wave of the standard game; before that the number is noise. Never in the desert, and never in the candle cycle (where an exact count would be a free clue). |
+| The last enemies | *ultime 3 presenze*, only for the last five of a wave of the standard game; before that the number is noise. Never in the desert. (The candle cycle, removed by T24 in December 2026, never showed it either: an exact count would have been a free clue.) |
 | The way out | The arrow at the top centre (the lift of a floor, the gate of the catacombs, the cathedral in the desert) with its distance on a dark pill, so that it reads on white salt. |
 | The map | The minimap in the top right corner (`N`), and under it, in the catacombs, the satchel or the warehouse on a dark plate. |
 | The rest | The wave banner, the medal (now under the banner), the boss bar, the prompt, the toast, the trial of the wave, the reload line, the hit marker, the damage arrows and the red vignettes. They are as they were. |

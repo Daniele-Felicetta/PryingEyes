@@ -21,7 +21,7 @@ Campana (bell) is one of the four power-ups. It is a last resort: it kills every
 - **Alarm.** Once the kills are done, the toll is heard within 55 m, and the survivors come looking for you.
 - **No chain.** The bell's kills make no power-up fall.
 - **Co-op.** The enemies fall in the host's game, around the player who took the bell.
-- **Candle cycle.** The tower note calls it a double-edged weapon in the candle cycle, the older cycle with candles to light.
+- **Candle cycle.** The tower note called it a double-edged weapon in the candle cycle, the older cycle with candles to light, removed in December 2026.
 
 ## Standard and desert
 

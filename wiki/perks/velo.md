@@ -2,7 +2,7 @@
 title: Velo
 kind: perk
 mode: standard
-summary: Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle.
+summary: Velo (veil) is a perk that makes you seen 30% less, and with H it makes you invisible for five seconds; it is not offered in the wave cycle, the only cycle left.
 image: img/perks/velo.webp
 sources: docs/game/tower.md, docs/game/power.md, docs/game/the-desert.md
 ---
@@ -25,12 +25,12 @@ Velo (*veil*) is one of the eight perks. You are seen 30% less, and with `H` you
 
 ## Standard and desert
 
-- **Standard.** On the candle-cycle floors the veil works. The wave cycle, which is the default, does not offer it, so `H` is in practice a
-  candle-cycle thing.
+- **Standard.** The veil worked on the floors of the candle cycle, which was removed in December 2026. The wave cycle, now the only one, does not
+  offer it, so `H` does nothing in the game.
 - **Desert.** The desert doc does not mention the veil, and the desert has no stealth to hide from.
 
 ## Related
 
 - [Perks](../systems/perks.md): the eight perks and the four slots.
-- [The candle cycle](../cycles/candle-cycle.md): where the veil is on offer.
-- [Stealth](../systems/stealth.md): what the veil hides you from.
+- [The wave cycle](../cycles/wave-cycle.md): the only cycle, where the libraries leave the veil out.
+- [Stealth](../systems/stealth.md): what the veil hid you from.

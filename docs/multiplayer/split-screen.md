@@ -116,7 +116,7 @@ The mapping, the menus and the on-screen hints are on [the controller page](../g
 | The lift: when any player uses it, everyone goes down together; everyone arrives side by side | Points, kills, shots, medals; what is bought at walls and doors is paid with the buyer's points |
 | Pickups: whoever walks into a drop takes it, and its effect applies to everyone | Weapons, ammunition, equipment, perks (books), knife, torch, stealth state, guide arrow and ping |
 | Barrels, chandeliers, lamps, traps and mines in the world (the points of a kill go to whoever caused it) | Going down at zero health (since 0.7.2; a teammate revives by holding Use for 3 s next to the body), and death after bleeding out: a dead player returns to the entrance after 2.5 s and loses half the points and the last perk; the others go on |
-| The round and the pause | The reward for lighting a candle goes to who lit it; the reward for a floor, a wave or a round goes to everyone |
+| The wave and the pause | The reward for a floor or a wave goes to everyone |
 
 **Characters** (0.9). Each seat plays its own character: its experience, kills, play time and the loot it picks up go to that character's own file,
 and its cathedral state is part of the seat (`Seat.cathedral`, put in place by `Seats.Enter` with the other per-player values; `Progress.Mine` and
@@ -131,7 +131,7 @@ nobody is moved: each player stays where they were, the ones inside the stone ar
 seat 1's works alone, so what another seat bought never appeared, and all the seats were taken to the buyer.)
 
 Enemies use the multi-target behaviour of the online co-op (`Targets`): they appear on the nearest player and, in the wave cycle (where they
-know where everyone is), switch to a player who is clearly closer; in the old candle cycle they follow whoever they see, hear or provoke.
+know where everyone is), switch to a player who is clearly closer; in the candle cycle, removed in December 2026, they followed whoever they saw, heard or provoked.
 
 ## How it works
 
@@ -212,7 +212,7 @@ It checks:
 - **Controllers**: each player walks with their own controller while the others stand still; a trigger fires only that player's weapon; one
   player walks while another jumps, with no command crossing over.
 - **Points and enemies**: points, hits and kills of one player are only theirs; an enemy appears on the nearest player and switches to a
-  closer one; with `-candles` also `Provoke` and sight.
+  closer one.
 - **Damage, going down, revive, death and respawn** of one player, with the others untouched: at zero health player 2 goes down (alive,
   ignored by enemies, no death counted), player 1 holds Use next to them and they get up with half health, then they go down again and get
   up by themselves (once per floor), then they bleed out and die and respawn. Each HUD lists the other players in its teammates panel
@@ -225,7 +225,7 @@ It checks:
   another controller resumes.
 - **End**: back to one player, one body, one listener, full-screen camera, and the controller still works.
 
-Run it from the verification build (`Builds/Audit`) with `tools/coop/run_split.ps1` (`-Players 2` to `4`, `-Graphics`, `-Candles`, `-NoMenu`;
+Run it from the verification build (`Builds/Audit`) with `tools/coop/run_split.ps1` (`-Players 2` to `4`, `-Graphics`, `-NoMenu`;
 exit `0` only if the result is `SUPERATA`):
 
 ```powershell
@@ -237,7 +237,7 @@ With `-Graphics` the window rewrites the `Screenmanager` values of the game's re
 afterwards. Do not run it while someone plays (GPU and screen), and never against `Builds/PryingEyes.exe`.
 
 Results on 16 November 2026, from the menu: 2 players 55 of 55 checks, 3 players 56 of 56, 4 players 57 of 57 (also in a 1280x720 window);
-3 players with `-candles` 58 of 58; 3 players without the menu 51 of 51. The photos of the window runs show each player's view, HUD and
+3 players with the candle cycle 58 of 58 (that run went with the cycle, in December 2026); 3 players without the menu 51 of 51. The photos of the window runs show each player's view, HUD and
 weapon in their part, the borders, the pause screen with the line that says who uses what, and a dead player's view. Also run on the same day:
 `-splittest` (63 of 63: layout of the parts for 2 to 4 players, controller assignment, field-of-view cap, XInput mapping, and the real player
 with a fake XInput state) and `PryingEyes.EditorTools.MenuReview.Run` (665 checks, the panel at four sizes included: texts fit, nothing
@@ -273,7 +273,8 @@ build: `-padtest` 73 of 73, `tools/check_gunplay.py` 297 of 297, `-barreltest` 1
 the split screen, and both were fixed: `-survivaltest` did not count the points that the medals pay during a wave, and `-ragdolltest` failed
 by chance because the ragdoll froze a monk's body while its staff was still falling (the staff stayed in mid-air). The checks of the old candle
 and stealth cycle (`-stealthtest`, `-roundtest`, `-knifetest`, `-droptest`, `-booktest`, `-gridtest`, `-holescan`, `-pushtest`,
-`check_navigation.py --legacy`) were not run again: that cycle is off unless `-candles` is given.
+`check_navigation.py --legacy`) were not run again: that cycle was off unless `-candles` was given, and it has since been removed (December 2026;
+the suites that were not only about it now run on the wave cycle, see [testing.md](../engineering/testing.md)).
 
 On 18 November 2026, with the characters of 0.9 (the build of that day, from the menu, no window): `-seatstest` passed 89 of 89 with two players and
 99 of 99 with four, among them the 7 checks on the characters of the seats; `Chi gioca?` was checked by `MenuReview` (2790 checks, the panel at
@@ -336,4 +337,4 @@ On 2 December 2026 the lines that the lift of the island says while nobody is ac
   two large monitors (the 60 frames per second above are one idle floor with two players).
 - The windows of the extra monitors stay open (hidden) after the split screen ends: Unity cannot close the window of a monitor it has opened.
 - It cannot be combined with the online co-op: the button is off while a co-op game is on, and `-splitscreen` with `-coophost` does not start.
-- The old candle cycle (`-candles`) works but is the less used path; the wave cycle is the default.
+- The old candle cycle (`-candles`) was removed in December 2026 (T24); the wave cycle is the only one.

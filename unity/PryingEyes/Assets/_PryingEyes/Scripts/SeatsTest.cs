@@ -420,18 +420,6 @@ namespace PryingEyes
                 e.relentless = false;
                 yield return ScreenPhoto("3-nemico-davanti-al-giocatore-2");
 
-                if (Stealth.Enabled)
-                {
-                    // vecchio ciclo con la furtivita': Provoke del posto che gira, e chi vede un giocatore passa a lui
-                    TgtField.SetValue(e, Targets.At(0));
-                    using (Seats.Enter(seats[1])) e.Provoke();
-                    Check("Provoke di chi sta girando (il 2): il nemico passa a lui", TgtOf(e) == Targets.At(1));
-                    TgtField.SetValue(e, Targets.At(0));
-                    yield return new WaitForSeconds(2.0f);
-                    Check("furtivita': il nemico vede il giocatore 2 a due passi e passa a lui", TgtOf(e) == Targets.At(1));
-                }
-                else Debug.Log("[PryingEyes] seatstest: ciclo a ondate, nemici onniscienti: niente prova di Provoke e della vista");
-
                 int[] hits = new int[n], kills = new int[n], score = new int[n];
                 for (int i = 0; i < n; i++) { hits[i] = HitsOf(seats[i]); kills[i] = KillsOf(seats[i]); score[i] = ScoreOf(seats[i]); }
                 using (Seats.Enter(seats[1])) e.Damage(15f, e.AimPoint, false);

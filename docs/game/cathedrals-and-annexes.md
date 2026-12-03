@@ -4,9 +4,9 @@ Request of 15 November 2026: more vertical space in the map; the big rooms becom
 under or beside them) rooms that are hard to reach and unlock only with some effort: some by stairs, hidden or not,
 inside the cathedral itself, some underground, some as secret gardens.
 
-Scope: the procedural survival floors ("La Torre", `PlanGen.SurvivalLayout`, the default cycle). The legacy candle cycle
-(`-candles`) and the city mini-map are untouched. The generator part is pure integer geometry with no engine types, so
-`tools/planlab` compiles it from the same files.
+Scope: the procedural survival floors ("La Torre", `PlanGen.SurvivalLayout`, the only cycle). The candle cycle that this
+work left untouched has since been removed (T24, December 2026), and so is not a case any more; the city mini-map is still
+untouched. The generator part is pure integer geometry with no engine types, so `tools/planlab` compiles it from the same files.
 
 ## Cathedral halls
 

@@ -101,6 +101,6 @@ The plan seed of the game is `runSeed + floor * 1013`, so `-seed 2995 -floor 3` 
   (theatre) and `3046 -floor 3` (sanatorium), in the tower and with `-catacombe` (the catacomb levels); with `-cattedrale -floor 0` it checks that the cathedral has
   no map. The photos (`unity_logs/mappa/`) were looked at on all three themes.
 - The painter builds in the lab and its previews were looked at: rooms, rumors, seals, blood and marks.
-- `-stealthtest -gridtest`: its map section asks `FloorMap` how many rooms are rumors at the start, that none is left when every room is visited, and that the secret room is hidden until entered.
+- `-stealthtest -gridtest`: its map section asks `FloorMap` how many rooms are rumors at the start, that none is left when every room is visited, and, when the plan has a secret room, that it is hidden until entered (the wave layout has none, so on the default seed that last check is skipped).
 - Not verified: the map in split screen with a second real player and in co-op (only that every seat has a visible map), with a controller, and with the power off (no special look yet).
 - Related pages: [the tower](tower.md), [power](power.md), [split screen](../multiplayer/split-screen.md), [controller](controller.md).

@@ -24,9 +24,8 @@ flowchart LR
   boss_direttore["Direttore: branch II"]
   boss_primario["Primario: branch III"]
   boss_conte["Conte: branch IV"]
-  wave_cycle["Wave cycle (default)"]
-  candle_cycle["Candle cycle (-candles)"]
-  stealth["Stealth"]
+  wave_cycle["Wave cycle"]
+  stealth["Stealth (removed)"]
   trials["Trials of the waves"]
   procession["Procession of lights"]
   points["Points and oboli"]
@@ -71,9 +70,7 @@ flowchart LR
   branches -- "boss of" --> boss_primario
   branches -- "boss of" --> boss_conte
   standard_mode -- "plays by" --> wave_cycle
-  standard_mode -- "legacy option" --> candle_cycle
-  candle_cycle -- "has" --> stealth
-  stealth -- "governs" --> walkers
+  wave_cycle -- "replaced the rules of" --> stealth
   wave_cycle -- "offers" --> trials
   wave_cycle -- "every fifth wave" --> procession
   wave_cycle -- "every eighth wave" --> boss_cardinale

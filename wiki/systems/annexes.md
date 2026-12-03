@@ -36,7 +36,7 @@ Floor 1 has a crypt and a tower. Floor 2 has a tower and a garden. From floor 3 
 
 ## Standard and desert
 
-- **Standard.** Built into the floors of the wave cycle, the default. The legacy candle cycle is untouched by this work.
+- **Standard.** Built into the floors of the wave cycle, the only cycle left. The candle cycle that this work left untouched was removed in December 2026.
 - **Desert.** None. The desert's places are houses, chapels, inns, churches, hotels, theatres, sanatoria and complexes.
 
 ## Related

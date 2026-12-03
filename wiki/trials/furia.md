@@ -32,7 +32,7 @@ Kills within a 15-second window: eight plus a third of the wave number, at most 
 
 ## Standard and desert
 
-- **Standard.** Only in the wave cycle, the default, on the even waves that are not a procession. The candle cycle has no trials.
+- **Standard.** Only in the wave cycle, the only one left, on the even waves that are not a procession. The candle cycle, now removed, had no trials.
 - **Desert.** None. The desert has no waves.
 
 ## Related

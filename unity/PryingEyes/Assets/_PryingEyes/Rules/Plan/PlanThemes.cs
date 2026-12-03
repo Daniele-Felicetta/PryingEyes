@@ -10,7 +10,7 @@ namespace PryingEyes.Proc
     {
         // ------------------------------------------------------------------ tema per piano
         /// <summary>Forza il tema di tutti i piani a pianta a griglia (prove, menu, -theme): null = estrazione normale. Il generatore
-        /// vecchio (-oldplan) non sa comporre il Guardaroba e lo legge come albergo.</summary>
+        /// vecchio (le ali) non sa comporre il Guardaroba e lo legge come albergo.</summary>
         public static Theme? ForceTheme;
         /// <summary>Il tema del ramo delle catacombe (lo imposta FloorDirector a ogni livello; null nell'Abisso e nella Torre di prima):
         /// conta dopo ForceTheme e prima delle estrazioni, che restano le stesse (la pianta del seme non cambia, solo il tema).</summary>

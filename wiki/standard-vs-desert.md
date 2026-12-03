@@ -15,8 +15,8 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 
 | Topic | Standard | Desert |
 | --- | --- | --- |
-| Time | The wave cycle (the default), or the candle cycle with `-candles` | One day of twenty minutes, with night and sandstorms |
-| Stealth | Only in the candle cycle | None: the enemies rest until you come near, then they hunt |
+| Time | The wave cycle (the only cycle since the candle cycle was removed) | One day of twenty minutes, with night and sandstorms |
+| Stealth | None: the enemies come for you from the moment they are born (the candle cycle that had stealth was removed) | None: the enemies rest until you come near, then they hunt |
 | Trials | Offered on the even waves, except processions | None |
 | The way down | The five gates behind the apse lead to the catacombs | Towers and catacombs are stacks built on the sand; the gates are not built |
 | Bosses | The four branch bosses behind their gates; in the Abyss they come in turn | The same four, placed by the lord of the place at the top or bottom of each stack |
@@ -34,7 +34,7 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 
 | Page | Mode | What differs |
 | --- | --- | --- |
-| [Standard mode](modes/standard.md) | Standard | The cathedral, the catacombs, the waves and the trials; the candle cycle stays behind `-candles`. |
+| [Standard mode](modes/standard.md) | Standard | The cathedral, the catacombs, the waves and the trials; the candle cycle is gone. |
 | [The desert](modes/desert.md) | Desert | One open world of sand: no waves, no candles, no stealth, no catacomb expedition, and nothing saved. |
 
 ## Structures
@@ -69,7 +69,7 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 | --- | --- | --- |
 | [Arena (Candela)](rooms/arena.md) | Standard | The arena of the candle rounds; the desert has no rounds. |
 | [Boss room (Boss)](rooms/boss-room.md) | Standard | The boss room of a standard branch; the desert's bosses wait at the top of their stacks. |
-| [Guard room (Guardia)](rooms/guard-room.md) | Standard | A standard guard room; the desert has no stealth, and its enemies rest until you come near. |
+| [Guard room (Guardia)](rooms/guard-room.md) | Standard | A standard room role: in the wave cycle nobody waits in it, and the desert's enemies rest until you come near. |
 | [Library room (Biblioteca)](rooms/library-room.md) | Standard | A standard library room; the desert's library is the Library of Vows in the cathedral. |
 | [Secret room (Segreta)](rooms/secret-room.md) | Standard | The standard secret room; the desert's altar is a cathedral work, so the room is not needed. |
 | [Shop room (Negozio)](rooms/shop-room.md) | Standard | A standard shop room; the desert sells its weapons in one armoury at twice the price. |
@@ -200,7 +200,7 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 | [The lord of the place](enemies/signore-del-luogo.md) | Desert | Desert only: the boss of each desert tower or catacomb, one of the four branch bosses chosen by place. |
 | [The Maschera](enemies/maschera.md) | Both | Both: the usher of the theatre floors; in the desert, 45% of the walkers of theatres. |
 | [The Medusa](enemies/medusa.md) | Standard | Standard only: flies over the lower floors and comes in the waves; the desert does not draw it. |
-| [The monk](enemies/monk.md) | Both | Both: a stealth enemy on the floors; in the desert there is no stealth, and monks wake by distance and hits. |
+| [The monk](enemies/monk.md) | Both | Both: on the floors it comes for you with the waves; in the desert it rests until you come near or hit it. |
 | [The Portachiavi](enemies/portachiavi.md) | Standard | Standard only: a presence of the procedural floors, alongside the Veglia and the Medusa. |
 | [The Primario](enemies/primario.md) | Both | Both: the boss of branch III and the caller of nurses; in the desert, one of the four lords of the place. |
 | [The Statua](enemies/statua.md) | Both | Both: from the sixth wave in the standard game; in the desert it joins the walkers beyond about 1,950 m. |
@@ -280,11 +280,11 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 | [Doppio colpo](perks/doppio-colpo.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
 | [Mani svelte](perks/mani-svelte.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
 | [Occhio della Torre](perks/occhio-della-torre.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
-| [Passi di cenere](perks/passi-di-cenere.md) | Both | Both: counts against enemies that listen for footsteps; the desert has no stealth, so its effect there is not documented. |
+| [Passi di cenere](perks/passi-di-cenere.md) | Both | Both: it counted against enemies that listened for footsteps, which went with the candle cycle; not offered in the wave cycle. |
 | [Pelle di pietra](perks/pelle-di-pietra.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
 | [Rinascita](perks/rinascita.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
 | [Sete di sangue](perks/sete-di-sangue.md) | Both | Both: offered by the floor libraries; the desert's Library of Vows sells it at the same prices. |
-| [Velo](perks/velo.md) | Standard | Standard only: works on the candle-cycle floors; the wave cycle does not offer it. |
+| [Velo](perks/velo.md) | Standard | Standard only: not offered in the wave cycle, the only one left. |
 
 ### Grimoires
 
@@ -421,11 +421,11 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 | [Menu music](systems/menu-music.md) | Both | Both: the main menu and its theme are shared. |
 | [Minimap and way home](systems/minimap-and-way-home.md) | Desert | Desert only: the 512 m chart and the arrow home; the standard floors have their own minimap and an arrow to the lift. |
 | [Online co-op](systems/co-op.md) | Both | Both: the floors are shared in the standard game; in the desert each machine builds one world from the host's seed. |
-| [Perks](systems/perks.md) | Both | Both: the candle cycle's libraries offer all eight; the wave cycle leaves out two. In the desert the Library of Vows sells them. |
+| [Perks](systems/perks.md) | Both | Both: the wave cycle's libraries leave out two (Velo and Passi di cenere). In the desert the Library of Vows sells them. |
 | [Points and oboli](systems/points-and-oboli.md) | Both | Both: points in both; oboli come from the standard descent, and in the desert points are gold coins found on the sand. |
 | [Split screen](systems/split-screen.md) | Both | Both: one shared game on the standard floors; in the desert each seat starts its own expedition. |
-| [Stealth](systems/stealth.md) | Standard | Standard only: the candle cycle's stealth; the wave cycle and the desert have none. |
-| [The knife](systems/knife.md) | Both | Both: the stab works in both; the takedown is a candle-cycle feature, and in the desert the knife is a stab only. |
+| [Stealth](systems/stealth.md) | Standard | Both: neither mode has stealth now; the page says what the removed candle cycle had and what is left. |
+| [The knife](systems/knife.md) | Both | Both: the stab works in both; the candle cycle's takedown is gone, and in the desert the knife is a stab only. |
 | [The satchel](systems/satchel.md) | Standard | Standard only: the expedition's bag, banked on return; the desert has none. |
 | [Third-person view](systems/third-person.md) | Both | Both: the setting lives in the menu and applies to both. |
 
@@ -435,8 +435,7 @@ Each row of the lists gives one difference in a line. Mode says where the page b
 | --- | --- | --- |
 | [Day and night](cycles/day-night.md) | Desert | Desert only: the clock of the sand; the standard floors have no sky, and so no day or night. |
 | [Sandstorm](cycles/sandstorm.md) | Desert | Desert only: the only weather in the game; the standard floors have none. |
-| [The candle cycle](cycles/candle-cycle.md) | Standard | Standard only: the legacy stealth cycle, behind `-candles` or `-legacycycle`. |
-| [The wave cycle](cycles/wave-cycle.md) | Standard | Standard only: the default cycle, with waves, trials and processions; the desert has no waves. |
+| [The wave cycle](cycles/wave-cycle.md) | Standard | Standard only: the only cycle of the tower, with waves, trials and processions; the desert has no waves. |
 
 ### Trials
 

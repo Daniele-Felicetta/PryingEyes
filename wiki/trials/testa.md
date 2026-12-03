@@ -28,7 +28,7 @@ Headshot kills: six plus half the wave number, at most 14. Wave 2 asks for 7, wa
 
 ## Standard and desert
 
-- **Standard.** Only in the wave cycle, the default. A trial comes on every even wave from the second on, except a procession of lights (every fifth wave). The [candle cycle](../cycles/candle-cycle.md) has no trials.
+- **Standard.** Only in the wave cycle, the only one left. A trial comes on every even wave from the second on, except a procession of lights (every fifth wave). The candle cycle, now removed, had no trials.
 - **Desert.** None. The desert has no waves, so it has no trials.
 
 ## Related

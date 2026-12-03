@@ -33,7 +33,7 @@ Perks are the perks of Black Ops Zombies, kept as magic books: one book per perk
 
 ## Standard and desert
 
-- **Standard.** In the candle cycle the libraries offer all eight. In the wave cycle they leave out [Velo](../perks/velo.md) and [Passi di cenere](../perks/passi-di-cenere.md), which only matter for stealth (`Biblioteca.cs`).
+- **Standard.** In the candle cycle, removed in December 2026, the libraries offered all eight. In the wave cycle they leave out [Velo](../perks/velo.md) and [Passi di cenere](../perks/passi-di-cenere.md), which only matter for stealth (`Biblioteca.cs`).
 - **Desert.** The [Library of Vows](../works/biblioteca-dei-voti.md) stands in the nave on three lecterns, at the same prices (2,000, 2,500, 3,000, 4,000; four at most). Taking one closes the other two; 45 seconds later, with you away from the lecterns, it offers three new ones, and it tries again when the number of your perks changes. Dying costs the same as in the tower.
 
 ## Related

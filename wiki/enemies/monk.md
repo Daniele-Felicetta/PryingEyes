@@ -24,7 +24,7 @@ clips and navigation: the [abbot](abbot.md) is the monk made larger, and the des
 
 ## Standard and desert
 
-- **Standard.** The monk is a stealth enemy: it patrols the rooms, investigates noises and searches the last place where it saw you.
+- **Standard.** The monk comes for you from the moment it is born, in the waves. In the candle cycle, removed in December 2026, it patrolled the rooms, investigated noises and searched the last place where it had seen you.
   On the theatre and sanatorium floors, outside the chapel, the [Maschera](maschera.md) and the [Infermiere](infermiere.md) take its place.
 - **Desert.** There is no stealth. A walker born in the open rests in its zone until you come within 30 m (48 at night), until you hit it,
   or until one resting beside it, within 16 m, wakes. Up to about 300 m from the cathedral the walkers are monks alone, except in theatres
@@ -35,4 +35,4 @@ clips and navigation: the [abbot](abbot.md) is the monk made larger, and the des
 - [The abbot](abbot.md): the monk made larger, with its own drops.
 - [The flying eye](flying-eye.md) and [the Appestato](appestato.md): other walkers of the desert.
 - [The desert](../modes/desert.md): where the walkers rest and wake.
-- [The catacombs](../zones/catacombs.md): where the standard monks patrol.
+- [The catacombs](../zones/catacombs.md): where the standard monks come at you.

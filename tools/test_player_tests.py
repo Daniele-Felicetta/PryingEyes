@@ -311,7 +311,7 @@ class PlayerManifest(unittest.TestCase):
         self.assertGreaterEqual(len(scripted), 17)
         gone = self.broken(lambda m: m["suites"].remove(self.entry(m, "coop-a-griglia")))
         self.assertFound("MANIFEST_SCENARIO", gone, "a_griglia")
-        twice = self.broken(lambda m: self.entry(m, "coop-b-ali")["runner"]["parameters"].update(Only="a"))
+        twice = self.broken(lambda m: self.entry(m, "coop-c-tardi")["runner"]["parameters"].update(Only="a"))
         self.assertFound("MANIFEST_SCENARIO", twice, "a_griglia")
         renamed = self.broken(lambda m: self.entry(m, "coop-a-griglia").update(name="coop-griglia"))
         self.assertFound("MANIFEST_SCENARIO", renamed, "coop-a-griglia")

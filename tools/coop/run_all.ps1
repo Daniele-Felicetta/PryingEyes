@@ -1,6 +1,6 @@
 # Tutte le prove della cooperativa in fila (una riga di esito per prova), con run_coop.ps1 e la build di prova.
 #   .\tools\coop\run_all.ps1                  tutte (circa 12 minuti)
-#   .\tools\coop\run_all.ps1 -Only a,c        solo quelle che iniziano con a e c: a griglia, b pianta ad ali, c entrata tardiva,
+#   .\tools\coop\run_all.ps1 -Only a,c        solo quelle che iniziano con a e c: a griglia, c entrata tardiva (la b, pianta ad ali e candele, e' stata tolta),
 #                                             d uscita pulita, e processo ucciso, f esce l'ospite, g tre giocatori, h quattro giocatori,
 #                                             i aspetti e livelli dei personaggi (due processi con lo stesso aspetto chiesto),
 #                                             j il deserto in cooperativa (0.9.1: nemici per vicinanza, luoghi attorno al compagno, ora e boss),
@@ -18,7 +18,6 @@ $run = Join-Path $PSScriptRoot 'run_coop.ps1'
 $S = "$Seed"
 $tests = [ordered]@{
     a_griglia = @{ Clients = 1; H = @('-cooptest', '-seed', $S); C = @('-cooptest') }
-    b_ali     = @{ Clients = 1; H = @('-cooptest', '-oldplan', '-seed', '1000', '-floor', '2'); C = @('-cooptest', '-oldplan') }
     c_tardi   = @{ Clients = 1; H = @('-cooptest', '-cooplate', '-seed', $S); C = @('-cooptest', '-cooplate') }
     d_esce    = @{ Clients = 1; H = @('-cooptest', '-coopleave', '-seed', $S); C = @('-cooptest', '-coopleave') }
     e_ucciso  = @{ Clients = 1; H = @('-cooptest', '-coopcrash', '-seed', $S); C = @('-cooptest', '-coopcrash') }

@@ -2,7 +2,7 @@
 title: Secret room (Segreta)
 kind: room-role
 mode: standard
-summary: The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it holds the Consacrazione altar; the candle cycle only.
+summary: The room with a turquoise door frame, entered only through a low passage: enemies do not reach it, and it held the Consacrazione altar; it existed only in the removed candle cycle.
 image: img/rooms/secret-room.webp
 sources: docs/game/tower.md, docs/game/arms-and-magic.md
 ---
@@ -22,7 +22,7 @@ or Ctrl, and crawl in. Enemies do not reach it.
   [the grimoires](../grimoires/witchcraft.md) and [the spells](../spells/fiamma-sacrilega.md).
 - **Its place on the map.** The room appears on the map only after you have entered it.
 
-The room exists only in the candle cycle. The wave cycle has no secret room, so its altar is placed in another room.
+The room existed only on the grid of the candle cycle, which was removed in December 2026. The wave cycle has no secret room, so its altar is placed in another room.
 
 ## Standard and desert
 
@@ -31,6 +31,6 @@ there; see [the desert](../modes/desert.md).
 
 ## Related
 
-- [The candle cycle](../cycles/candle-cycle.md): the only cycle with a secret room.
+- [The wave cycle](../cycles/wave-cycle.md): the only cycle now, with no secret room.
 - [The library room](library-room.md): the other room that sells upgrades.
 - [Glass eyes](../collectibles/glass-eye.md): a hidden hunt of the floors, with its own page.
