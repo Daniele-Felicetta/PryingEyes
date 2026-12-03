@@ -43,6 +43,10 @@ namespace PryingEyes
         /// <summary>The picture of a body that stands or walks: what the player chose, held under <see cref="MaxAcross"/>.</summary>
         public static float Standing(float chosen, float aspect) => Held(chosen, aspect, MaxAcross);
 
+        /// <summary>The widest setting that still changes the picture on a screen of this shape: a wider choice is held at the ceiling and looks the same. The sliders end here, so that all
+        /// of their travel does something (at 66.6 of <see cref="MaxVertical"/> on 3440x1440, at <see cref="MaxVertical"/> on 16:9 and narrower).</summary>
+        public static float SliderMax(float aspect) => Standing(MaxVertical, aspect);
+
         /// <summary>The picture while the view opens or closes: the standing one plus <paramref name="opening"/> degrees (negative when it closes), held under <see cref="MaxAcrossMoving"/>.</summary>
         public static float Moving(float standing, float opening, float aspect) => Held(standing + opening, aspect, MaxAcrossMoving);
 

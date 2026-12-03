@@ -41,6 +41,10 @@ stretches whatever stands there (along the radius, 1 / cos squared times: 3.5 ti
 of 75° was 123° across, the default is now 67° from top to bottom and 115° across (the first ceiling, 105°, left 57° and was too narrow for the maintainer). The ceiling never cuts the picture below 45° from top to bottom, so a window much
 wider than tall (the bottom third of a screen shared by three) goes over it instead of becoming a slit.
 
+The slider ends where the picture stops opening on the screen in use (`ViewField.SliderMax`: at 66.6 of 75 on 3440x1440, at 75 on 16:9 and narrower), so that all of its travel does
+something; until 3 December 2026 it ran to 75 on 3440x1440 too, and more than a quarter of its travel, with the default of 70 in it, changed nothing. A wider choice made on another
+screen shows at the end of the slider and is kept until the slider is moved. The camera page of the desert hub ([the-desert.md](the-desert.md)) does the same.
+
 A sprint, a slide, a landing, the wings, the grapple and the kicks open the view a few degrees (a sprint 7°: 109.5° across on 16:9, 120° on 3440x1440, where its own ceiling stops it) and a bike
 up to 10° at its top speed (it was 17: 136° across on 3440x1440), under a ceiling of their own of 120° across (`ViewField.Moving`; the intensity of the movements scales
 them as before). Aiming never opens the view and keeps the zoom its weapon was made for, also when the ceiling shortened the standing view (`ViewField.Aimed`). The
@@ -249,6 +253,10 @@ fullest. The first run of the new checks on the screens as they were found **Ind
 unreadable saves written over it, and the experience bar off the column of the name; the pause with the bell had its extra button under the ornament.
 After the fixes: 4290 of 4290 checks, and the photos of the pause (with and without the bell), the characters, the guide's keys and the mode panel
 were looked at. **Not verified**: these panels in a real player window and with a physical controller.
+
+Later the same day, with the slider of the field of view that ends at the ceiling of the screen: `MenuReview.Run` passed 4301 of 4301 checks (the new ones take the screen to have the shape of
+each size; the Immagine page at 3440x1440 was looked at, 115° with the slider at its end), and the camera page of the desert hub passed its checks in the player (`-desertotest -desertonly menu`,
+48 of 48, one of them on a screen taken to be 3440x1440). **Not verified**: the slider in a real player window.
 
 Source: `GameMenu.cs`, `GameMenu.Design.cs`, `GameMenu.Display.cs`, `GameMenu.Settings.cs`, `GameMenu.Help.cs`, `GameMenu.Split.cs`,
 `GameMenu.Characters.cs`, `GameMenu.Mode.cs`, `GameMenu.Run.cs`, `MenuWidgets.cs`, `MenuSound.cs`, `MenuMusic.cs`, `MenuEngraving.cs`, `GameSettings.cs`, `GameSettings.More.cs`, `VideoSettings.cs`.

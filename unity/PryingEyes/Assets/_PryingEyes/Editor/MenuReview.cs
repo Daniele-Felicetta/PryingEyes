@@ -30,7 +30,7 @@ namespace PryingEyes.EditorTools
             Directory.CreateDirectory(output);
             var restore = Snapshot();
             try { RunChecks(output); }
-            finally { restore(); }
+            finally { ScreenShape(0f); restore(); }
             File.WriteAllText(Path.Combine(output, "result.txt"), failures == 0 ? "PASS" : "FAIL " + failures);
             EditorApplication.Exit(failures == 0 ? 0 : 1);
         }
@@ -63,6 +63,7 @@ namespace PryingEyes.EditorTools
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(3440, 1440), new Vector2Int(1024, 768) })
             {
                 var rt = new RenderTexture(size.x, size.y, 24); rt.Create(); camera.targetTexture = rt;
+                ScreenShape(size.x / (float)size.y);                  // the settings are those of a player with a screen of this shape
                 canvas.scaleFactor = Mathf.Min(size.x / 1280f, size.y / 720f);
                 menu.SendMessage("Show", menu.transform.Find("Velo/Principale").GetComponent<RectTransform>());
                 menu.SendMessage("UpdateTips");                      // un consiglio in vista, come nel gioco
@@ -72,7 +73,7 @@ namespace PryingEyes.EditorTools
                 Click("Schermo");                       // si riapre sull'ultima scheda usata: qui si parte dalla prima
                 CheckPage(menu, "Schermo", 0, 6, 7);
                 Render("display", size, camera, menu, output);
-                Click("Immagine"); CheckPage(menu, "Immagine", 5, 3, 8); Render("image", size, camera, menu, output);
+                Click("Immagine"); CheckPage(menu, "Immagine", 5, 3, 8); CheckFieldOfView(menu, size); Render("image", size, camera, menu, output);
                 Click("Audio"); CheckPage(menu, "Audio", 5, 1, 6); Render("audio", size, camera, menu, output);
                 Click("Comandi"); CheckPage(menu, "Comandi", 2, 5, 8); Render("controls", size, camera, menu, output);
                 Click("Gioco"); CheckPage(menu, "Gioco", 5, 4, 9); Render("game", size, camera, menu, output);
@@ -468,6 +469,34 @@ namespace PryingEyes.EditorTools
                 }
             }
         }
+
+        /// <summary>The field-of-view slider on a screen of this shape: it ends where the picture stops opening (66.6 on 3440x1440, 75 on 16:9 and narrower) and shows the saved
+        /// default there without rewriting it. Where the screen cuts the range, a move still writes the choice, and a narrower screen brings the whole range back.</summary>
+        static void CheckFieldOfView(GameMenu menu, Vector2Int size)
+        {
+            float aspect = size.x / (float)size.y, end = ViewField.SliderMax(aspect), shown = Mathf.Min(ViewField.DefaultVertical, end);
+            var slider = Field<Slider>(menu, "sFov");
+            var label = Field<Text>(menu, "vFov");
+            string tag = "field of view on " + size.x + "x" + size.y;
+            Check(tag + ": the slider ends where the picture stops opening (" + slider.maxValue.ToString("0.0") + ")", Mathf.Abs(slider.maxValue - end) < 0.01f);
+            Check(tag + ": the default shows at " + slider.value.ToString("0.0") + " (" + label.text + ") and stays " + GameSettings.Fov,
+                Mathf.Abs(slider.value - shown) < 0.01f && label.text == Mathf.RoundToInt(ViewField.Across(shown, aspect)) + "°"
+                && Mathf.Approximately(GameSettings.Fov, ViewField.DefaultVertical));
+            if (end >= ViewField.MaxVertical) return;
+            slider.value = 60f;
+            Check(tag + ": a move writes the choice (" + GameSettings.Fov + ")", Mathf.Approximately(GameSettings.Fov, 60f));
+            GameSettings.SetFov(ViewField.MaxVertical);                   // a choice made on a narrower screen
+            menu.SendMessage("SyncFovSlider");
+            Check(tag + ": a wider choice shows at the end and is kept", Mathf.Abs(slider.value - end) < 0.01f && Mathf.Approximately(GameSettings.Fov, ViewField.MaxVertical));
+            ScreenShape(16f / 9f); menu.SendMessage("SyncFovSlider");
+            Check(tag + ": on 16:9 the whole range comes back, with that choice (" + slider.value + ")",
+                Mathf.Approximately(slider.maxValue, ViewField.MaxVertical) && Mathf.Approximately(slider.value, ViewField.MaxVertical));
+            GameSettings.SetFov(ViewField.DefaultVertical);
+            ScreenShape(aspect); menu.SendMessage("SyncFovSlider");
+        }
+
+        /// <summary>The settings take the screen to have this shape (width over height); zero gives them the real one back.</summary>
+        static void ScreenShape(float aspect) => typeof(GameSettings).GetField("aspectOverride", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, aspect);
 
         // ---------- aiuti ----------
 

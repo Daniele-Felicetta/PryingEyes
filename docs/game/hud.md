@@ -5,7 +5,7 @@ the standard game (the floors, the cathedral, the catacombs) and in the desert, 
 "graphically uninteresting" and "shows too much that is of no use, in the standard game and in the desert". This page says what is on screen and when, what was taken away, how the
 pictures are made and how the look is checked.
 
-**Status (3 December 2026).** Compiled, and rendered and checked in the editor by `HudReview` (934 checks, 0 failed) in twelve states and twenty-one pictures at 1280x720, 1920x1080 and 3440x1440; the
+**Status (3 December 2026).** Compiled, and rendered and checked in the editor by `HudReview` (979 checks, 0 failed) in thirteen states and twenty-two pictures at 1280x720, 1920x1080 and 3440x1440; the
 pictures of the desert by day were looked at again with the nearly white sky seen from the flying island behind them. Not tried: a session played by hand, a controller, co-op, and the split screen with
 the new HUD (the code path is the same, `Seats.Enter`, but nobody photographed it). The in-player tests that read the HUD (`-uitest`, the stealth test) were edited to match and compile, and were
 **not run**: `-uitest` changes the settings of the game in the registry.
@@ -24,7 +24,7 @@ Four things are always there. Everything else comes when it is needed and goes w
 | Only when it matters | When |
 | --- | --- |
 | The objective | A short line under the chip. It is read at full strength for 14 seconds after it changes and then rests at half (in the desert by day at 85 %: at half it could not be read against the sky). In the desert the second line (what to look for) fades out after the same 14 seconds; what counts as a change is that line, because the clock in the first one changes every minute. What the arrow says the line does not say again: far from the flying island's rope its distance is the arrow's alone. In the desert the nearest place gives way to the nearest dungeon when the two do not fit; a line that is still too long takes two, stopping short of the arrow's label, and the second goes under it; pushed down so, it steps aside while the wave banner is there. In the desert by day one soft dark band from the edge of the screen backs the two lines, as strong as the day, and closes up on the first while the second fades. |
-| Equipment | A dark pill with a brass edge for each thing you hold: holy water `Z`, music box `4`, mine `5`, with the key in small type, a bone-coloured symbol and the count. You hold none, there is none. |
+| Equipment | A dark pill with a brass edge for each thing you hold: holy water `Z`, music box `4`, mine `5`, with the key in small type, a bone-coloured symbol and the count. With a controller in the hands the key is its button instead: `RB` for the holy water, the d-pad with its lower arm lit for the music box, and the same with `▮` (held) for the mine. You hold none, there is none. |
 | Perks | Only the ones you own, in a row above the medallion: no empty places. A perk you have just taken swells and settles. The Veil shows its key `H` and a dark dial that empties with its cooldown. |
 | Spell and seal | The left hand's two icons above the equipment, with how to change them for 12 seconds when they first appear and for 5 seconds each time one changes. |
 | The torch | The battery of five notches under the points only while the torch is on, being changed, or under 40 %; to its right the spares (`× 2`) and, when the ping is recharging, how long is left. |
@@ -37,7 +37,7 @@ Four things are always there. Everything else comes when it is needed and goes w
 
 Everything below was on the HUD before 30 November 2026 and is not now. None of it was a rule of the game, only a thing to read: if one is missed, it can come back.
 
-- The line of key hints under the points (`T torcia`, `Y cambia`, `V`, `G coltello`): the keys are in the settings and the guide. The keys that matter stay where they are used (`Z`, `4` and `5` on the equipment pills, `H` on the Veil).
+- The line of key hints under the points (`T torcia`, `Y cambia`, `V`, `G coltello`): the keys are in the settings and the guide. The keys that matter stay where they are used (`Z`, `4` and `5` on the equipment pills, or the buttons of the controller, and `H` on the Veil).
 - The line under the weapon name with its class and fire mode, and the line with the names of the two slots (`[1] ... [2] ...`): the weapon says what it is, and the diamonds say which slot is in your hand.
 - The text *VITA 100 / 100* and *SCUDO*: the ring is the health and the blue ring is the shield.
 - The empty places of the perks, the equipment at zero and the equipment names.
@@ -89,7 +89,7 @@ flying island had a contrast of 1.0 against what was behind it: it could not be 
 
 No picture is imported. `HudArt.cs` paints each one once, in code, as a signed-distance picture (the edge is a few pixels of smooth ramp, so it stays sharp when the canvas scales it) and keeps it:
 the medallion (a groove, a rim, four rivets, a shadow), the rings, the three corner shades, the two bands behind writing, the pill and its edge (nine-sliced: `Sprite.Create` with a border), the hairlines, the
-segments of the magazine bar and the glyphs (holy water, bell, mine, sun, half sun, moon, flame, diamond, cross). The text is `Bahnschrift` (the font of the menu and the track) and a serif for the
+segments of the magazine bar, the glyphs (holy water, bell, mine, sun, half sun, moon, flame, diamond, cross) and the d-pad with its lower arm lit. The text is `Bahnschrift` (the font of the menu and the track) and a serif for the
 numerals; a text has the soft drop shadow it has always had.
 
 One trap, found because the first shades were nearly invisible: **`Mathf.SmoothStep(from, to, t)` is not the `smoothstep(e0, e1, x)` of a shader.** Unity's one interpolates between two
@@ -110,12 +110,13 @@ Unity -batchmode -projectPath unity\PryingEyes -executeMethod PryingEyes.EditorT
 
 `Editor/HudReview.cs` builds the HUD in an empty scene, puts it over a photograph of the game and photographs it (it needs graphics, so no `-nographics`; about 20 seconds; it exits by itself). The
 backgrounds are PNGs named `hotel`, `navata`, `meadow`, `sand`, `salt` and `night` in the folder of `-hudBg`; without them a flat colour is used, which is enough for the checks and not for judging contrast.
-The photographs go to `unity_logs/hud-review/` (or `-hudOut`) with `result.txt`. The states are the standard game calm, in a fight, with a banner, with the arrival on a floor and with the arrival of a boss, and the desert at noon, on salt, at dusk, at night, at the morning arrival, with the long objective of a dungeon far from the island and with the lines of the flying island;
+The photographs go to `unity_logs/hud-review/` (or `-hudOut`) with `result.txt`. The states are the standard game calm, in a fight, in the same fight with a controller, with a banner, with the arrival on a floor and with the arrival of a boss, and the desert at noon, on salt, at dusk, at night, at the morning arrival, with the long objective of a dungeon far from the island and with the lines of the flying island;
 each is checked at the sizes given for it (the salt is the brightest background there is, at noon, the worst case for the cream letters; dusk is a daylight of about 0.4). What is checked:
 
 - **The information budget** of each state: what must be on screen (three perks, three kinds of equipment) and what must not (the words of the list above, a perk with none to show, a count of nine enemies, the equipment you do not hold).
 - That **no text overflows its box**, that every piece stays **inside the screen** and inside the safe frame, and that **no two texts overlap**.
 - That the medallion is clear of the edge of the frame, that the chip shows the right glyph (flame, sun, half sun, moon), that the top left shade is on in the desert and off on the floors, and that no letter has an outline.
+- That each equipment pill names the key of the keyboard, or the button of the controller when one is in the hands, and that neither the writing nor the d-pad reaches into its symbol.
 - That the second line of the desert's objective has no colour tag, is at full strength when it changes and is gone after the hold, and that the first line then rests at half strength by night and nearly whole by day.
 - That the numeral of the round keeps clear of *PUNTI* for every round from 1 to 40, measured on the letters as drawn.
 - That the announcement and the objective read against what is behind them, on the morning sky of the desert and in a dark room: a contrast of 3 or more between the letters and the mean of the area they fill, worked out on a picture taken without any writing.

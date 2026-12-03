@@ -126,8 +126,25 @@ namespace PryingEyes.EditorTools
                 Check(tag + " the health shows its number and the ring is a third full", h.Part("Health").GetComponent<Text>().text == "31" && Mathf.Abs(h.Part("Arco").GetComponent<Image>().fillAmount - 0.31f) < 0.01f, h.Part("Health").GetComponent<Text>().text);
                 Check(tag + " the shield ring is off without shield", !h.Part("Scudo").GetComponent<Image>().enabled);
                 Check(tag + " the last three enemies are counted", h.Part("Enemies").GetComponent<Text>().text == "ultime 3 presenze", h.Part("Enemies").GetComponent<Text>().text);
+                EquipKeys(h, tag, ("Z", false), ("4", false), ("5", false));
             } },
-            new Scenario { name = "standard-banner", background = "hotel", sizes = new[] { HD }, setup = h =>
+            // the same fight with a controller in the hands: the boxes of the equipment name its buttons, not the keyboard's
+            new Scenario { name = "standard-pad", background = "navata", sizes = new[] { HD }, setup = h =>
+            {
+                PadControls.Primary.connected = PadControls.Primary.preferred = true;
+                h.SetWaveLabel("livello"); h.SetWave(3); h.SetRound(12, false);
+                h.SetBars(100f, 0f);
+                var ar = Def("ar9_malleus");
+                h.SetWeapon(ar, ar.ModeLabel(FireMode.Auto), 1, Def("p9_pieta"), ar, false, false, false);
+                h.SetAmmo(30, 90); h.SetScore(2400); h.SetEquipment(2, 1, 1);
+                h.SetPrompt("APRI LA PORTA — 750 PUNTI   [tieni X]");      // what a door of the waves says to a controller (Interact.cs)
+                Call(h, "UpdateEquipKeys");
+            }, verify = (h, tag) =>
+            {
+                try { EquipKeys(h, tag, ("RB", false), ("", true), ("▮", true)); }
+                finally { PadControls.Primary.connected = PadControls.Primary.preferred = false; }
+            } },
+            new Scenario { name = "standard-banner",background = "hotel", sizes = new[] { HD }, setup = h =>
             {
                 h.SetWaveLabel("piano"); h.SetWave(4); h.SetRound(8, false);
                 h.SetBars(100f, 0f);
@@ -277,6 +294,29 @@ namespace PryingEyes.EditorTools
             float gap = Glyphs(h, title).yMin - Glyphs(h, line).yMax;
             title.text = keptTitle; line.text = keptLine; Canvas.ForceUpdateCanvases();
             Check(tag + " the title keeps clear of the line under it, descenders and all (" + gap.ToString("F1") + " units)", gap >= 4f);
+        }
+
+        /// <summary>The key on each box of the equipment (holy water, carillon, mine): the written one, wide enough for its own room, and the d-pad drawn where the button is its lower arm.
+        /// Neither reaches into the symbol of the box, nor into the other.</summary>
+        static void EquipKeys(HUD h, string tag, params (string text, bool cross)[] expected)
+        {
+            string[] boxes = { "EqAcquasanta", "EqCarillon", "EqMina" };
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                if (!On(h, boxes[i])) continue;
+                var (text, cross) = expected[i];
+                var key = h.Part(boxes[i] + "/Tasto").GetComponent<Text>();
+                bool drawn = On(h, boxes[i] + "/Croce");
+                float room = key.rectTransform.rect.width, wide = key.preferredWidth;
+                Check(tag + " " + boxes[i] + " names '" + (cross ? "d-pad down " : "") + text + "'", key.text == text && drawn == cross
+                    && (text.Length == 0 || wide > 3f && wide <= room + 0.5f && Glyphs(h, key).width > 3f), "'" + key.text + "', " + wide.ToString("F1") + " of " + room.ToString("F0") + ", d-pad " + drawn);
+                var symbol = ScreenRect((RectTransform)h.Part(boxes[i] + "/Icona"), view);
+                var parts = new List<Rect>();
+                if (text.Length > 0) parts.Add(ScreenRect(key.rectTransform, view));
+                if (drawn) parts.Add(ScreenRect((RectTransform)h.Part(boxes[i] + "/Croce"), view));
+                bool clear = parts.TrueForAll(r => r.xMax <= symbol.xMin + 0.0001f) && (parts.Count < 2 || parts[1].xMax <= parts[0].xMin + 0.0001f);
+                Check(tag + " " + boxes[i] + " keeps its key off the symbol", clear);
+            }
         }
 
         static GameObject fakeBoss;

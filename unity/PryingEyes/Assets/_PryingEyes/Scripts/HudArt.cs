@@ -13,6 +13,7 @@ namespace PryingEyes
     /// <item><see cref="PlateFill"/> and <see cref="PlateEdge"/>: a rounded plate in two layers (the fill, and its thin edge), both nine-sliced.</item>
     /// <item><see cref="Rule"/>: a hairline that fades at both ends, with a small diamond at its middle (under a title).</item>
     /// <item><see cref="Icon"/>: the small glyphs (holy water, bell, mine, sun, moon, dawn, flame, diamond).</item>
+    /// <item><see cref="PadDown"/>: the d-pad with its lower arm lit, the controller button of the carillon and of the mine.</item>
     /// </list></summary>
     public static class HudArt
     {
@@ -314,6 +315,16 @@ namespace PryingEyes
             {
                 var p = new Vector2((x + 0.5f) / GlyphN * 2f - 1f, (y + 0.5f) / GlyphN * 2f - 1f);
                 return C(1f, 1f, 1f, Cov(Shape(g, p) * GlyphN * 0.5f));
+            });
+
+        /// <summary>The d-pad of a controller with its lower arm lit: the cross faint, the arm to press in full. White, 64 x 64, as the glyphs.</summary>
+        public static Sprite PadDown() =>
+            Make("PadDown", GlyphN, GlyphN, (x, y) =>
+            {
+                var p = new Vector2((x + 0.5f) / GlyphN * 2f - 1f, (y + 0.5f) / GlyphN * 2f - 1f);
+                float cross = U(Box(p, 0f, 0f, 0.94f, 0.33f, 0.10f), Box(p, 0f, 0f, 0.33f, 0.94f, 0.10f));
+                float arm = Mathf.Max(cross, p.y + 0.31f);                    // what of the cross is under its middle
+                return C(1f, 1f, 1f, Mathf.Max(0.40f * Cov(cross * GlyphN * 0.5f), Cov(arm * GlyphN * 0.5f)));
             });
 
         /// <summary>A plain white square (bars, ticks, fills).</summary>

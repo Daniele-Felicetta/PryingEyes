@@ -435,6 +435,7 @@ namespace PryingEyes
             UpdatePuntiUI(dt);
             UpdatePerksUI(dt);
             UpdateMagicUI(dt);
+            UpdateEquipKeys();
             UpdateCoopUI();
             UpdateBossUI(dt);
             UpdateMedalUI(dt);

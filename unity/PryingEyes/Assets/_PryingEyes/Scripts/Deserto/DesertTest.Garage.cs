@@ -427,9 +427,21 @@ namespace PryingEyes.Deserto
             Debug.Log($"[PryingEyes] desertotest menu: le impostazioni di chi gioca, da rimettere alla fine: campo visivo {fov0}, movimenti {motion0}, mouse {sens0}, controller {pad0}, asse Y mouse {invM0}, asse Y controller {invP0}, terza persona {tp0}");
             try
             {
-                int d = fov0 < ViewField.MaxVertical ? 1 : -1;
+                float fovEnd = GameSettings.FovSliderMax, shown0 = Mathf.Min(fov0, fovEnd);       // on a very wide window the slider ends before the setting does
+                int d = shown0 < fovEnd - 0.01f ? 1 : -1;
                 camPage.Tick(hud, new HUD.HubInput { nx = d }, 0.016f);
-                Check("camera: sinistra e destra cambiano il campo visivo di un grado", Mathf.Abs(GameSettings.Fov - (fov0 + d)) < 0.01f, $"{fov0} -> {GameSettings.Fov}");
+                float moved = (GameSettings.Fov - shown0) * d;
+                Check("camera: sinistra e destra cambiano il campo visivo di circa un grado, subito, anche quando il cursore e' in fondo", moved > 0.35f && moved < 1.65f, $"{fov0} (mostrato {shown0:F1}, fondo {fovEnd:F1}) -> {GameSettings.Fov:F1}");
+                // su un 3440x1440 il cursore finisce prima: in fondo una scelta piu' ampia resta com'e', e a sinistra si scende da li'
+                GameSettings.aspectOverride = 3440f / 1440f;
+                float wideEnd = GameSettings.FovSliderMax;
+                GameSettings.SetFov(ViewField.MaxVertical);
+                camPage.Tick(hud, new HUD.HubInput { nx = 1 }, 0.016f);
+                bool kept = Mathf.Approximately(GameSettings.Fov, ViewField.MaxVertical);
+                camPage.Tick(hud, new HUD.HubInput { nx = -1 }, 0.016f);
+                Check("camera: sul 21:9 il campo visivo finisce a " + wideEnd.ToString("F1") + " gradi: in fondo la scelta piu' ampia resta, e a sinistra si scende da li'",
+                    wideEnd < ViewField.MaxVertical - 1f && kept && GameSettings.Fov < wideEnd - 0.35f && GameSettings.Fov > wideEnd - 1.65f, $"scelta rimasta {kept}, poi {GameSettings.Fov:F1}");
+                GameSettings.aspectOverride = 0f;
                 camPage.Tick(hud, new HUD.HubInput { ny = -1 }, 0.016f);      // giu': la prospettiva
                 camPage.Tick(hud, new HUD.HubInput { ny = -1, nx = framing0.z > 3f ? -1 : 1 }, 0.016f);
                 camPage.Tick(hud, new HUD.HubInput { ny = -1, nx = framing0.y > 0.3f ? -1 : 1 }, 0.016f);
@@ -460,6 +472,7 @@ namespace PryingEyes.Deserto
             }
             finally
             {
+                GameSettings.aspectOverride = 0f;
                 GameSettings.SetFov(fov0); GameSettings.SetMotion(motion0); GameSettings.SetSensitivity(sens0); GameSettings.SetPadSensitivity(pad0);
                 GameSettings.SetInvertMouseY(invM0); GameSettings.SetInvertPadY(invP0); GameSettings.SetThirdPerson(tp0);
                 GameSettings.SetThirdShoulder(framing0.x); GameSettings.SetThirdHeight(framing0.y); GameSettings.SetThirdDistance(framing0.z);
