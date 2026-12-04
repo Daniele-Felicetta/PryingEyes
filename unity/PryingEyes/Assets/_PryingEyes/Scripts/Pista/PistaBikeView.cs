@@ -128,7 +128,7 @@ namespace PryingEyes.Pista
             else v = BikeView.Lerp(prev, cur, Mathf.Clamp01(alpha));
             shown = v;
             braking = v.braking;
-            rig.Pose(v, dt);
+            rig.Pose(v, dt, PistaDirector.I != null ? PistaDirector.I.world : null);
             var cam = Camera.main;
             Distance = cam != null ? (cam.transform.position - new Vector3(v.x, v.y, v.z)).magnitude : 0f;
             rig.Lights(braking, PistaDirector.I != null && PistaDirector.I.Dark);

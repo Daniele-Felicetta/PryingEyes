@@ -67,6 +67,23 @@ namespace PryingEyes.Pista
             while (!cond() && Time.realtimeSinceStartup - t0 < seconds) yield return null;
         }
 
+        /// <summary>Whether a bike carries its number everywhere it should, always in the plate material of its rig. On the model of Blender: the curved decals of the file (the nose of the faired bikes and the
+        /// sides of the tail), the flat plate under the tail light and, on the naked roadster, the plate on the flyscreen. On a bike drawn by code: four flat plates.</summary>
+        static bool CarriesNumbers(PistaBikeRig rig, int style)
+        {
+            var decals = rig.body.Find(PistaBikeModel.NumberDecalNode);
+            if (decals == null) return Plates(rig.body.Find("Targhe"), rig.plate, 4);
+            var mesh = decals.GetComponent<MeshFilter>(); var paint = decals.GetComponent<MeshRenderer>();
+            bool curved = mesh != null && mesh.sharedMesh != null && mesh.sharedMesh.vertexCount > 0 && paint != null && Array.TrueForAll(paint.sharedMaterials, m => m == rig.plate);
+            return curved && Plates(rig.body.Find("Targhe"), rig.plate, 1) && (style != 2 || Plates(rig.steer.Find("Targa anteriore/Targa"), rig.plate, 1));
+        }
+
+        static bool Plates(Transform part, Material plate, int count)
+        {
+            var mesh = part != null ? part.GetComponent<MeshFilter>() : null; var paint = part != null ? part.GetComponent<MeshRenderer>() : null;
+            return mesh != null && mesh.sharedMesh != null && mesh.sharedMesh.vertexCount == count * 4 && paint != null && paint.sharedMaterial == plate;      // a plate is a quad
+        }
+
         // ------------------------------------------------------------------ the sequence
         protected override IEnumerator Run()
         {
@@ -91,15 +108,13 @@ namespace PryingEyes.Pista
             int plateOk = 0; string plateBad = "";
             foreach (var pv in d.views)
             {
-                var plateT = pv != null && pv.rig != null && pv.rig.body != null ? pv.rig.body.Find("Targhe") : null;
-                var plateF = plateT != null ? plateT.GetComponent<MeshFilter>() : null;
-                bool four = plateF != null && plateF.sharedMesh != null && plateF.sharedMesh.vertexCount == 16;                 // four plates of four corners
+                bool placed = pv != null && pv.racer != null && pv.rig != null && pv.rig.body != null && CarriesNumbers(pv.rig, Bikes.Get(pv.racer.bikeIndex).meshStyle);
                 bool picture = pv != null && pv.livery != null && pv.livery.number > 0 && pv.rig != null && pv.rig.plateTex != null && ReferenceEquals(pv.rig.plateTex, PistaPlates.Picture(pv.livery.number, pv.livery.main))
                     && pv.rig.plateTex.name == "PistaTarga" + pv.livery.number;
-                if (four && picture) plateOk++;
-                else plateBad += (pv != null && pv.racer != null ? "livrea " + pv.racer.skin : "?") + (four ? "" : " (senza le quattro targhe)") + (picture ? "" : " (senza la sua immagine)") + "; ";
+                if (placed && picture) plateOk++;
+                else plateBad += (pv != null && pv.racer != null ? "livrea " + pv.racer.skin : "?") + (placed ? "" : " (senza le sue targhe)") + (picture ? "" : " (senza la sua immagine)") + "; ";
             }
-            Check("ogni moto in scena porta le quattro targhe con l'immagine del numero della sua livrea", plateOk == d.views.Count && plateOk > 0, plateOk + " moto su " + d.views.Count + (plateBad.Length > 0 ? ", senza: " + plateBad : ""));
+            Check("ogni moto in scena porta targhe e numeri con l'immagine del numero della sua livrea", plateOk == d.views.Count && plateOk > 0, plateOk + " moto su " + d.views.Count + (plateBad.Length > 0 ? ", senza: " + plateBad : ""));
             var plA = PistaPlates.Picture(46, Color.red); var plB = PistaPlates.Picture(46, Color.red); var plC = PistaPlates.Picture(93, Color.red);
             int ink46 = PistaPlates.InkTexels(46), ink93 = PistaPlates.InkTexels(93), ink0 = PistaPlates.InkTexels(0), ink7 = PistaPlates.InkTexels(7);
             Check("le targhe: ogni numero ha la sua immagine (la stessa per lo stesso numero) con le cifre, e la targa senza numero e' vuota", ReferenceEquals(plA, plB) && !ReferenceEquals(plA, plC) && ink46 > 500 && ink93 > 500 && ink7 > 100 && ink7 < ink46 && ink0 == 0 && plA.width == PistaPlates.W && plA.height == PistaPlates.H,
@@ -1058,6 +1073,9 @@ namespace PryingEyes.Pista
         {
             var d = Dir;
             var cam = d.cam.cam;
+            var bike = d.views[d.race.racers.IndexOf(d.me)];
+            bool roadster = Bikes.Get(d.me.bikeIndex).meshStyle == 2;
+            var needle = (roadster ? bike.rig.steer : bike.rig.body).Find("needle");
             const int W = 1920, H = 1080;
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { name = "pistaperf" };
             var px = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -1067,9 +1085,37 @@ namespace PryingEyes.Pista
             report.AppendLine($"== pista perf {DateTime.Now:yyyy-MM-dd HH:mm}: '{d.circuit.name}', {d.circuit.length:F0} m, {d.race.racers.Count} piloti, {W}x{H}");
             phase = "perf: griglia";
             yield return PerfWindow("griglia", () => d.race.phase == RacePhase.Grid || d.race.phase == RacePhase.Countdown, 3f, cam, rt, px, report);
+            float initialRpm = bike.shown.rpm;
+            var initialNeedle = needle != null ? needle.localRotation : Quaternion.identity;
             yield return WaitFor(() => d.race.phase == RacePhase.Racing, 40f);
             phase = "perf: partenza";
             yield return PerfWindow("primi 10 s di gara", () => d.race.phase == RacePhase.Racing && d.race.time < 10f, 14f, cam, rt, px, report);
+            if (PistaBikeModel.Available(Bikes.Get(d.me.bikeIndex).meshStyle))
+            {
+                var view = bike;
+                var block = new MaterialPropertyBlock();
+                var expected = new Vector2(Mathf.RoundToInt(Mathf.Abs(view.shown.speed) * 3.6f), view.shown.gear);
+                bool matches = false;
+                Vector4 reading = default;
+                foreach (var mesh in view.rig.body.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var materials = mesh.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++)
+                    {
+                        if (!materials[i].HasProperty(PistaBikeRig.DashReading)) continue;
+                        mesh.GetPropertyBlock(block, i);
+                        reading = block.GetVector(PistaBikeRig.DashReading);
+                        matches = expected.x > 0 && reading.x == expected.x && reading.y == expected.y;
+                    }
+                }
+                Check("il quadro mostra la velocita' e la marcia della moto in corsa", matches,
+                      $"{reading.x:F0} km/h, marcia {reading.y:F0} (attese {expected.x:F0}, {expected.y:F0})");
+                float measured = needle != null ? Quaternion.Angle(initialNeedle, needle.localRotation) : 0f;
+                float delta = 240f * Mathf.Abs(Mathf.Clamp01(bike.shown.rpm / 16000f) - Mathf.Clamp01(initialRpm / 16000f));
+                float expectedAngle = Mathf.Min(delta, 360f - delta);
+                Check("la lancetta del contagiri segue il regime", delta > 1f && Mathf.Abs(measured - expectedAngle) < 0.5f,
+                      $"{initialRpm:F0}–{bike.shown.rpm:F0} giri/min, {measured:F1} gradi (attesi {expectedAngle:F1})");
+            }
             phase = "perf: giro";
             yield return PerfWindow("tra i 10 e i 30 s di gara", () => d.race.phase == RacePhase.Racing && d.race.time < 30f, 24f, cam, rt, px, report);
             cam.targetTexture = prev;

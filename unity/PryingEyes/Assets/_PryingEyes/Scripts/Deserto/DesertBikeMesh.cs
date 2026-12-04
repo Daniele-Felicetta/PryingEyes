@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PryingEyes.Pista;
 using UnityEngine;
 
 namespace PryingEyes.Deserto
@@ -337,11 +338,11 @@ namespace PryingEyes.Deserto
 
             // ---- materiali condivisi (la luce di sole, a mezzogiorno, brucia i colori chiari: tinte sobrie)
             k.mPaint = Lit("Vernice", new Color(0.46f, 0.14f, 0.09f), 0.12f, 0.50f);
-            k.mFrame = Lit("Telaio", new Color(0.035f, 0.035f, 0.04f), 0.30f, 0.55f);
-            k.mMetal = Lit("Alluminio", new Color(0.40f, 0.40f, 0.42f), 0.30f, 0.50f);
-            k.mSteel = Lit("Acciaio", new Color(0.26f, 0.24f, 0.23f), 0.30f, 0.45f);
-            k.mRubber = Lit("Gomma", new Color(0.025f, 0.025f, 0.027f), 0f, 0.12f);
-            k.mSeat = Lit("Sella", new Color(0.05f, 0.044f, 0.040f), 0f, 0.30f);
+            k.mFrame = PistaTex.Detail(PistaTex.Plain("Telaio", new Color(0.064f, 0.061f, 0.058f), 0.35f, 0.45f), "CastAlloy", 0.14f, 0.00055f);
+            k.mMetal = PistaTex.Detail(PistaTex.Plain("Alluminio", new Color(0.40f, 0.40f, 0.42f), 0.43f, 0.50f), "CastAlloy", 0.14f, 0.00050f);
+            k.mSteel = PistaTex.Detail(PistaTex.Plain("Acciaio", new Color(0.33f, 0.29f, 0.25f), 0.54f, 0.65f), "BrushedAlloy", 0.24f, 0.00024f);
+            k.mRubber = PistaTex.Detail(PistaTex.Plain("Gomma", new Color(0.045f, 0.041f, 0.038f), 0.17f), "TyreGrain", 0.20f, 0.00035f);
+            k.mSeat = PistaTex.Detail(PistaTex.Plain("Sella", new Color(0.075f, 0.060f, 0.048f), 0.28f), "SeatGrain", 0.19f, 0.00065f);
             k.mPlate = Lit("Targa", new Color(0.50f, 0.48f, 0.40f), 0f, 0.30f);
             k.mCloth = Lit("Manica", new Color(0.46f, 0.41f, 0.28f), 0f, 0.15f);          // un giubbotto di tela cachi consumata; nero nella prima prova (in ombra non si distingueva dai guanti) e ancora quasi nero a 0,23 (avambracci pesanti contro la sabbia)
             k.mGlove = Lit("Guanto", new Color(0.20f, 0.12f, 0.07f), 0f, 0.35f);          // cuoio

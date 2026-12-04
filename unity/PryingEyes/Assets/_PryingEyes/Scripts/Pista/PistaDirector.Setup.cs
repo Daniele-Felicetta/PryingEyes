@@ -40,7 +40,7 @@ namespace PryingEyes.Pista
         void ApplySky()
         {
             if (sky == null) return;
-            PistaLook.Apply(PistaMode.Rain);                          // a circuit is seen from far: the haze of the desert hides the next corner, and its white sky does not suit green country (PistaLook)
+            PistaLook.Apply(sky, PistaMode.Rain);
             sky.Frozen = true;
             sky.SetHour(PistaMode.SkyHour(PistaMode.Hour), true);
             sky.ForceStorm(0f);

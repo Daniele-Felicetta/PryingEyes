@@ -13,10 +13,10 @@ Shader "PryingEyes/PistaPaint"
     // The models drawn in Blender (modelli/moto: Resources/Moto/*.fbx) have no vertex tags: the part is the material's own (_Part, from the name of the material in the FBX), and the baked occlusion of every
     // vertex is in the green of its colour (_AO = 1; the file writes the same value in the three channels, and the meshes drawn by code, which tag the red, keep the green at 1). The new rider: 20 the torso (the frame of the hips), 21 the hump, 22 a thigh, 23 a shin, 24 an upper arm, 25 a forearm (their uv.x runs round them, uv.y along
     // each part), 26 a knee slider, 27 the leather of a glove or a boot. The helmet keeps 8 (the frame of the head).
-    // Part 30 is a PLAIN part of a bike (the frame, the engine, the exhaust, the plastics, the seat): its own colour, its smoothness (_Smooth) and its metal (_Metal), no livery, no relief, no clear coat
+    // Part 30 is a plain part of a bike, with optional surface detail and no clear coat
     // (PistaTex.Plain); it is here, and not in the Lit shader, so that the baked occlusion of the model (_AO = 1) darkens the ambient light and the reflections in every crease of the bike.
-    // Part 31 is a plain part that is also a DRILLED BRAKE DISC: two staggered rows of holes cut out (clip) in the band between _R0 and _R1 metres from the axle.
-    // The shadow, depth and depth-normal passes are the Lit's (UsePass), so the bike casts, receives and feeds the ambient occlusion like everything else.
+    // Part 31 adds the circular swept finish in the brake track between _R0 and _R1 metres from the axle.
+    // The ground contact deformation is shared by the forward, shadow and depth passes.
     Properties
     {
         _BaseColor ("Colour", Color) = (0.70, 0.10, 0.10, 1)
@@ -29,12 +29,85 @@ Shader "PryingEyes/PistaPaint"
         _R0 ("Inner radius of a drilled disc (31)", Float) = 0.1
         _R1 ("Outer radius of a drilled disc (31)", Float) = 0.16
         _Part ("Part of the livery when the mesh has no tag (-1: read the vertex colour)", Float) = -1
-        _AO ("1: the red of the vertex colour is baked occlusion", Float) = 0
+        _AO ("1: vertex green is baked occlusion", Float) = 0
+        _Fairing ("1: lower fairing receives the accent paint", Float) = 0
+        [NoScaleOffset] _DetailMap ("Linear surface scan", 2D) = "gray" {}
+        _DetailScale ("Surface scan repeats per metre", Float) = 0
+        _DetailRelief ("Surface scan relief in metres", Float) = 0
+        [NoScaleOffset] _SidewallGrain ("Moulded rubber surface scan", 2D) = "gray" {}
+        [NoScaleOffset] _SidewallMarks ("Front (red) and rear (green) tyre embossing", 2D) = "black" {}
+        [NoScaleOffset] _ChainPath ("Chain centres in the swingarm frame", 2D) = "black" {}
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Lit" "IgnoreProjector" = "True" }
         LOD 300
+
+        HLSLINCLUDE
+        // Per tyre submesh, set after posing the wheel. The plane is expressed in
+        // the spinning mesh's frame so the flat spot stays fixed against the road.
+        float4 _TyreContactPlane;
+        float _TyreContactTravel;
+        float4 _BrakeHoseTravel;
+        Texture2D<float4> _ChainPath;
+        SamplerState sampler_ChainPath;
+        float4 _ChainMotion;
+
+        float2 ChainCentre(float travel)
+        {
+            return _ChainPath.SampleLevel(sampler_ChainPath, float2(travel, 0.5), 0).rg;
+        }
+
+        float2 RotateLink(float2 v, float cosine, float sine)
+        {
+            return float2(v.x * cosine - v.y * sine, v.x * sine + v.y * cosine);
+        }
+
+        void MoveChainLink(inout float3 position, inout float3 normalOS, float2 uv)
+        {
+            if (_ChainMotion.x == 0.0 || _ChainMotion.y == 0.0) return;
+            float2 rest = ChainCentre(uv.x);
+            float2 next = ChainCentre(uv.x + _ChainMotion.x);
+            if (uv.y > 0.5)
+            {
+                float2 restEnd = ChainCentre(uv.x + _ChainMotion.y);
+                float2 nextEnd = ChainCentre(uv.x + _ChainMotion.x + _ChainMotion.y);
+                float2 from = normalize(restEnd - rest);
+                float2 to = normalize(nextEnd - next);
+                float cosine = dot(from, to);
+                float sine = from.x * to.y - from.y * to.x;
+                position.yz = (next + nextEnd) * 0.5 + RotateLink(position.yz - (rest + restEnd) * 0.5, cosine, sine);
+                normalOS.yz = RotateLink(normalOS.yz, cosine, sine);
+            }
+            else
+                position.yz += next - rest;
+        }
+
+        float ContactDistance(float3 position)
+        {
+            return dot(position, _TyreContactPlane.xyz) + _TyreContactPlane.w;
+        }
+
+        float3 BikePosition(float3 position, float2 uv)
+        {
+            float lift = clamp(-ContactDistance(position), 0.0, _TyreContactTravel);
+            float3 grounded = position + lift * _TyreContactPlane.xyz;
+            if (_BrakeHoseTravel.w == 0.0) return grounded;
+            float t = saturate(uv.x);
+            float follow = 1.0 - t * t * (3.0 - 2.0 * t);
+            float bow = 4.0 * t * (1.0 - t);
+            float3 flex = follow * _BrakeHoseTravel.xyz;
+            flex.x += sign(position.x) * bow * bow * _BrakeHoseTravel.w;
+            return grounded + flex;
+        }
+
+        float3 ContactNormal(float3 position, float3 normalOS)
+        {
+            if (_TyreContactTravel <= 0.0) return normalOS;
+            float ground = 1.0 - smoothstep(-0.002, 0.003, ContactDistance(position));
+            return normalize(lerp(normalOS, -_TyreContactPlane.xyz, ground));
+        }
+        ENDHLSL
 
         Pass
         {
@@ -54,6 +127,7 @@ Shader "PryingEyes/PistaPaint"
             #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -65,6 +139,13 @@ Shader "PryingEyes/PistaPaint"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_DetailMap);
+            SAMPLER(sampler_DetailMap);
+            TEXTURE2D(_SidewallGrain);
+            SAMPLER(sampler_SidewallGrain);
+            TEXTURE2D(_SidewallMarks);
+            SAMPLER(sampler_SidewallMarks);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -78,6 +159,9 @@ Shader "PryingEyes/PistaPaint"
                 float _R1;
                 float _Part;
                 float _AO;
+                float _Fairing;
+                float _DetailScale;
+                float _DetailRelief;
             CBUFFER_END
 
             struct Attributes
@@ -90,7 +174,7 @@ Shader "PryingEyes/PistaPaint"
 
             struct Varyings
             {
-                float3 positionWS : TEXCOORD1;
+                float3 positionOffsetWS : TEXCOORD1;
                 float3 normalWS   : TEXCOORD2;
                 float3 posOS      : TEXCOORD3;
                 float3 nrmOS      : TEXCOORD4;
@@ -113,8 +197,11 @@ Shader "PryingEyes/PistaPaint"
             Varyings PaintVertex(Attributes input)
             {
                 Varyings output = (Varyings)0;
-                VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
-                VertexNormalInputs normalInput = GetVertexNormalInputs(input.normalOS);
+                float3 positionOS = BikePosition(input.positionOS.xyz, input.uv);
+                float3 normalOS = ContactNormal(input.positionOS.xyz, input.normalOS);
+                MoveChainLink(positionOS, normalOS, input.uv);
+                VertexPositionInputs vertexInput = GetVertexPositionInputs(positionOS);
+                VertexNormalInputs normalInput = GetVertexNormalInputs(normalOS);
                 half3 vertexLight = VertexLighting(vertexInput.positionWS, normalInput.normalWS);
                 half fogFactor = 0;
             #if !defined(_FOG_FRAGMENT)
@@ -130,7 +217,9 @@ Shader "PryingEyes/PistaPaint"
             #else
                 output.fogFactor = fogFactor;
             #endif
-                output.positionWS = vertexInput.positionWS;
+                // Keep the offset from the object origin so that neighbouring
+                // pixels retain their separation far from the world origin.
+                output.positionOffsetWS = mul((float3x3)GetObjectToWorldMatrix(), positionOS);
             #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
                 output.shadowCoord = GetShadowCoord(vertexInput);
             #endif
@@ -174,9 +263,9 @@ Shader "PryingEyes/PistaPaint"
             }
 
             // The normal bent by a height field (Mikkelsen's bump mapping of an unparametrised surface): no tangents needed
-            float3 BumpNormal(float3 N, float3 P, float height)
+            float3 BumpNormal(float3 N, float3 positionOffsetWS, float height)
             {
-                float3 dpdx = ddx(P), dpdy = ddy(P);
+                float3 dpdx = ddx(positionOffsetWS), dpdy = ddy(positionOffsetWS);
                 float dhdx = ddx(height), dhdy = ddy(height);
                 float3 r1 = cross(dpdy, N);
                 float3 r2 = cross(N, dpdx);
@@ -187,6 +276,19 @@ Shader "PryingEyes/PistaPaint"
                 return l > 1e-12 ? v / l : N;
             }
 
+            float SurfaceScan(float3 position, float3 normal)
+            {
+                float3 p = position * _DetailScale;
+                float3 weights = abs(normal);
+                weights *= weights;
+                weights *= weights;
+                weights /= dot(weights, float3(1, 1, 1));
+                float3 scan = float3(SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, p.zy).r,
+                                     SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, p.zx).r,
+                                     SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, p.xy).r);
+                return dot(scan, weights) - 0.5;
+            }
+
             void PaintFragment(Varyings input
                 , out half4 outColor : SV_Target0
             #ifdef _WRITE_RENDERING_LAYERS
@@ -194,7 +296,7 @@ Shader "PryingEyes/PistaPaint"
             #endif
             )
             {
-                float3 P = input.positionWS;
+                float3 P = input.positionOffsetWS + TransformObjectToWorld(float3(0, 0, 0));
                 float3 N = normalize(input.normalWS);
                 float3 V = GetWorldSpaceNormalizeViewDir(P);
                 float3 O = input.posOS;
@@ -212,14 +314,50 @@ Shader "PryingEyes/PistaPaint"
 
                 bool isPaint = part <= 1;
                 bool isLeather = (part >= 2 && part <= 7 && part != 5) || (part >= 20 && part <= 25) || part == 27;
-                bool isRubber = part == 9;
+                bool moulded = part == 35;
+                bool isRubber = part == 9 || moulded;
 
                 // ---- the fine relief: the orange peel of the lacquer, the grain of the leather, the pores of the rubber. It fades out when its wavelength gets down to a pixel (far away, or a small picture), where it would only shimmer
-                float freq = isLeather ? 230.0 : (isPaint ? 85.0 : (isRubber ? 150.0 : 60.0));
+                float freq = isLeather ? 230.0 : (isPaint ? 125.0 : (isRubber ? 150.0 : 60.0));
                 float relief = saturate(1.0 - aa * freq);
                 float hh = VNoise3(O * freq) * 0.65 + VNoise3(O * freq * 2.3 + 7.1) * 0.35;
-                float amp = (part >= 30 ? 0.0 : (isLeather ? 0.0008 : (isPaint ? 0.00024 : (isRubber ? 0.0004 : 0.00018)))) * relief;
-                float3 Nb = BumpNormal(N, P, hh * amp);
+                float amp = (part >= 30 ? 0.0 : (isLeather ? 0.0008 : (isPaint ? 0.000085 : (isRubber ? 0.0004 : 0.00018)))) * relief;
+                float scan = 0.0;
+                if (_DetailScale > 0.0)
+                    scan = part == 34 ? SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, tuv * _DetailScale).r - 0.5
+                                      : SurfaceScan(O, NO);
+
+                // Wrap the alternating shoulder grooves around the axle. Fade before subpixel grooves alias at speed.
+                float tread = 0.0;
+                float sidewall = 0.0;
+                float tyreStamp = 0.0;
+                float scanRelief = scan * _DetailRelief;
+                if (isRubber)
+                {
+                    float radius = length(O.yz);
+                    float turn = atan2(O.z, O.y) * 0.15915494;
+                    float x = abs(O.x);
+                    float shoulder = smoothstep(0.010, 0.025, x) * smoothstep(0.268, 0.302, radius);
+                    float angle = turn * 20.0 + step(0.0, O.x) * 0.5;
+                    float groove = (frac(angle - x * (13.0 + x * 65.0)) - 0.5) * 0.095;
+                    tread = moulded ? saturate(tuv.x) : Band(groove, 0.0025, aa) * shoulder * (1.0 - smoothstep(0.003, 0.012, aa));
+                    float side = smoothstep(0.44, 0.85, abs(NO.x));
+                    if (moulded)
+                    {
+                        float shoulderFalloff = 1.0 - smoothstep(0.271, 0.293, radius);
+                        float sideGrain = SAMPLE_TEXTURE2D(_SidewallGrain, sampler_SidewallGrain, O.yz / 0.09).r - 0.5;
+                        scanRelief = lerp(scanRelief, sideGrain * 0.00046, side * shoulderFalloff);
+                        float2 face = float2(O.z * (O.x < 0.0 ? -1.0 : 1.0), O.y);
+                        float2 stamps = SAMPLE_TEXTURE2D(_SidewallMarks, sampler_SidewallMarks, face / 0.62 + 0.5).rg;
+                        tyreStamp = lerp(stamps.r, stamps.g, step(0.068, x)) * side
+                                  * (1.0 - smoothstep(0.0015, 0.005, aa));
+                        sidewall = side * (Band(radius - 0.233, 0.0007, aa) + Band(radius - 0.274, 0.0005, aa));
+                    }
+                    else
+                        sidewall = side * (Band(radius - 0.251, 0.0007, aa) + Band(radius - 0.255, 0.0005, aa));
+                }
+                float3 Nb = BumpNormal(N, input.positionOffsetWS, hh * amp + scanRelief - (moulded ? 0.0 : tread * 0.0008)
+                                       + sidewall * 0.00025 + tyreStamp * 0.00050);
 
                 float3 baseC = _BaseColor.rgb;
                 float3 accC = _AccentColor.rgb;
@@ -227,7 +365,7 @@ Shader "PryingEyes/PistaPaint"
                 float dark = 0.0;           // seams and gaps: how much darker it is
                 float coat = _Coat;
                 float smo = _Smooth;
-                float coatSmo = 0.97;
+                float coatSmo = isPaint ? 0.85 : 0.91;
                 float metal = 0.0;
                 float flake = 0.0;
 
@@ -258,6 +396,21 @@ Shader "PryingEyes/PistaPaint"
                             acc = max(Side(O.z - 0.62, aa), Side(-0.80 - O.z, aa));
                             acc = max(acc, max(Band(O.z - 0.55, 0.008, aa), Band(O.z + 0.74, 0.008, aa)));
                         }
+                        if (_Fairing > 0.0)
+                        {
+                            // Two-tone lower fairing, following the joint from the belly to the nose.
+                            // Piecewise linear sections match LOWER_SEAM in modelli/moto/bike.py.
+                            float joint = 0.477
+                                + 0.018 * saturate((O.z - 0.066) / 0.094)
+                                + 0.040 * saturate((O.z - 0.160) / 0.140)
+                                + 0.065 * saturate((O.z - 0.300) / 0.120)
+                                + 0.062 * saturate((O.z - 0.420) / 0.100)
+                                + 0.028 * saturate((O.z - 0.520) / 0.080)
+                                + 0.043 * saturate((O.z - 0.600) / 0.130)
+                                + 0.028 * saturate((O.z - 0.730) / 0.089);
+                            float lower = Side(joint - O.y, aa) * smoothstep(-0.25, -0.15, O.z);
+                            acc = lerp(acc, 0.88, lower);
+                        }
                         // the joints between the panels of the bike drawn by code: the nose cone, the lower edge of the fairing, the tail (the bike of the model has its own shapes)
                         if (_Part < 0.0)
                         {
@@ -265,11 +418,13 @@ Shader "PryingEyes/PistaPaint"
                             dark = max(dark, Band(O.y - 0.70, 0.0035, aa) * smoothstep(0.02, 0.12, O.z) * (1.0 - smoothstep(0.52, 0.60, O.z)));
                             dark = max(dark, Band(O.z + 0.62, 0.003, aa) * step(O.z, -0.30));
                         }
-                        // metallic flake: a few cells of a fine lattice catch the sun at their own angle
-                        float3 fr = H33(floor(O * 380.0));
-                        flake = step(0.88, fr.x) * _Flake * saturate(1.0 - aa * 380.0 * 0.9);
+                        // Broad reflections retain the base metal when individual pigment grains cannot be resolved.
+                        const float grainsPerMetre = 1150.0;
+                        float3 fr = H33(floor(O * grainsPerMetre));
+                        float resolved = 1.0 - smoothstep(0.20, 0.78, aa * grainsPerMetre);
+                        flake = step(0.90, fr.x) * _Flake * resolved * 0.24;
                         float3 fn = normalize(fr - 0.5 + 1e-4);
-                        Nb = normalize(Nb + (fn - dot(fn, Nb) * Nb) * flake * 0.55);
+                        Nb = normalize(Nb + (fn - dot(fn, Nb) * Nb) * flake * 0.35);
                         metal = _Flake * 0.45;
                     }
                     else
@@ -308,19 +463,16 @@ Shader "PryingEyes/PistaPaint"
                     else if (pat == 3) acc = Band(tuv.y - 0.40, 0.05, aav) * (1.0 - shin);
                     else if (pat == 4) acc = Band(tuv.x - 0.75, 0.03, aau);
                 }
-                else if (part == 9)
+                else if (isRubber)
                 {
-                    // ---- a tyre: the axle runs along x. Two grooves round the tread, a pale line on each sidewall, scuffed rubber
-                    float rr = length(O.yz);
-                    float ax = abs(O.x);
-                    dark = saturate(Band(ax - 0.034, 0.0032, aa) + Band(ax - 0.060, 0.0022, aa) * 0.6);
-                    float sideW = smoothstep(0.5, 0.85, abs(NO.x));
-                    acc = Band(rr - 0.268, 0.0035, aa) * sideW * 0.35;
-                    baseC = baseC * (0.80 + 0.55 * hh);
-                    smo = 0.22;
+                    dark = (moulded ? 0.45 : 0.77) * tread;
+                    acc = (moulded ? 0.0 : 0.08) * sidewall;
+                    baseC *= (0.92 + 0.16 * hh) * (1.0 + tyreStamp * 0.14);
+                    float wear = moulded ? 1.0 - smoothstep(0.15, 0.55, tuv.y) : sidewall;
+                    smo = lerp(0.21, 0.33, wear) + tyreStamp * 0.08;
                     coat = 0.0;
                 }
-                else if (part == 30 || part == 31)
+                else if (part >= 30 && part <= 34)
                 {
                     // ---- a plain part of a model: the colour, the smoothness and the metal of the material, with the occlusion baked in its vertices (above)
                     metal = _Metal;
@@ -328,26 +480,28 @@ Shader "PryingEyes/PistaPaint"
                     coat = 0.0;
                     if (part == 31)
                     {
-                        // a brake disc (the axle along x, the disc in the plane y-z of the wheel's own frame): two staggered rows of 22 holes in the band between _R0 and _R1, cut out of the surface
-                        // (the holes show the rim and the caliper behind them; the shadow and the depth keep the whole disc, which nobody can tell at that size)
+                        // Map the horizontal grinding marks into concentric lines around the wheel axle.
                         float band = max(_R1 - _R0, 1e-4);
                         float rr = length(O.yz);
                         float t = (rr - _R0) / band;
-                        float turn = atan2(O.z, O.y) * 0.15915494;                    // one turn is 1
-                        float hole = 1.0;
-                        for (int row = 0; row < 2; row++)
-                        {
-                            float cells = 22.0;
-                            float a = frac(turn * cells + (row == 0 ? 0.0 : 0.5)) - 0.5;
-                            float dx = a * (6.2831853 * rr / cells);                  // metres along the arc
-                            float dy = (t - (row == 0 ? 0.28 : 0.72)) * band;         // metres along the radius
-                            hole = min(hole, length(float2(dx, dy)) - 0.075 * band);
-                        }
-                        clip(hole);
-                        // the track the pads sweep is a little duller and darker than the edges
+                        float wear = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, float2(0.5, saturate(t))).r;
                         float track = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.88, 1.0, t));
-                        smo = lerp(smo, smo * 0.65, track);
-                        baseC *= lerp(1.0, 0.82, track);
+                        smo = lerp(smo, lerp(0.35, 0.51, wear), track);
+                        baseC *= lerp(1.0, lerp(0.72, 0.96, wear), track);
+                    }
+                    else if (part == 32)
+                    {
+                        // Heat tint follows the drop from the exhaust ports and fades into the under-engine collector.
+                        float travel = (0.63 - O.y + max(0.0, 0.17 - O.z) * 0.27) * 2.45;
+                        float3 oxide = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, float2(saturate(travel), 0.5)).rgb;
+                        baseC = lerp(baseC, oxide, 0.66);
+                    }
+                    else if (part >= 33)
+                    {
+                        // The dyed fibres carry most of the colour; the satin resin is a separate lobe.
+                        baseC *= 1.0 + scan * 0.42;
+                        coat = 0.60;
+                        coatSmo = 0.70;
                     }
                 }
                 else if (part == 5)
@@ -454,9 +608,17 @@ Shader "PryingEyes/PistaPaint"
                 }
 
                 float3 col = lerp(baseC, accC, saturate(acc));
-                col *= 1.0 - 0.72 * saturate(dark);
+                col *= (1.0 - 0.72 * saturate(dark)) * (1.0 + scan * 0.38);
                 if (isLeather) { col *= 1.0 + (hh - 0.5) * 0.14 * relief; coatSmo = 0.60; }
-                smo = saturate(smo * (1.0 - 0.6 * saturate(dark)));
+                smo = saturate(smo * (1.0 - 0.6 * saturate(dark)) + scan * 0.16);
+                // Widen subpixel highlights on curved panels instead of sharpening a single sample.
+                float3 dnx = ddx(N), dny = ddy(N);
+                float normalVariance = min(0.12, 0.35 * (dot(dnx, dnx) + dot(dny, dny)));
+                if (isPaint || part == 33 || part == 34)
+                {
+                    smo = 1.0 - sqrt((1.0 - smo) * (1.0 - smo) + normalVariance);
+                    coatSmo = 1.0 - sqrt((1.0 - coatSmo) * (1.0 - coatSmo) + normalVariance);
+                }
 
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = col;
@@ -510,9 +672,68 @@ Shader "PryingEyes/PistaPaint"
             ENDHLSL
         }
 
-        UsePass "Universal Render Pipeline/Lit/SHADOWCASTER"
-        UsePass "Universal Render Pipeline/Lit/DEPTHONLY"
-        UsePass "Universal Render Pipeline/Lit/DEPTHNORMALS"
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex ContactShadowVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            Varyings ContactShadowVertex(Attributes input)
+            {
+                input.normalOS = ContactNormal(input.positionOS.xyz, input.normalOS);
+                input.positionOS.xyz = BikePosition(input.positionOS.xyz, input.texcoord);
+                MoveChainLink(input.positionOS.xyz, input.normalOS, input.texcoord);
+                return ShadowPassVertex(input);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex ContactDepthVertex
+            #pragma fragment DepthOnlyFragment
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            Varyings ContactDepthVertex(Attributes input)
+            {
+                input.position.xyz = BikePosition(input.position.xyz, input.texcoord);
+                float3 unusedNormal = float3(1, 0, 0);
+                MoveChainLink(input.position.xyz, unusedNormal, input.texcoord);
+                return DepthOnlyVertex(input);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex ContactDepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+            Varyings ContactDepthNormalsVertex(Attributes input)
+            {
+                input.normal = ContactNormal(input.positionOS.xyz, input.normal);
+                input.positionOS.xyz = BikePosition(input.positionOS.xyz, input.texcoord);
+                MoveChainLink(input.positionOS.xyz, input.normal, input.texcoord);
+                return DepthNormalsVertex(input);
+            }
+            ENDHLSL
+        }
     }
     FallBack "Universal Render Pipeline/Lit"
 }

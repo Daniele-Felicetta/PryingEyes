@@ -525,6 +525,8 @@ of the day and the weather, the places, the bosses, and the one audio listener (
 Request of 19 November 2026, the day of release 0.9.1: *a motorbike near the cathedral, to get around*. The desert is 18 km wide and 400 m of it take a walker a minute: a bike that is already there, at the foot of the stair, is
 the first way for a player to cross the sand without the long walk. It exists only in the desert.
 
+Ruggine has material detail for cast and brushed metal, saddle vinyl and scuffed rubber. The nine bikes sold at Bozzo Moto use the circuit models and their finishes. The store's rotating display uses studio reflections. Outdoors, polished parts reflect a sky-and-horizon cubemap whose contribution follows the time of day and weather.
+
 **How it plays.**
 
 - A bike stands on its kickstand pointing at the open sand: one for each player (`DesertBikes`; in a split screen one for each seat; in co-op the one of the player's own slot). Until 0.10.2 it stood at the foot of the

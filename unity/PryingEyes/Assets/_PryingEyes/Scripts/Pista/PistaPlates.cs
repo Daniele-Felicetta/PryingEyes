@@ -3,13 +3,14 @@ using UnityEngine;
 
 namespace PryingEyes.Pista
 {
-    /// <summary>The race numbers on the plates of the bikes: a small picture for every number (a white plate with a border in the colour of the livery and the number in black, a five by seven letter table
-    /// drawn large and then rounded off by a blur and a soft threshold so that the corners are not squares), made on demand on the main thread (128 by 80 texels: nothing to wait for) and kept for the rest of
-    /// the run, shared by every bike. A bike with the number 0 has a blank plate.</summary>
+    /// <summary>Race numbers rendered from antialiased glyph masks onto ivory plates with borders tinted by the livery.
+    /// Each generated texture is shared by the bikes that wear the same plate. A number of zero leaves the plate blank.</summary>
     public static class PistaPlates
     {
-        public const int W = 128, H = 80;
+        public const int W = 256, H = 160;
+        const int GlyphSize = 96;
         static readonly Dictionary<long, Texture2D> cache = new Dictionary<long, Texture2D>();
+        static byte[] glyphs;
 
         // the digits 0 to 9, seven rows of five bits (the top row first, the leftmost column the highest bit)
         static readonly byte[][] Digit =
@@ -40,14 +41,48 @@ namespace PryingEyes.Pista
             return n;
         }
 
-        /// <summary>The number of a plate as ink, 0 to 1 over 128 by 80 texels: the five by seven digits, then rounded by two blurs.</summary>
+        /// <summary>The number of a plate as ink coverage from 0 to 1. The source masks are fixed-size grayscale cells in digit order.</summary>
         static float[] Mask(int number)
+        {
+            glyphs ??= Resources.Load<TextAsset>("Moto/RaceNumberMasks")?.bytes ?? System.Array.Empty<byte>();
+            if (glyphs.Length != 10 * GlyphSize * GlyphSize) return FallbackMask(number);
+
+            var mask = new float[W * H];
+            if (number <= 0) return mask;
+            string value = number.ToString();
+            int pitch = Mathf.Min(109, (W - 20) / value.Length);
+            int left = (W - pitch * value.Length) / 2;
+            int bottom = (H - pitch) / 2;
+            for (int digit = 0; digit < value.Length; digit++)
+            {
+                int start = (value[digit] - '0') * GlyphSize * GlyphSize;
+                for (int y = 0; y < pitch; y++)
+                {
+                    float sampleY = y * (GlyphSize - 1f) / pitch;
+                    int row = (int)sampleY;
+                    int lower = start + row * GlyphSize;
+                    int upper = lower + GlyphSize;
+                    int dest = (bottom + y) * W + left + digit * pitch;
+                    for (int x = 0; x < pitch; x++)
+                    {
+                        float sampleX = x * (GlyphSize - 1f) / pitch;
+                        int col = (int)sampleX;
+                        float a = Mathf.Lerp(glyphs[lower + col], glyphs[lower + col + 1], sampleX - col);
+                        float b = Mathf.Lerp(glyphs[upper + col], glyphs[upper + col + 1], sampleX - col);
+                        mask[dest + x] = Mathf.Lerp(a, b, sampleY - row) / 255f;
+                    }
+                }
+            }
+            return mask;
+        }
+
+        static float[] FallbackMask(int number)
         {
             var mask = new float[W * H];
             string s = number > 0 ? number.ToString() : "";
             if (s.Length > 0)
             {
-                int scale = s.Length >= 3 ? 6 : 9;                                   // texels to a dot of the table (two digits fill the plate: 11 dots by 7 on 128 by 80)
+                int scale = Mathf.Min(18, (W - 20) / (s.Length * 6 - 1));
                 int width = s.Length * 6 * scale - scale, x0 = (W - width) / 2, y0 = (H - 7 * scale) / 2;
                 for (int i = 0; i < s.Length; i++)
                 {
@@ -62,8 +97,8 @@ namespace PryingEyes.Pista
                                         if (x >= 0 && y >= 0 && x < W && y < H) mask[y * W + x] = 1f;
                                     }
                 }
-                mask = Blur(mask, 2);                                                // a box blur twice over: round corners
-                mask = Blur(mask, 2);
+                mask = Blur(mask, 4);
+                mask = Blur(mask, 4);
             }
             return mask;
         }
@@ -76,7 +111,7 @@ namespace PryingEyes.Pista
                 for (int x = 0; x < W; x++)
                 {
                     int edge = Mathf.Min(Mathf.Min(x, W - 1 - x), Mathf.Min(y, H - 1 - y));
-                    Color32 bg = edge < 5 ? border : new Color32(238, 238, 232, 255);
+                    Color32 bg = edge < 9 ? border : new Color32(238, 238, 232, 255);
                     float k = Mathf.SmoothStep(0.30f, 0.62f, mask[y * W + x]);
                     px[y * W + x] = new Color32((byte)Mathf.RoundToInt(Mathf.Lerp(bg.r, 18f, k)), (byte)Mathf.RoundToInt(Mathf.Lerp(bg.g, 18f, k)), (byte)Mathf.RoundToInt(Mathf.Lerp(bg.b, 20f, k)), 255);
                 }

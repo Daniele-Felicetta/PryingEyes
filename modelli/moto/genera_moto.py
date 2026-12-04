@@ -186,6 +186,7 @@ MOTO_VIEWS = {
     'dietro_alto': ((1.5, -3.3, 1.9), (0, -0.1, 0.70), 42),
     'dietro_basso': ((-1.6, -2.4, 0.55), (0, -0.2, 0.60), 40),
     'motore': ((2.0, 0.55, 0.40), (0, 0.15, 0.40), 42),
+    'catena': ((-1.55, -0.99, 0.53), (-0.12, -0.48, 0.37), 49),
     'testa': ((0.95, 1.9, 1.35), (0, 0.45, 0.88), 40),
 }
 
@@ -194,18 +195,20 @@ def stage_moto():
     """A bike with the rider on it (the rider as the game poses it, at rest), photographs -> render/moto<style>_*.png."""
     import bike
     style = int(ARGS[1]) if len(ARGS) > 1 and ARGS[1].isdigit() else 0
-    which = [a for a in ARGS[2:]] or list(MOTO_VIEWS)
+    solo = '--solo' in ARGS[2:]
+    which = [a for a in ARGS[2:] if a != '--solo'] or list(MOTO_VIEWS)
     reset()
-    bike.build_bike(style, preview=True)
-    parts, J = rd.build_rider(naked=(style == 2))
-    dress(parts, rider_materials())
+    bike.build_bike(style, preview=True, plates=not solo)
+    if not solo:
+        parts, J = rd.build_rider(naked=(style == 2))
+        dress(parts, rider_materials())
     print('[info] bike triangles:', sum(tri_count(o) for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith(('helmet', 'torso', 'hump', 'arm', 'leg', 'glove', 'boot'))))
     studio_world()
-    shoot({k: MOTO_VIEWS[k] for k in which}, 'moto%d' % style)
+    shoot({k: MOTO_VIEWS[k] for k in which}, ('moto%d_solo' if solo else 'moto%d') % style)
 
 
 def stage_export_moto():
-    """The bike of this style (no rider, no plates) -> Resources/Moto/moto<style>.fbx."""
+    """The bike of this style, with blank decal meshes -> Resources/Moto/moto<style>.fbx."""
     import bike
     style = int(ARGS[1]) if len(ARGS) > 1 and ARGS[1].isdigit() else 0
     reset()
@@ -217,11 +220,12 @@ def stage_export_moto():
         ob.matrix_world = mw
     print('[info] triangles:', {ob.name: tri_count(ob) for ob in objs}, 'total', sum(tri_count(ob) for ob in objs))
     # the light that reaches every vertex of the bike at rest (the game multiplies its ambient light and its reflections with it, PistaPaint's _AO): the creases between the tank and the
-    # fairing, under the tail, round the engine. The windscreen neither occludes nor wears it: it is glass.
-    solid = [ob for ob in objs if ob.name != 'screen']
+    # fairing, under the tail, round the engine. The glass and printed decal meshes are excluded.
+    solid = [ob for ob in objs if ob.name not in ('screen', 'number_decals')]
     bake_ao(solid, samples=64, dist=0.14, strength=0.9, floor=0.10)
     save_blend(os.path.join(WORK_DIR, 'moto%d.blend' % style))
     export_fbx(os.path.join(OUT_DIR, 'moto%d.fbx' % style), objs, smooth='EDGE')
+    bike.export_chain_path(os.path.join(OUT_DIR, 'ChainPath.bytes'))
 
 
 if __name__ == '__main__':
