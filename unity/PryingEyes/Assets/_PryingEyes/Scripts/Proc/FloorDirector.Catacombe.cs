@@ -56,9 +56,11 @@ namespace PryingEyes.Proc
 
         // ------------------------------------------------------------------ la cattedrale
         /// <summary>La cattedrale (o, nel deserto, il sagrato e la sabbia attorno). 'waitFor' e' il luogo del deserto in cui si esce da un dungeon (FloorDirector.Dungeon.cs): si resta al nero
-        /// finche' il suo guscio non c'e', e la sabbia e la navmesh si aspettano nel punto 'keepAt' invece che in cima alla scalinata.</summary>
-        IEnumerator GoToHub(Fabbrica.Esito outcome, bool first, Vector3? keepAt = null, float keepYaw = 0f, string bannerHead = null, string bannerSub = null, Site waitFor = null)
+        /// finche' il suo guscio non c'e', e la sabbia e la navmesh si aspettano nel punto 'keepAt' invece che in cima alla scalinata. 'compiuta' e' l'opera appena costruita: al posto della
+        /// dissolvenza e del cartello c'e' la sua festa (Cattedrale/OperaCompiuta.cs).</summary>
+        IEnumerator GoToHub(Fabbrica.Esito outcome, bool first, Vector3? keepAt = null, float keepYaw = 0f, string bannerHead = null, string bannerSub = null, Site waitFor = null, OperaDef compiuta = null)
         {
+            bool party = compiuta != null && OperaCompiuta.Consentita;
             transitioning = true;
             gm = GameManager.I;
             SetInvulnerable(true);
@@ -156,13 +158,18 @@ namespace PryingEyes.Proc
             }
             playerRoom = cur.RoomAt(gm.player.transform.position);
             ShowHubHud();
-            if (outcome != null) Seats.ForHuds(h => h.Banner(outcome.Titolo, outcome.Riga()));
+            if (party) { }                                                              // il nome e l'effetto li dice la festa
+            else if (outcome != null) Seats.ForHuds(h => h.Banner(outcome.Titolo, outcome.Riga()));
             else if (bannerHead != null) Seats.ForHuds(h => h.Banner(bannerHead, bannerSub ?? ""));
             else Seats.ForHuds(h => h.Banner("La Cattedrale", Fabbrica.Albero.BuiltCount == 0 ? "Un rudere sopra le catacombe. Ricostruiscila con quello che trovi laggiù." : "La tua cattedrale"));
             RefreshObjective();
             Debug.Log($"[PryingEyes] cattedrale costruita in {(Time.realtimeSinceStartup - t0) * 1000f:F0} ms: {Fabbrica.Albero.BuiltCount}/{Fabbrica.Albero.All.Count} opere, {LightPool.Count} luci");
-            if (desert) yield return DesertWaitReady(waitFor != null ? keepAt : null, waitFor);         // si resta al nero finche' la sabbia sotto la scalinata (o davanti al cancello) non c'e'
+            // si resta al nero finche' la sabbia attorno a dove si e' non c'e': davanti al cancello del dungeon, dove si stava (una cattedrale che si rifa') o dove si e' appena nati. Il punto e' sempre
+            // quello del giocatore: con l'isola volante puo' essere lontanissimo dalla scalinata del primo giorno, e aspettare li' teneva lo schermo nero fino al limite dei 25 secondi
+            if (desert) yield return DesertWaitReady(keepAt, waitFor);
             if (desert && Coop.Active) Coop.OnFloorBuilt();     // cooperativa: il deserto attorno all'arrivo c'e' (l'ospitato lo dice all'ospite, l'ospite saluta chi aspettava)
+            // la festa toglie lei il velo, e si resta al sicuro finche' si guarda (CeremonyOver)
+            if (party && OperaCompiuta.Avvia(cur, compiuta) != null) { FadeAll(0f); transitioning = false; yield break; }
             for (float k = 1f; k > 0f; k -= Time.deltaTime / 0.9f) { FadeAll(k); yield return null; }
             FadeAll(0f);
             SetInvulnerable(false);
@@ -187,6 +194,7 @@ namespace PryingEyes.Proc
         public void HubBuilt(OperaDef opera)
         {
             if (!InHub) return;
+            CathedralImproved(opera);          // nel deserto vale subito, a nome di chi ha costruito
             // un'altra opera costruita mentre la cattedrale si sta gia' rifacendo (un altro giocatore, o un secondo F): e' gia' pagata e scritta nelle opere, e la pietra che si sta facendo potrebbe
             // non averla (il piano e' gia' fatto). Si ricorda e la cattedrale si rifa' ancora appena ha finito, invece di lasciarla pagata e mai costruita.
             if (hubRebuilding) { hubAgain = opera; hubAgainBy = gm.player; return; }
@@ -212,8 +220,11 @@ namespace PryingEyes.Proc
             var stay = new List<(Vector3 at, float yaw, bool cover)>();
             foreach (var one in everyone) stay.Add((one.transform.position + Vector3.up * 0.06f, one.yaw, one == pl || covered.Contains(one.transform.position - frame)));
             hubStay = stay;
+            bool party = OperaCompiuta.Consentita;
+            if (party) Seats.ForHuds(h => h.SetFadeTint(OperaCompiuta.Velo));          // un velo d'oro: sta per sorgere qualcosa, non e' il gioco che si spegne
             for (float k = 0f; k < 1f; k += Time.deltaTime / 0.5f) { FadeAll(k); yield return null; }
-            yield return GoToHub(null, false, at, yaw, opera.nome, opera.effetto);
+            yield return GoToHub(null, false, at, yaw, opera.nome, opera.Effetto(DesertMode.Active), null, opera);
+            if (party) Seats.ForHuds(h => h.SetFadeTint(Color.black));
             hubRebuilding = false;
             var again = hubAgain;
             var againBy = hubAgainBy;
@@ -240,7 +251,7 @@ namespace PryingEyes.Proc
         {
             transitioning = true;
             SetInvulnerable(true);
-            RegistroFabbrica.Aperto = false;
+            Seats.ForHuds(h => h.CloseFabbrica(false));
             Sfx.UI(SoundBank.StoneGrind, 0.6f, 0.9f);
             for (float k = 0f; k < 1f; k += Time.deltaTime / 1.0f) { FadeAll(k); yield return null; }
             FadeAll(1f);
@@ -290,6 +301,7 @@ namespace PryingEyes.Proc
             }
             revealMaps = supplies[Rifornimenti.Mappa] > 0;
             ApplyCathedralPrices();
+            if (DesertMode.Active) { FillFont(); TakeSupplies(); }          // nel deserto non c'e' una discesa che li consegni
             var bless = Benedizioni.Of(Fabbrica.Benedizione);
             if (bless != null) Debug.Log($"[PryingEyes] cattedrale: benedizione {bless.nome} ({bless.effetto})");
         }

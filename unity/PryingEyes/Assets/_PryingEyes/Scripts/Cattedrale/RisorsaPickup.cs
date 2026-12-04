@@ -176,13 +176,15 @@ namespace PryingEyes.Cattedrale
         {
             statTaken++;
             var seat = Seats.OfPlayer(by);
+            bool wanted;
             using (Seats.Enter(seat))
             {
+                wanted = Fabbrica.ServeAlProgetto(loot);          // prima di metterlo via: dopo non mancherebbe piu'
                 if (spoglie) Fabbrica.SpoglieRiprese(); else Fabbrica.Raccogli(loot);
             }
             var def = Risorse.Of(Main());
             var col = def != null ? new Color(def.r, def.g, def.b) : Color.white;
-            string text = (spoglie ? "Le tue spoglie: " : "+ ") + Risorse.Testo(loot);
+            string text = (spoglie ? "Le tue spoglie: " : "+ ") + Risorse.Testo(loot) + (wanted ? "  ·  serve al progetto" : "");
             if (seat != null && seat.hud != null) seat.hud.RisorsaFeed(text, col);
             else Seats.ForHuds(h => h.RisorsaFeed(text, col));
             Sfx.UI(SoundBank.PickCoins, def != null && def.grado >= Grado.Rara ? 0.42f : 0.22f, def != null && def.grado >= Grado.Rara ? 0.8f : 1.25f);

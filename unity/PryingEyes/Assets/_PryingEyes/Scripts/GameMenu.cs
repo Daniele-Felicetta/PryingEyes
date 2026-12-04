@@ -94,8 +94,9 @@ namespace PryingEyes
                 if (step != 0) CyclePage(step);
                 if (sFov != null && !Mathf.Approximately(sFov.maxValue, GameSettings.FovSliderMax)) SyncFovSlider();      // the window changed shape under the open settings
             }
-            // Esc e Start (di qualunque controller) aprono e chiudono la pausa; l'Esc che ha appena chiuso il grimorio o il menu di Select no
-            bool toggle = (Input.GetKeyDown(KeyCode.Escape) && !GrimoireUI.ClosedThisFrame && !HUD.HubClosedThisFrame) || TouchControls.Down(TouchControls.Action.Pause) || PadControls.PausePressed;
+            // Esc e Start (di qualunque controller) aprono e chiudono la pausa; l'Esc che ha appena chiuso il grimorio, il menu di Select o la finestra
+            // della Fabbrica (e quello che quella finestra o la festa di un'opera tengono per se') no
+            bool toggle = (Input.GetKeyDown(KeyCode.Escape) && !GrimoireUI.ClosedThisFrame && !HUD.HubClosedThisFrame && !HUD.FabbricaTieneEsc) || TouchControls.Down(TouchControls.Action.Pause) || PadControls.PausePressed;
             if (!toggle && !padBack) return;                                                                         // B torna solo indietro: in gioco e' "abbassati"
             if (settingsPanel.gameObject.activeSelf) { MenuSound.Back(); Back(); return; }
             if (leavePanel.gameObject.activeSelf) { MenuSound.Back(); Show(pausePanel); return; }

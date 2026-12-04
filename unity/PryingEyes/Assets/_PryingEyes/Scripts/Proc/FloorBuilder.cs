@@ -687,7 +687,8 @@ namespace PryingEyes.Proc
             foreach (var o in AnnexDoorsOn(plan, r, s))
                 holes.Add(new Hole { c = M(o.center) - faceStart, hw = o.width * 0.05f, o = o });
 
-            DrawFace(mb, st.wall, st.dado, st.dadoH, origin, u, facing, len, top, breaks, holes, faceStart);
+            // nella cattedrale le vetrate dei boss, il rosone e il cleristorio stanno sopra le arcate e sull'arco d'ingresso: la stessa fetta di muro ha due aperture
+            DrawFace(mb, st.wall, st.dado, st.dadoH, origin, u, facing, len, top, breaks, holes, faceStart, plan.hub);
 
             // pelle esterna lungo i tratti che danno sul vuoto
             Vector3 outward = -facing;
@@ -806,15 +807,15 @@ namespace PryingEyes.Proc
         }
 
         static void DrawFace(MeshBuilder mb, Material wall, Material dado, float dadoH, Vector3 origin, Vector3 u, Vector3 facing, float len,
-                             Func<float, float> top, float[] breaks, List<Hole> holes, float uOff)
+                             Func<float, float> top, float[] breaks, List<Hole> holes, float uOff, bool stacked = false)
         {
             if (len < 0.01f) return;
             if (dado != null)
             {
-                mb.WallFace(dado, origin, u, facing, len, 0f, x => Mathf.Min(dadoH, top(x)), holes, uOff, breaks);
-                mb.WallFace(wall, origin, u, facing, len, dadoH, top, holes, uOff, breaks);
+                mb.WallFace(dado, origin, u, facing, len, 0f, x => Mathf.Min(dadoH, top(x)), holes, uOff, breaks, stacked: stacked);
+                mb.WallFace(wall, origin, u, facing, len, dadoH, top, holes, uOff, breaks, stacked: stacked);
             }
-            else mb.WallFace(wall, origin, u, facing, len, 0f, top, holes, uOff, breaks);
+            else mb.WallFace(wall, origin, u, facing, len, 0f, top, holes, uOff, breaks, stacked: stacked);
         }
 
         /// <summary>Profilo alto del muro lungo una faccia: costante, oppure triangolo/arco sulle testate delle capriate e delle volte.</summary>

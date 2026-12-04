@@ -192,9 +192,12 @@ namespace PryingEyes.Deserto
         {
             bool first = day < 0;
             day = DesertMode.Clock.day;
+            // anche il regista rifatto uscendo da un dungeon chiede: se nel frattempo e' passata la mezzanotte, il mercato si rinnova lo stesso (FloorDirector.Bottega.cs)
+            bool fresh = Proc.FloorDirector.I != null && Proc.FloorDirector.I.DesertMarketDay(day);
             if (first) return;
             FloorAllowances.Renew();
-            Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", "Passata la mezzanotte: potenziamenti e rinascite tornano."));
+            string sub = fresh ? "Passata la mezzanotte: potenziamenti e rinascite tornano, e il mercato ha merce nuova." : "Passata la mezzanotte: potenziamenti e rinascite tornano.";
+            Seats.ForHuds(h => h.Banner($"GIORNO {day + 1}", sub));
         }
 
         // ------------------------------------------------------------------ il bordo del mondo

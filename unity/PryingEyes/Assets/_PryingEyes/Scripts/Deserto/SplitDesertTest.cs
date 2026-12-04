@@ -289,7 +289,7 @@ namespace PryingEyes.Deserto
             yield return new WaitForSeconds(0.2f);
         }
 
-        /// <summary>Il posto compra un'opera al suo cantiere con le risorse del SUO magazzino e si aspetta che la cattedrale si rifaccia.</summary>
+        /// <summary>Il posto compra un'opera al suo cantiere con le risorse del SUO magazzino (F apre la sua pianta della Fabbrica con la domanda, e la conferma) e si aspetta che la cattedrale si rifaccia.</summary>
         IEnumerator BuildAsSeat(Seat s, string id, Bundle cost)
         {
             var before = Fd.cur;
@@ -301,6 +301,11 @@ namespace PryingEyes.Deserto
             Check($"il cantiere di {id} c'e' e dice al {who} che puo' costruire", prompt != null && prompt.StartsWith("COSTRUISCI"), site == null ? "nessun cantiere" : prompt ?? "senza scritta");
             if (site == null) yield break;
             yield return UseAsSeat(s, site, $"cantiere di {id} ({who})");
+            bool asked = s.hud != null && s.hud.FabbricaIsOpen && s.hud.FabbricaOpere.Asking && s.hud.FabbricaOpere.Selected == id;
+            Check($"nella meta' del {who} si apre la pianta della Fabbrica con la domanda su {id}", asked,
+                s.hud == null ? "senza HUD" : s.hud.FabbricaIsOpen ? $"opera {s.hud.FabbricaOpere.Selected}, domanda {s.hud.FabbricaOpere.Asking}" : "finestra chiusa");
+            if (!asked) yield break;
+            using (Seats.Enter(s)) s.hud.FabbricaConferma();
             yield return WaitFor(() => Fd.cur != null && Fd.cur != before && !Fd.transitioning, 60f);
             yield return new WaitForSeconds(0.3f);
         }

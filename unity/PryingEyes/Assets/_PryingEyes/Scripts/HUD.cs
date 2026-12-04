@@ -488,7 +488,13 @@ namespace PryingEyes
             reloadText.color = !reloadActive && ammoNow == 0 && reserveNow == 0 ? RoundHot : Ink;
         }
         public void SetWaveLabel(string s) { if (waveLabel != null) waveLabel.text = s?.ToUpperInvariant() ?? ""; }
-        public void SetFade(float a) { if (fadeImg != null) { fadeImg.color = new Color(0f, 0f, 0f, Mathf.Clamp01(a)); fadeImg.transform.SetAsLastSibling(); } }
+        public void SetFade(float a) { if (fadeImg != null) { var c = fadeTint; c.a = Mathf.Clamp01(a); fadeImg.color = c; fadeImg.transform.SetAsLastSibling(); } }
+        Color fadeTint = Color.black;
+        /// <summary>Il colore delle dissolvenze: nero di norma, oro quando la cattedrale si rifa' attorno a un'opera nuova (e' luce, non buio). Resta finche' non lo si rimette.</summary>
+        public void SetFadeTint(Color c) { fadeTint = new Color(c.r, c.g, c.b, 1f); }
+        /// <summary>Per le prove: quanto la dissolvenza copre adesso lo schermo (0..1) e di che colore.</summary>
+        public float ScreenCover => fadeImg != null ? fadeImg.color.a : 0f;
+        public Color ScreenCoverColor => fadeImg != null ? fadeImg.color : Color.clear;
         public void SetWave(int w) { if (waveText != null) waveText.text = Roman(w); }
         public void SetPrompt(string s) { if (promptText != null) promptText.text = s ?? ""; }
         public string CurrentPrompt => promptText != null ? promptText.text : "";

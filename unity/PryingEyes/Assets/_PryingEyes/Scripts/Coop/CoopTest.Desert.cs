@@ -439,6 +439,10 @@ namespace PryingEyes
             if (site == null) { aborted = true; yield break; }
             var before = fd.cur;
             yield return UseHubThing(site, "cantiere della fonte");
+            var h = GameManager.I.hud;
+            Check("si apre la pianta della Fabbrica con la domanda sulla fonte", h.FabbricaIsOpen && h.FabbricaOpere.Asking && h.FabbricaOpere.Selected == "fonte",
+                h.FabbricaIsOpen ? $"opera {h.FabbricaOpere.Selected}, domanda {h.FabbricaOpere.Asking}" : "finestra chiusa");
+            h.FabbricaConferma();
             Check("l'opera e' pagata e costruita nel magazzino", Fabbrica.Costruita("fonte") && Fabbrica.Banca.Get(Risorse.Ossa) == 0 && Fabbrica.Banca.Get(Risorse.Sangue) == 0, Fabbrica.Banca.Snapshot().ToString());
             yield return Until(() => fd.cur != null && fd.cur != before && !fd.transitioning, 60f);
             Check("la cattedrale di questa macchina si e' rifatta", fd.cur != null && fd.cur != before && !fd.transitioning, fd.transitioning ? "ancora in dissolvenza dopo 60 s" : fd.cur == before ? "e' ancora quella di prima" : "");

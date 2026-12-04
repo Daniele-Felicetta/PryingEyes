@@ -405,7 +405,15 @@ namespace PryingEyes.Proc
                 ShrineKit.Prim(c.props, PrimitiveType.Cylinder, "Braciere", ShrineKit.Iron, brazier + new Vector3(0f, 0.45f, 0f), new Vector3(0.9f, 0.45f, 0.9f), default, true);
                 var embers = ShrineKit.Prim(c.props, PrimitiveType.Cylinder, "Brace", ProcKit.HasMat("kit_brace") ? ProcKit.Mat("kit_brace") : ShrineKit.EmitOwn(new Color(1f, 0.4f, 0.1f), 3f), brazier + new Vector3(0f, 0.92f, 0f), new Vector3(0.78f, 0.02f, 0.78f));
                 embers.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                HubLight(c, brazier + new Vector3(0f, 1.3f, 0f), new Color(1f, 0.48f, 0.18f), 4.5f, 7f, true);
+                var grana = new System.Random(77);
+                for (int i = 0; i < 22; i++)
+                {
+                    // i carboni sopra la brace, a spirale: fra uno e l'altro si vede il rosso (il disco liscio, da solo, si leggeva bianco)
+                    float giro = i * 2.4f, raggio = 0.35f * Mathf.Sqrt((i + 0.5f) / 22f), lato = 0.075f + 0.055f * (float)grana.NextDouble();
+                    ShrineKit.Prim(c.props, PrimitiveType.Cube, "Carbone", ShrineKit.Iron, brazier + new Vector3(Mathf.Cos(giro) * raggio, 0.945f, Mathf.Sin(giro) * raggio),
+                        new Vector3(lato, lato * 0.55f, lato * 0.8f), new Vector3((float)grana.NextDouble() * 30f, (float)grana.NextDouble() * 180f, (float)grana.NextDouble() * 30f));
+                }
+                HubLight(c, brazier + new Vector3(0f, 1.75f, 0f), new Color(1f, 0.48f, 0.18f), 4.5f, 7f, true);     // alta sulla brace: da vicino la sbiancava
             }
             else if (sac) HubSite(c, "forgia", forge + Vector3.left * 0.4f, Vector3.left, 1.6f);
             var tesoro = new Vector3(c.ix0 + 1.4f, 0f, c.iz0 + 1.4f);
