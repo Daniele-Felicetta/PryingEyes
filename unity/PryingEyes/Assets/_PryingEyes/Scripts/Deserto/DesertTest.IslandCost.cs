@@ -10,7 +10,7 @@ namespace PryingEyes.Deserto
 {
     /// <summary>-desertonly isolacosti (with graphics, hidden window): what a frame of the flying island costs at 1920x1080 (<c>RenderMs</c>: the camera drawn by hand, the median of nine) from the
     /// places a player stands, by day and by night, with a full hangar and a full crew. At each place it also switches off, one at a time, what the island adds (its lamps, the men, the ropes, the
-    /// rock and what hangs from it, the cathedral), so that the line says where the milliseconds go. Above 33 ms a place is a problem.</summary>
+    /// rock and what hangs from it, the things on it and round it, the cathedral), so that the line says where the milliseconds go. Above 33 ms a place is a problem.</summary>
     public sealed partial class DesertTest
     {
         IEnumerator IslandCosts()
@@ -42,9 +42,9 @@ namespace PryingEyes.Deserto
 
             yield return Place("sul sagrato verso la cattedrale (giorno)", OnIsland(DesertIsland.SpawnX, DesertIsland.SpawnZ), L(23.5f, 6f, 30f), 10f);
             yield return Place("sul piazzale verso la corda (giorno)", OnIsland(23.5f, -12f), L(18f, -40f, -90f), 10f);
-            yield return Place("davanti all'hangar pieno (giorno)", OnIsland(47.8f, 3f), L(58f, 1.4f, 18f), 10f);
+            yield return Place("davanti all'hangar pieno (giorno)", OnIsland(47.8f, 1.5f), L(59f, 1.4f, 11f), 10f);
             yield return Place("sul sagrato (notte)", OnIsland(DesertIsland.SpawnX, DesertIsland.SpawnZ), L(23.5f, 6f, 30f), 23f);
-            yield return Place("davanti all'hangar pieno (notte)", OnIsland(47.8f, 3f), L(58f, 1.4f, 18f), 23f);
+            yield return Place("davanti all'hangar pieno (notte)", OnIsland(47.8f, 1.5f), L(59f, 1.4f, 11f), 23f);
             yield return Place("dalla sabbia sotto l'isola (giorno)", Sand(p.x + 100f, p.z + 30f), L(30f, -30f, 35f), 10f);
             yield return Place("dalla sabbia sotto l'isola (notte)", Sand(p.x + 100f, p.z + 30f), L(30f, -30f, 35f), 23f);
             yield return Place("dalla sabbia a 150 m (notte)", Sand(p.x + 20f, p.z - 190f), L(23.5f, -6f, 20f), 23f);
@@ -69,10 +69,16 @@ namespace PryingEyes.Deserto
             ropes.AddRange(isl.GetComponentsInChildren<LineRenderer>(false));
             if (crewRoot != null) ropes.AddRange(crewRoot.GetComponentsInChildren<LineRenderer>(false));
             var rock = new List<Renderer>();
-            foreach (var name in new[] { "Roccia", "Radici", "Catene e lanterne", "Vetri delle lanterne" })
+            foreach (var name in new[] { "Roccia", "Cornicioni", "Contrafforti", "Radici", "Catene e lanterne", "Vetri delle lanterne" })
             {
                 var t = isl.transform.Find(name);
                 if (t != null && t.TryGetComponent<Renderer>(out var r)) rock.Add(r);
+            }
+            var scenery = new List<Renderer>();
+            foreach (var name in new[] { "Pianoro", "Pianoro (arredi)", "Rocce sospese", "Sabbia che cola" })
+            {
+                var t = isl.transform.Find(name);
+                if (t != null) foreach (var r in t.GetComponentsInChildren<Renderer>(false)) if (r.enabled) scenery.Add(r);
             }
             var hubRenderers = new List<Renderer>();
             if (isl.Hub != null && isl.Hub.root != null) foreach (var r in isl.Hub.root.GetComponentsInChildren<Renderer>(false)) if (r.enabled) hubRenderers.Add(r);
@@ -85,6 +91,7 @@ namespace PryingEyes.Deserto
                 ("gli uomini", () => { if (crewRoot != null) crewRoot.gameObject.SetActive(false); }, () => { if (crewRoot != null) crewRoot.gameObject.SetActive(true); }),
                 ("le funi", () => { foreach (var l in ropes) if (l != null) l.enabled = false; }, () => { foreach (var l in ropes) if (l != null) l.enabled = true; }),
                 ("la roccia", () => { foreach (var r in rock) if (r != null) r.enabled = false; }, () => { foreach (var r in rock) if (r != null) r.enabled = true; }),
+                ("il paesaggio", () => { foreach (var r in scenery) if (r != null) r.enabled = false; }, () => { foreach (var r in scenery) if (r != null) r.enabled = true; }),
                 ("la cattedrale", () => { foreach (var r in hubRenderers) if (r != null) r.enabled = false; }, () => { foreach (var r in hubRenderers) if (r != null) r.enabled = true; }),
             };
             foreach (var (name, off, on) in steps)

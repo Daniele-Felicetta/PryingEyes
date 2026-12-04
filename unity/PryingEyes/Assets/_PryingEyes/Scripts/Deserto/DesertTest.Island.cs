@@ -111,16 +111,16 @@ namespace PryingEyes.Deserto
             var isl = Isl;
             Check("isola: la partita ha l'isola volante (senza -noisola)", DesertIslandBody.Active && isl != null && isl.Hub != null, isl == null ? "nessuna isola" : "senza cattedrale");
             if (isl == null || isl.Hub == null) yield break;
-            // the shader of the things of the desert got five properties for the island: for every other thing their defaults have to leave the numbers as they were.
+            // the shader of the things of the desert got properties for the island: for every other thing their defaults have to leave the numbers as they were.
             // Without a graphics device (-nographics: the Null device) a material keeps no default for what its asset does not store, and every one of them reads 0: the check is for a run with graphics.
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
                 var stoneMat = DesertScatter.PropMaterial(false);
                 var lifeMat = DesertScatter.PropMaterial(true);
                 bool Plain(Material m) => Mathf.Approximately(m.GetFloat("_DetailScale"), 1f) && m.GetFloat("_Paving") == 0f && Mathf.Approximately(m.GetFloat("_FogFloor"), 0.45f)
-                    && Mathf.Approximately(m.GetFloat("_FogMul"), 1f) && m.GetFloat("_Bounce") == 0f;
-                string Shown(Material m) => $"grana {m.GetFloat("_DetailScale"):F2}, lastricato {m.GetFloat("_Paving"):F0}, nebbia minima {m.GetFloat("_FogFloor"):F2}, moltiplicatore {m.GetFloat("_FogMul"):F2}, rimbalzo {m.GetFloat("_Bounce"):F2}";
-                Check("isola: le altre cose del deserto non sentono le proprieta' dell'isola (grana 1, lastricato 0, nebbia minima 0,45, moltiplicatore 1, rimbalzo 0)", Plain(stoneMat) && Plain(lifeMat),
+                    && Mathf.Approximately(m.GetFloat("_FogMul"), 1f) && m.GetFloat("_Bounce") == 0f && m.GetFloat("_Cliff") == 0f && m.GetFloat("_RockPhoto") == 0f && Mathf.Approximately(m.GetFloat("_Contact"), 1f) && m.GetFloat("_Ground") == 0f;
+                string Shown(Material m) => $"grana {m.GetFloat("_DetailScale"):F2}, lastricato {m.GetFloat("_Paving"):F0}, nebbia minima {m.GetFloat("_FogFloor"):F2}, moltiplicatore {m.GetFloat("_FogMul"):F2}, rimbalzo {m.GetFloat("_Bounce"):F2}, contatto {m.GetFloat("_Contact"):F2}";
+                Check("isola: le altre cose del deserto non sentono le proprieta' dell'isola (grana 1, lastricato 0, nebbia minima 0,45, moltiplicatore 1, rimbalzo 0, ne' strati ne' foto di pietra, ombra di contatto intera)", Plain(stoneMat) && Plain(lifeMat),
                     $"sassi: {Shown(stoneMat)}; cose che si muovono: {Shown(lifeMat)}");
                 Destroy(stoneMat); Destroy(lifeMat);
             }

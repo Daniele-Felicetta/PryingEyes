@@ -59,9 +59,10 @@ namespace PryingEyes.Deserto
             var halt = DesertIslandBody.HaltPosition;
             yield return View("07_leva", Deck(halt.x - 1f, halt.z + 4f), L(halt.x, 1.2f, halt.z));
             yield return View("08_molo_giu", Deck(DesertIsland.JettyX, DesertIsland.JettyEndZ + 1.3f), L(DesertIsland.JettyX, -100f, DesertIsland.PlateauZ0 - 160f));
-            yield return View("09_hangar_da_ovest", Deck(47.8f, 3f), L(58f, 1.4f, 18f));
-            yield return View("10_hangar_dentro", Deck(51.2f, 12.5f), L(55f, 0.9f, 19f));
-            yield return View("11_hangar_da_sud", Deck(55f, -4f), L(54f, 2.2f, 8f));
+            yield return View("09_hangar_da_ovest", Deck(47.8f, 1.5f), L(59f, 1.4f, 11f));
+            yield return View("10_hangar_dentro", Deck(51.3f, 8.5f), L(60f, 0.9f, 10.5f));
+            yield return View("11_hangar_da_sud", Deck(58.3f, -1f), L(58.3f, 1.8f, 10f));
+            yield return View("11a_hangar_da_vicino", Deck(56.5f, 5.2f), L(57.5f, 1.4f, 10f));
             var recall = DesertIslandBody.RecallPosition;
             yield return View("11b_campanello", Deck(recall.x - 2.4f, recall.z - 1.4f), L(recall.x, 1.0f, recall.z));
             yield return View("11c_campanello_di_notte", Deck(recall.x - 4.5f, recall.z - 3.5f), L(recall.x + 0.4f, 1.1f, recall.z + 1f), 22.5f);
@@ -75,15 +76,28 @@ namespace PryingEyes.Deserto
             var lev = DesertIslandBody.SlideLeverPosition;
             yield return View("17_scivolo_leva", Deck(lev.x - 4.2f, lev.z + 1.5f), L(lev.x, 1.1f, mz));
             yield return View("18_bordo_est", Deck(x1 - 1.4f, 30f), L(x1 + 14f, -40f, 24f));
+            yield return View("18b_bordo_sud", Deck((DesertIsland.AnchorX(5) + DesertIsland.AnchorX(7)) * 0.5f, DesertIsland.PlateauZ0 + 1.3f),
+                L((DesertIsland.AnchorX(5) + DesertIsland.AnchorX(7)) * 0.5f + 5f, -30f, DesertIsland.PlateauZ0 - 11f));
             yield return View("19_cattedrale_est", Deck(66f, 40f), L(47f, 5f, 36f));
             yield return View("20_cattedrale_nord", Deck(23.5f, 98f), L(23.5f, 6f, 60f));
             yield return View("21_cattedrale_ovest", Deck(-24f, 20f), L(2f, 5f, 36f));
+            // the old graveyard, the gardens north of the church, the torn rim and what floats and pours off it
+            yield return View("21a_cimitero", Deck(-15.5f, 18f), L(-17f, 0.8f, 40f));
+            yield return View("21b_cimitero_sera", Deck(-15.5f, 56f), L(-18f, 0.8f, 34f), 17.8f);
+            yield return View("21c_giardino_nord", Deck(-8f, 74f), L(20f, 1.2f, 92f));
+            yield return View("21d_bordo_ovest", Deck(-31f, 30f), L(-40f, -4f, 52f));
+            var falls = DesertIslandScenery.Falls(DesertMode.Seed);
+            for (int i = 0; i < 2 && i < falls.Count; i++)
+            {
+                var f = falls[i];          // beside the stream, a few metres in from the edge, looking out along it
+                yield return View("21e_sabbia_che_cola_" + (i + 1), Deck(f.x - f.outX * 4f - f.outZ * 5f, f.z - f.outZ * 4f + f.outX * 5f), L(f.x + f.outX * 3f, -6f, f.z + f.outZ * 3f));
+            }
             var plan = Fd.cur.plan;
             var sagrato = plan.rooms[HubPlan.Sagrato]; var nave = plan.rooms[HubPlan.Navata];
             yield return View("22_sagrato", isl.WorldOf(Centre(sagrato, 0.06f)) + new Vector3(0f, 0f, -4f), isl.WorldOf(Centre(nave, 3f)));
             yield return View("23_navata", isl.WorldOf(Centre(nave, 0.06f)) + new Vector3(0f, 0f, -6f), isl.WorldOf(Centre(nave, 3f)) + new Vector3(0f, 0f, 8f));
             yield return View("24_notte_piazzale", Deck(23.5f, -27f), L(23.5f, 8f, 10f), 22.5f);
-            yield return View("25_notte_hangar", Deck(47.8f, 3f), L(58f, 1.4f, 18f), 22.5f);
+            yield return View("25_notte_hangar", Deck(47.8f, 1.5f), L(59f, 1.4f, 11f), 22.5f);
             yield return View("26_notte_ascensore", Deck(73f, dockZ + 10f), L(x1 + 2f, 2.5f, dockZ - 2f), 22.5f);
 
             // ---- from the sand
@@ -96,6 +110,25 @@ namespace PryingEyes.Deserto
             yield return View("32_da_400m", Sand(p.x + 260f, p.z - 320f), isl.WorldOf(new Vector3(23.5f, -6f, 30f)));
             yield return View("33_da_1km", Sand(p.x + 620f, p.z - 800f), isl.WorldOf(new Vector3(23.5f, -6f, 30f)), 16.5f);
             yield return View("34_da_sotto", Sand(p.x + 100f, p.z + 30f), isl.WorldOf(new Vector3(30f, -30f, 35f)));
+            // the shadow of the island on the sand, seen from outside it and from far enough that the real shadows have ended (the shaders' own one takes over)
+            var sun = RenderSettings.sun;
+            if (sun != null)
+            {
+                if (DesertSky.I != null) DesertSky.I.SetHour(9.5f, true);
+                yield return null;
+                Vector3 toSun = -sun.transform.forward;
+                if (toSun.y > 0.1f)
+                {
+                    float deckY = isl.WorldOf(new Vector3(23.5f, -20f, 35f)).y;
+                    Vector3 under = isl.WorldOf(new Vector3(23.5f, -20f, 35f)), shade = under - toSun * ((deckY - DesertWorld.Height(p.x, p.z)) / toSun.y);
+                    yield return View("34a_ombra_da_vicino", Sand(shade.x + 90f, shade.z - 70f), new Vector3(shade.x, DesertWorld.Height(shade.x, shade.z), shade.z));
+                    // from the very lip of the island on that side: a step further in and the edge itself hides it
+                    Vector3 away = isl.transform.InverseTransformDirection(new Vector3(shade.x - under.x, 0f, shade.z - under.z)).normalized;
+                    float reach = 0f;
+                    while (DesertIsland.RoundedBox(DesertIsland.PlateauCentreX + away.x * (reach + 0.25f), DesertIsland.PlateauCentreZ + away.z * (reach + 0.25f)) < -0.3f) reach += 0.25f;
+                    yield return View("34b_ombra_dall_isola", Deck(DesertIsland.PlateauCentreX + away.x * reach, DesertIsland.PlateauCentreZ + away.z * reach), new Vector3(shade.x, DesertWorld.Height(shade.x, shade.z), shade.z));
+                }
+            }
             Vector3 man0 = isl.ManPosition(0), man6 = isl.ManPosition(6);
             yield return View("35_uomo_vicino", Sand(man0.x - 4.5f, man0.z + 3.5f), man0 + Vector3.up * 1f);
             yield return View("35b_uomo_di_fianco", Sand(man0.x - 3.2f, man0.z - 0.4f), man0 + Vector3.up * 1.1f);

@@ -6,14 +6,14 @@ using UnityEngine.UI;
 namespace PryingEyes.Deserto
 {
     /// <summary>The hangar and the runway of the flying island: where the bikes and the planes of the players are kept now that the garage is up here (on the sand, with <c>-noisola</c> and in co-op over the
-    /// network, it is still DesertGarageSite). A tin roof on steel posts, east of the cathedral, with a bay for every bike (the same bays, the same name boards, the same night lamps as the old garage; the
-    /// places are <see cref="DesertIslandYard"/>), and the strip of dark paving along the east edge from which the planes take off over the rim of the rock.
+    /// network, it is still DesertGarageSite). A tin roof on steel posts, east of the cathedral, with the bikes side by side under it, noses to the open front (one shelter for every row, that is for every
+    /// seat of a split screen; the places are <see cref="DesertIslandYard"/>), the same name boards and night lamps as the old garage, and the strip along the east edge from which the planes take off.
     ///
     /// Everything is a child of the island, so it goes where the island goes; the bikes parked in the bays are carried the same way (<see cref="DesertBike.Reattach"/>).</summary>
     public sealed partial class DesertIslandBody
     {
-        static readonly Color HangarSteel = new Color(0.11f, 0.11f, 0.12f), HangarRust = new Color(0.34f, 0.17f, 0.10f), HangarRustLight = new Color(0.42f, 0.24f, 0.14f),
-            HangarBoard = new Color(0.07f, 0.06f, 0.055f), HangarSlab = new Color(0.30f, 0.29f, 0.27f), Asphalt = new Color(0.11f, 0.11f, 0.12f), RunwayPaint = new Color(0.80f, 0.78f, 0.68f),
+        static readonly Color HangarSteel = new Color(0.11f, 0.11f, 0.12f), HangarRust = new Color(0.34f, 0.17f, 0.10f),
+            HangarBoard = new Color(0.07f, 0.06f, 0.055f), HangarTin = new Color(0.30f, 0.29f, 0.275f), HangarTinUnder = new Color(0.20f, 0.19f, 0.18f),
             SignGold = new Color(0.95f, 0.78f, 0.38f);
 
         Transform hangarRoot;
@@ -31,11 +31,16 @@ namespace PryingEyes.Deserto
         public bool HangarLampsOn => hangarLit;
         public bool HasHangar => hangarRoot != null;
         /// <summary>The height of the middle of the name boards over the deck: the tops of the bikes are far under it and one walks under them.</summary>
-        public const float NameBoardHeight = 2.32f;
-        /// <summary>Where the bell that calls the vehicles home stands (island frame): against the south-west corner of the roof, on the way one comes from the cathedral, clear of the way out of the first bay.</summary>
-        public static readonly Vector3 RecallPosition = new Vector3(50.4f, 0f, 6.5f);
+        public const float NameBoardHeight = 2.45f;
+        /// <summary>The roof of a shelter is high at the front, where the bikes come out and the sign is, and falls towards the back (the heights of the posts).</summary>
+        const float ShelterFrontHigh = 3.45f, ShelterBackHigh = 2.75f;
+        /// <summary>Where the bell that calls the vehicles home stands (island frame): just off the south-west corner of the first shelter, on the way one comes from the cathedral, clear of the way out of the first bay.</summary>
+        public static readonly Vector3 RecallPosition = new Vector3(48.6f, 0f, 6.4f);
         IslandPost recallPost;
         public IslandPost RecallSpot => recallPost;
+        /// <summary>For the tests: the x of the posts of the shelters (all the shelters have them at the same x).</summary>
+        public IReadOnlyList<float> HangarPostXs => hangarPostXs;
+        readonly List<float> hangarPostXs = new List<float>();
 
         /// <summary>Builds the hangar for so many rows (one for each seat of a split screen) and the runway. Rebuilt when asked again (the tests do it after filling or emptying a garage).</summary>
         public void BuildHangar(int rows)
@@ -45,91 +50,24 @@ namespace PryingEyes.Deserto
             hangarRoot = new GameObject("Hangar e pista").transform;
             hangarRoot.SetParent(transform, false);
 
-            DesertIslandYard.HangarRect(hangarRows, out float x0, out float z0, out float x1, out float z1);
-            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f, w = x1 - x0, d = z1 - z0;
-            const float hN = 3.5f, hS = 2.7f;            // the roof is higher at the north end and falls towards the south, where the bikes come out
-            var m = new IslandMesh { surf = IslandMesh.Stone };
-            float top = DesertIsland.DeckY;
-
-            // ---- the slab, with the line of every bay (a coat of 1.4 cm over the rock: the wheels of the bikes, which stand on the rock, are not buried in it)
-            m.Box(new Vector3(cx, top + 0.007f, cz), new Vector3(w, 0.014f, d), HangarSlab);
-            for (int r = 0; r < hangarRows; r++)
-                for (int k = 0; k <= DesertIslandYard.Bays; k++)
-                {
-                    DesertIslandYard.Bay(r, 0, out float bx, out _);
-                    float zz = DesertIslandYard.HangarZ0 + DesertIslandYard.BayPitch * (k - 0.5f);
-                    m.Box(new Vector3(bx, top + 0.0155f, zz), new Vector3(2.7f, 0.003f, 0.07f), RunwayPaint, true, false);
-                }
-
-            // ---- the posts: on the lines between the rows (never in front of the muzzle of a bike), one at each end of every line
-            m.surf = IslandMesh.Smooth;
-            var postBoxes = new List<(Vector3 centre, Vector3 size)>();
-            for (int k = 0; k <= hangarRows; k++)
-            {
-                float px = HangarPostX(k);
-                var north = new Vector3(px, top + hN * 0.5f, z1 - 0.12f);
-                var south = new Vector3(px, top + hS * 0.5f, z0 + 0.12f);
-                m.Box(north, new Vector3(0.16f, hN, 0.16f), HangarSteel);
-                m.Box(south, new Vector3(0.16f, hS, 0.16f), HangarSteel);
-                postBoxes.Add((north, new Vector3(0.16f, hN, 0.16f)));
-                postBoxes.Add((south, new Vector3(0.16f, hS, 0.16f)));
-            }
-
-            // ---- the roof: a corrugated sheet that falls to the south, with the ribs along its slope, and the fascia with the sign at its low edge
-            Vector3 roofN = new Vector3(cx, top + hN + 0.08f, z1 + 0.45f), roofS = new Vector3(cx, top + hS + 0.08f, z0 - 0.45f);
-            m.Beam(roofN, roofS, w + 0.9f, 0.07f, HangarRust);
-            for (float rx = x0 - 0.35f; rx <= x1 + 0.35f; rx += 1.1f)
-                m.Beam(new Vector3(rx, roofN.y + 0.06f, roofN.z), new Vector3(rx, roofS.y + 0.06f, roofS.z), 0.09f, 0.05f, HangarRustLight);
-            m.Box(new Vector3(cx, top + hS - 0.2f, z0 - 0.5f), new Vector3(w + 0.9f, 0.52f, 0.1f), HangarBoard);
-            var body = m.ToMesh("Isola: hangar");
-            hangarMeshes.Add(body);
-            AttachMesh(hangarRoot, body, ShadowCastingMode.On);
-
-            var solid = new GameObject("Hangar (collisione)").transform;
-            solid.SetParent(hangarRoot, false);
-            foreach (var (centre, size) in postBoxes) { var bc = solid.gameObject.AddComponent<BoxCollider>(); bc.center = centre; bc.size = size; }
-
-            // ---- the sign on the low fascia, facing south (where the bikes come out and where one arrives from the cathedral)
-            var sign = DesertGarageSite.WorldText(hangarRoot, "Insegna", new Vector3(cx, top + hS - 0.2f, z0 - 0.56f), Quaternion.identity, new Vector2(Mathf.Max(5f, w * 0.9f), 0.46f), "HANGAR  ·  BOZZO MOTO", 40, SignGold);
-            sign.fontStyle = FontStyle.Bold;
-
-            // ---- the name board of every bay of the first row, hung from the sheet on two thin rods at the west side of its bay, over the head, facing west (the way one comes from the cathedral): on posts at
-            // the height of the eye they were a fence in front of the bikes
-            hangarNames.Clear();
             var steel = HangarMaterial(HangarSteel, 0.55f, 0.45f);
-            var board = HangarMaterial(HangarBoard, 0.2f, 0.4f);
-            for (int k = 0; k < DesertIslandYard.Bays; k++)
-            {
-                DesertIslandYard.Bay(0, k, out float bx, out float bz);
-                float tx = bx - 1.45f, hung = top + NameBoardHeight;
-                float under = Mathf.Lerp(roofS.y, roofN.y, Mathf.InverseLerp(roofS.z, roofN.z, bz)) - 0.035f;          // the underside of the sheet over this bay
-                for (int s = -1; s <= 1; s += 2)
-                    Prim(PrimitiveType.Cube, "Tirante", new Vector3(tx, (under + hung + 0.17f) * 0.5f, bz + s * 0.36f), new Vector3(0.018f, under - hung - 0.17f, 0.018f), steel);
-                Prim(PrimitiveType.Cube, "Tabella", new Vector3(tx, hung, bz), new Vector3(0.04f, 0.34f, 0.92f), board);
-                hangarNames.Add(DesertGarageSite.WorldText(hangarRoot, "Nome " + (k + 1), new Vector3(tx - 0.025f, hung, bz), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.88f, 0.30f), "", 26, SignGold));
-            }
-
-            // ---- the lamps under the sheet: lit at night
             bulbMaterial = HangarMaterial(new Color(0.05f, 0.05f, 0.05f), 0f, 0.6f);
             bulbMaterial.EnableKeyword("_EMISSION");
             bulbMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             bulbMaterial.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.55f) * 0.15f);
             hangarLamps.Clear();
-            for (int i = 0; i < 3; i++)
-            {
-                float lz = Mathf.Lerp(z0 + 3f, z1 - 3f, i / 2f);
-                float ly = top + Mathf.Lerp(hN, hS, Mathf.InverseLerp(z1, z0, lz)) - 0.55f;
-                Prim(PrimitiveType.Cube, "Asta", new Vector3(cx, ly + 0.34f, lz), new Vector3(0.025f, 0.55f, 0.025f), steel);
-                var bulb = Prim(PrimitiveType.Sphere, "Lampadina", new Vector3(cx, ly - 0.04f, lz), Vector3.one * 0.14f, bulbMaterial);
-                var lg = new GameObject("Luce").transform;
-                lg.SetParent(hangarRoot, false);
-                lg.localPosition = new Vector3(cx, ly - 0.25f, lz);
-                var l = lg.gameObject.AddComponent<Light>();
-                l.type = LightType.Point; l.range = 14f; l.intensity = 2.6f; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
-                Stealth.SetLightLayers(l, 3u);          // the bodies and the arms too
-                hangarLamps.Add(l);
-                bulb.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            }
+            hangarPostXs.Clear();
+            var postBoxes = new List<(Vector3 centre, Vector3 size)>();
+            for (int r = 0; r < hangarRows; r++) BuildShelter(r, steel, postBoxes);
+            var solid = new GameObject("Hangar (collisione)").transform;
+            solid.SetParent(hangarRoot, false);
+            foreach (var (centre, size) in postBoxes) { var bc = solid.gameObject.AddComponent<BoxCollider>(); bc.center = centre; bc.size = size; }
+
+            // ---- the sign on the front fascia of the first shelter, facing south (where the bikes come out and where one arrives from the cathedral)
+            DesertIslandYard.ShelterRect(0, out float x0, out float z0, out float x1, out _);
+            var sign = DesertGarageSite.WorldText(hangarRoot, "Insegna", new Vector3((x0 + x1) * 0.5f, DesertIsland.DeckY + ShelterFrontHigh - 0.2f, z0 - 0.56f), Quaternion.identity, new Vector2(12f, 0.46f), "HANGAR  ·  BOZZO MOTO", 40, SignGold);
+            sign.fontStyle = FontStyle.Bold;
+            BuildNameBoards(steel);
 
             BuildRunway();
             BuildRecall();
@@ -140,28 +78,117 @@ namespace PryingEyes.Deserto
             RefreshHangarNames();
         }
 
-        /// <summary>The x of the post line k (the lines between the rows, and the two outer ones).</summary>
-        static float HangarPostX(int k) => DesertIslandYard.HangarX0 + DesertIslandYard.RowPitch * (k - 0.5f);
+        /// <summary>The height of the underside of the roof of the shelter of a row over the point z.</summary>
+        static float ShelterUnderside(int row, float z)
+        {
+            DesertIslandYard.ShelterRect(row, out _, out float z0, out _, out float z1);
+            return DesertIsland.DeckY + 0.045f + Mathf.Lerp(ShelterFrontHigh, ShelterBackHigh, Mathf.InverseLerp(z0 - 0.45f, z1 + 0.45f, z));
+        }
 
-        /// <summary>The strip of dark paving along the east edge with its dashed line, and a windsock at its north end.</summary>
+        /// <summary>One shelter: the iron strips between the bays, the posts between the bays (never in front of a muzzle), the corrugated roof that falls to the back with its front fascia, and the lamps.</summary>
+        void BuildShelter(int row, Material steel, List<(Vector3 centre, Vector3 size)> postBoxes)
+        {
+            DesertIslandYard.ShelterRect(row, out float x0, out float z0, out float x1, out float z1);
+            DesertIslandYard.Bay(row, 0, out _, out float bz);
+            float cx = (x0 + x1) * 0.5f, w = x1 - x0;
+            var m = new IslandMesh { surf = IslandMesh.Stone };
+            float top = DesertIsland.DeckY;
+
+            // ---- the floor is the old paving of the deck (IslandGround.shader); the bays are marked by strips of iron set into it
+            m.surf = IslandMesh.Rust;
+            for (int k = 0; k <= DesertIslandYard.Bays; k++)
+                m.Box(new Vector3(LineX(k), top + 0.008f, bz), new Vector3(0.07f, 0.016f, 2.7f), HangarRust, true, false);
+
+            // ---- the posts, on one line in two between the bays (the outer ones too), at the front and at the back
+            for (int k = 0; k <= DesertIslandYard.Bays; k += 2)
+            {
+                float px = LineX(k);
+                var front = new Vector3(px, top + ShelterFrontHigh * 0.5f, z0 + 0.12f);
+                var back = new Vector3(px, top + ShelterBackHigh * 0.5f, z1 - 0.12f);
+                m.Box(front, new Vector3(0.16f, ShelterFrontHigh, 0.16f), HangarSteel);
+                m.Box(back, new Vector3(0.16f, ShelterBackHigh, 0.16f), HangarSteel);
+                postBoxes.Add((front, new Vector3(0.16f, ShelterFrontHigh, 0.16f)));
+                postBoxes.Add((back, new Vector3(0.16f, ShelterBackHigh, 0.16f)));
+                if (row == 0) hangarPostXs.Add(px);
+            }
+
+            // ---- the roof: old corrugated tin that falls to the back, its ridges seen from above and from below, on rafters over the posts and three purlins across them; and the fascia at its high front edge
+            Vector3 roofS = new Vector3(cx, top + ShelterFrontHigh + 0.08f, z0 - 0.45f), roofN = new Vector3(cx, top + ShelterBackHigh + 0.08f, z1 + 0.45f);
+            m.Beam(roofS, roofN, w + 0.9f, 0.07f, HangarTin);
+            void Along(float rx, float rise, float wide, float high, Color col) => m.Beam(new Vector3(rx, roofS.y + rise, roofS.z), new Vector3(rx, roofN.y + rise, roofN.z), wide, high, col);
+            for (float rx = x0 - 0.35f; rx <= x1 + 0.35f; rx += 0.42f)
+            {
+                Along(rx, 0.05f, 0.12f, 0.04f, HangarTin * 1.12f);
+                Along(rx + 0.21f, -0.048f, 0.12f, 0.03f, HangarTinUnder);
+            }
+            for (int k = 0; k <= DesertIslandYard.Bays; k += 2) Along(LineX(k), -0.12f, 0.1f, 0.12f, HangarRust * 0.8f);
+            foreach (float pz in new[] { z0 + 0.12f, bz, z1 - 0.12f })
+                m.Box(new Vector3(cx, ShelterUnderside(row, pz) - 0.085f, pz), new Vector3(w + 0.5f, 0.07f, 0.08f), HangarRust * 0.7f);
+            m.surf = IslandMesh.Smooth;
+            m.Box(new Vector3(cx, top + ShelterFrontHigh - 0.2f, z0 - 0.5f), new Vector3(w + 0.9f, 0.52f, 0.1f), HangarBoard);
+            var body = m.ToMesh("Isola: hangar, fila " + (row + 1));
+            hangarMeshes.Add(body);
+            AttachMesh(hangarRoot, body, ShadowCastingMode.On);
+
+            // ---- the lamps under the sheet: lit at night (three over the first row, two over the others: a split screen draws them once for every view)
+            int lamps = row == 0 ? 3 : 2;
+            for (int i = 0; i < lamps; i++)
+            {
+                float lx = Mathf.Lerp(x0 + 3f, x1 - 3f, i / (float)(lamps - 1));
+                float lz = bz + 0.5f;
+                float ly = ShelterUnderside(row, lz) - 0.6f;
+                Prim(PrimitiveType.Cube, "Asta", new Vector3(lx, ly + 0.34f, lz), new Vector3(0.025f, 0.55f, 0.025f), steel);
+                var bulb = Prim(PrimitiveType.Sphere, "Lampadina", new Vector3(lx, ly - 0.04f, lz), Vector3.one * 0.14f, bulbMaterial);
+                var lg = new GameObject("Luce").transform;
+                lg.SetParent(hangarRoot, false);
+                lg.localPosition = new Vector3(lx, ly - 0.25f, lz);
+                var l = lg.gameObject.AddComponent<Light>();
+                l.type = LightType.Point; l.range = 11f; l.intensity = 2.6f; l.color = new Color(1f, 0.82f, 0.55f); l.shadows = LightShadows.None; l.enabled = false;
+                Stealth.SetLightLayers(l, 3u);          // the bodies and the arms too
+                hangarLamps.Add(l);
+                bulb.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        /// <summary>The name board of every bay of the first row, hung from the sheet on two thin rods over the nose of its bike, facing south: one reads it from where one comes up to the bikes.</summary>
+        void BuildNameBoards(Material steel)
+        {
+            hangarNames.Clear();
+            var board = HangarMaterial(HangarBoard, 0.2f, 0.4f);
+            float top = DesertIsland.DeckY;
+            for (int k = 0; k < DesertIslandYard.Bays; k++)
+            {
+                DesertIslandYard.Bay(0, k, out float bx, out float bz);
+                float tz = bz - 1.05f, hung = top + NameBoardHeight, under = ShelterUnderside(0, tz);
+                for (int s = -1; s <= 1; s += 2)
+                    Prim(PrimitiveType.Cube, "Tirante", new Vector3(bx + s * 0.5f, (under + hung + 0.22f) * 0.5f, tz), new Vector3(0.018f, under - hung - 0.22f, 0.018f), steel);
+                Prim(PrimitiveType.Cube, "Tabella", new Vector3(bx, hung, tz), new Vector3(1.3f, 0.44f, 0.04f), board);
+                hangarNames.Add(DesertGarageSite.WorldText(hangarRoot, "Nome " + (k + 1), new Vector3(bx, hung, tz - 0.025f), Quaternion.identity, new Vector2(1.24f, 0.40f), "", 26, SignGold));
+            }
+        }
+
+        /// <summary>The x of the line k between the bays (0 is west of the first bay, <see cref="DesertIslandYard.Bays"/> east of the last).</summary>
+        static float LineX(int k) => DesertIslandYard.HangarX0 + DesertIslandYard.BayPitch * (k - 0.5f);
+
+        /// <summary>The strip of hard earth along the east edge, from which the planes take off (its ruts are drawn by the ground, IslandGround.shader): whitewashed stones mark its sides and its north end,
+        /// and a windsock stands there.</summary>
         void BuildRunway()
         {
             float top = DesertIsland.DeckY, rx = DesertIslandYard.RunwayX, hw = DesertIslandYard.RunwayHalfWidth;
             float zN = DesertIslandYard.RunwayNorthZ, zS = DesertIslandYard.PlateauEdgeSouth(rx) + DesertIslandYard.RunwayPaintStop;
-            float len = zN - zS, cz = (zN + zS) * 0.5f;
-            var m = new IslandMesh { surf = IslandMesh.Stone };
-            m.Box(new Vector3(rx, top + 0.007f, cz), new Vector3(hw * 2f, 0.014f, len), Asphalt);
-            for (float z = zN - 4f; z > zS + 4f; z -= 8f) m.Box(new Vector3(rx, top + 0.0155f, z - 2f), new Vector3(0.22f, 0.003f, 4f), RunwayPaint, true, false);
-            m.Box(new Vector3(rx - hw + 0.18f, top + 0.0155f, cz), new Vector3(0.14f, 0.003f, len - 0.4f), RunwayPaint, true, false);
-            m.Box(new Vector3(rx + hw - 0.18f, top + 0.0155f, cz), new Vector3(0.14f, 0.003f, len - 0.4f), RunwayPaint, true, false);
-            for (int i = -3; i <= 3; i++) m.Box(new Vector3(rx + i * 0.9f, top + 0.0155f, zN - 1.2f), new Vector3(0.45f, 0.003f, 3f), RunwayPaint, true, false);          // the bars at the north end
+            var marks = new List<Vector3>();
+            for (float z = zN; z > zS; z -= 3.3f) { marks.Add(new Vector3(rx - hw - 0.15f, top, z)); marks.Add(new Vector3(rx + hw + 0.15f, top, z)); }
+            for (float x = rx - hw + 0.7f; x < rx + hw - 0.4f; x += 0.95f) marks.Add(new Vector3(x, top, zN + 0.25f));
+            var stones = MarkStones("Isola: sassi della pista", marks, seed + 601);
+            hangarMeshes.Add(stones);
+            Show(hangarRoot, "Sassi della pista", stones, sceneryMaterial, ShadowCastingMode.Off).transform.localPosition = new Vector3(0f, -IslandMesh.Lift, 0f);
             // the windsock: a pole and a cone of red and white
+            var m = new IslandMesh { surf = IslandMesh.Smooth };
             float sx = rx + hw + 1.6f, sz = zN - 6f;
-            m.surf = IslandMesh.Smooth;
             m.Frustum(new Vector3(sx, top, sz), new Vector3(sx, top + 5.4f, sz), 0.07f, 0.045f, 8, HangarSteel);
             m.Frustum(new Vector3(sx, top + 5.3f, sz), new Vector3(sx, top + 5.3f, sz - 2.1f), 0.42f, 0.2f, 10, new Color(0.62f, 0.12f, 0.08f), true, false);
             m.Frustum(new Vector3(sx, top + 5.3f, sz - 0.7f), new Vector3(sx, top + 5.3f, sz - 1.4f), 0.34f, 0.27f, 10, new Color(0.85f, 0.83f, 0.78f), false, false);
-            var mesh = m.ToMesh("Isola: pista");
+            var mesh = m.ToMesh("Isola: manica a vento");
             hangarMeshes.Add(mesh);
             AttachMesh(hangarRoot, mesh, ShadowCastingMode.On);
         }
@@ -192,7 +219,7 @@ namespace PryingEyes.Deserto
             AttachMesh(go, mesh, ShadowCastingMode.On);
             var bc = go.gameObject.AddComponent<BoxCollider>();
             bc.center = new Vector3(0f, 0.5f, 0f); bc.size = new Vector3(0.56f, 1.0f, 0.56f);
-            // what it is for, on the two faces one comes upon: the west one (from the cathedral) and the south one (from the forecourt)
+            // what it is for, on the two faces one comes upon: the south one (from the forecourt) and the west one (from the cathedral)
             for (int face = 0; face < 2; face++)
             {
                 var at = face == 0 ? new Vector3(-0.285f, 0.52f, 0f) : new Vector3(0f, 0.52f, -0.285f);

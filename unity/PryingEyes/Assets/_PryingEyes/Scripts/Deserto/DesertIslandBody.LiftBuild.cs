@@ -24,8 +24,10 @@ namespace PryingEyes.Deserto
         /// <summary>Where the call pedestal stands (island frame), on the apron north of the lane to the dock.</summary>
         public static readonly Vector3 LiftCallPosition = new Vector3(77.9f, 0f, DesertLift.DockZ + 5.4f);
 
-        static readonly Color LiftSteel = new Color(0.20f, 0.21f, 0.23f), LiftSteelLight = new Color(0.34f, 0.35f, 0.37f), LiftDeck = new Color(0.15f, 0.15f, 0.16f),
-            Hazard = new Color(0.80f, 0.62f, 0.08f), LiftPaint = new Color(0.82f, 0.80f, 0.70f), LiftRed = new Color(1f, 0.22f, 0.10f), LiftAsphalt = new Color(0.11f, 0.11f, 0.12f);
+        // old iron and old timber: what the island's works were made of has been out in the sand for a very long time (the matter IslandMesh.Rust of DesertProp.shader rusts it)
+        static readonly Color LiftSteel = new Color(0.21f, 0.185f, 0.165f), LiftSteelLight = new Color(0.33f, 0.29f, 0.25f), LiftDeck = new Color(0.18f, 0.145f, 0.115f),
+            Hazard = new Color(0.80f, 0.62f, 0.08f), LiftHazard = new Color(0.56f, 0.40f, 0.09f), LiftPaint = new Color(0.70f, 0.66f, 0.55f), LiftRed = new Color(1f, 0.22f, 0.10f),
+            LiftAsphalt = new Color(0.11f, 0.11f, 0.12f), LiftPlank = new Color(0.27f, 0.18f, 0.11f), LiftUnderPlank = new Color(0.06f, 0.042f, 0.03f);
 
         Transform liftStaticT, liftPlatformT, liftTrolleyT, liftWestHinge, liftEastHinge, liftTail, liftCableRoot;
         readonly Transform[] liftLegs = new Transform[4];
@@ -70,7 +72,7 @@ namespace PryingEyes.Deserto
         // ------------------------------------------------------------------ the gantry, the apron and the lane (fixed on the rock)
         void BuildGantry(float top, float xc)
         {
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
+            var m = new IslandMesh { surf = IslandMesh.Rust };
             float z0 = DesertLift.RailZ0 - 6f, z1 = DesertLift.RailZ1 + 6f, zc = (z0 + z1) * 0.5f, len = z1 - z0, by = top + LiftRailY;
             // the beam: an I-section
             m.Box(new Vector3(xc, by + 0.29f, zc), new Vector3(0.9f, 0.08f, len), LiftSteel);
@@ -87,23 +89,13 @@ namespace PryingEyes.Deserto
                 m.Box(new Vector3(xc, by + 0.62f, pz), new Vector3(0.2f, 0.66f, 0.2f), LiftSteelLight);
                 m.Beam(new Vector3(GantryPostX, by - 1.7f, pz), new Vector3(xc - 0.9f, by + 0.8f, pz), 0.16f, 0.16f, LiftSteel);
             }
-            // the apron: a paved strip along the edge, where the platform docks (a yellow line on its inner side), and the lane that leads a bike to the dock from the runway
-            m.surf = IslandMesh.Stone;
-            float ax0 = DesertLift.ApronX0, ax1 = DesertIsland.PlateauX1, az0 = DesertLift.RailZ0 - 4.5f, az1 = DesertLift.RailZ1 + 4.5f;
-            m.Box(new Vector3((ax0 + ax1) * 0.5f, top + 0.007f, (az0 + az1) * 0.5f), new Vector3(ax1 - ax0, 0.014f, az1 - az0), LiftAsphalt);
-            m.Box(new Vector3(ax0 + 0.12f, top + 0.0155f, (az0 + az1) * 0.5f), new Vector3(0.12f, 0.003f, az1 - az0 - 0.4f), Hazard, true, false);
-            float lx0 = DesertIslandYard.RunwayX + DesertIslandYard.RunwayHalfWidth, lx1 = ax0, lz = DesertLift.DockZ, lw = DesertLift.Width * 0.5f + 0.4f;
-            m.Box(new Vector3((lx0 + lx1) * 0.5f, top + 0.007f, lz), new Vector3(lx1 - lx0, 0.014f, lw * 2f), LiftAsphalt);
-            m.Box(new Vector3((lx0 + lx1) * 0.5f, top + 0.0155f, lz - lw + 0.12f), new Vector3(lx1 - lx0, 0.003f, 0.12f), LiftPaint, true, false);
-            m.Box(new Vector3((lx0 + lx1) * 0.5f, top + 0.0155f, lz + lw - 0.12f), new Vector3(lx1 - lx0, 0.003f, 0.12f), LiftPaint, true, false);
-            for (int k = 0; k < 3; k++)
-            {
-                float cx = lx0 + 0.9f + k * 1.15f;
-                m.Beam(new Vector3(cx, top + 0.0155f, lz - 0.85f), new Vector3(cx + 0.55f, top + 0.0155f, lz), 0.2f, 0.004f, LiftPaint);          // a chevron pointing east: the way to the lift
-                m.Beam(new Vector3(cx, top + 0.0155f, lz + 0.85f), new Vector3(cx + 0.55f, top + 0.0155f, lz), 0.2f, 0.004f, LiftPaint);
-            }
+            // the apron: the old paving along the edge, where the platform docks (the ground draws it, IslandGround.shader: a kerb along it read as a plank lying there), and the lane that leads a bike to
+            // the dock from the runway between two lines of whitewashed stones
+            float lx0 = DesertIslandYard.RunwayX + DesertIslandYard.RunwayHalfWidth, lx1 = DesertLift.ApronX0, lz = DesertLift.DockZ, lw = DesertLift.Width * 0.5f + 0.4f;
+            var marks = new List<Vector3>();
+            for (float x = lx0 + 0.55f; x < lx1 - 0.2f; x += 1.15f) { marks.Add(new Vector3(x, top, lz - lw + 0.1f)); marks.Add(new Vector3(x, top, lz + lw - 0.1f)); }
+            if (marks.Count > 0) Show(liftStaticT, "Sassi dell'ascensore", Keep(MarkStones("Isola: sassi dell'ascensore", marks, seed + 607)), sceneryMaterial, ShadowCastingMode.Off).transform.localPosition = new Vector3(0f, -IslandMesh.Lift, 0f);
             // two lamp posts at the end of the lane
-            m.surf = IslandMesh.Smooth;
             foreach (float sz in new[] { lz - lw - 0.5f, lz + lw + 0.5f })
             {
                 m.Frustum(new Vector3(GantryPostX - 0.9f, top, sz), new Vector3(GantryPostX - 0.9f, top + 4.2f, sz), 0.07f, 0.05f, 8, LiftSteel);
@@ -140,11 +132,14 @@ namespace PryingEyes.Deserto
             var rb = go.AddComponent<Rigidbody>();
             rb.isKinematic = true; rb.useGravity = false;
 
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
-            // the deck, with a stripe along each rail and a dashed line down the middle
-            m.Box(new Vector3(L * 0.5f, -0.15f, 0f), new Vector3(L, 0.3f, W), LiftDeck);
-            for (int s = -1; s <= 1; s += 2) m.Box(new Vector3(L * 0.5f, 0.006f, s * (hw - 0.42f)), new Vector3(L - 0.2f, 0.012f, 0.16f), Hazard, true, false);
-            for (float u = 0.7f; u < L - 0.5f; u += 1.0f) m.Box(new Vector3(u, 0.006f, 0f), new Vector3(0.46f, 0.012f, 0.09f), LiftPaint, true, false);
+            var m = new IslandMesh { surf = IslandMesh.Organic };
+            // the deck: old planks across it, no two of a colour, over a dark floor (so that the gaps between them are shadow, not sky), held by an iron strap along each rail
+            m.Box(new Vector3(L * 0.5f, -0.19f, 0f), new Vector3(L, 0.22f, W), LiftUnderPlank);
+            int planks = Mathf.Max(1, Mathf.RoundToInt(L / 0.31f));
+            for (int i = 0; i < planks; i++)
+                m.Box(new Vector3((i + 0.5f) * L / planks, -0.04f, 0f), new Vector3(L / planks - 0.016f, 0.08f, W - 0.01f), LiftPlank * (0.78f + 0.46f * Mathf.Repeat(i * 0.618f + 0.2f, 1f)), true, false);
+            m.surf = IslandMesh.Rust;
+            for (int s = -1; s <= 1; s += 2) m.Box(new Vector3(L * 0.5f, 0.004f, s * (hw - 0.42f)), new Vector3(L - 0.1f, 0.008f, 0.12f), LiftSteel, true, false);
             // under it: the beams that carry it
             for (float u = 0.4f; u < L; u += (L - 0.8f) * 0.5f) m.Box(new Vector3(u, -0.42f, 0f), new Vector3(0.22f, 0.26f, W - 0.3f), LiftSteelLight);
             m.Box(new Vector3(L * 0.5f, -0.42f, 0f), new Vector3(L - 0.4f, 0.26f, 0.22f), LiftSteelLight);
@@ -155,7 +150,7 @@ namespace PryingEyes.Deserto
                 for (float u = 0.05f; u <= L; u += (L - 0.1f) / 4f) m.Box(new Vector3(u, 0.55f, rz), new Vector3(0.1f, 1.1f, 0.1f), LiftSteel);
                 m.Box(new Vector3(L * 0.5f, 1.06f, rz), new Vector3(L, 0.07f, 0.09f), LiftSteel);
                 m.Box(new Vector3(L * 0.5f, 0.62f, rz), new Vector3(L, 0.05f, 0.06f), LiftSteel);
-                m.Box(new Vector3(L * 0.5f, 0.14f, rz), new Vector3(L, 0.26f, 0.04f), Hazard);
+                m.Box(new Vector3(L * 0.5f, 0.14f, rz), new Vector3(L, 0.26f, 0.04f), LiftHazard);
             }
             for (int i = 0; i < 4; i++)
             {
@@ -178,7 +173,7 @@ namespace PryingEyes.Deserto
             // the consoles: a steel box on the south rail with a lever and a sign on its face (F): where the platform is sent down or up. One at each end, so that a rider reaches one without getting off whichever
             // way the bike stands (from the saddle the head turns no further than a hundred degrees: a lever behind the bike was out of reach). They stand outside the corridor of the bikes
             // (DesertLift.DeckSideMargin), so that a bike that is left on the deck is never nearer to the one who looks at it than a console is
-            var c = new IslandMesh { surf = IslandMesh.Smooth };
+            var c = new IslandMesh { surf = IslandMesh.Rust };
             c.Box(Vector3.zero, new Vector3(0.42f, 1.1f, 0.3f), LiftSteel);
             c.Box(new Vector3(0f, 0.57f, 0f), new Vector3(0.5f, 0.05f, 0.36f), LiftSteelLight);
             c.Beam(new Vector3(0f, 0.6f, 0.02f), new Vector3(0f, 1.0f, 0.2f), 0.07f, 0.07f, Hazard);
@@ -199,12 +194,12 @@ namespace PryingEyes.Deserto
             BuildLeaf(liftEastHinge, 1f);
             var tailGo = LiftObject("Rampa", liftEastHinge, new Vector3(LeafLength, 0f, 0f));
             liftTail = tailGo.transform;
-            var t = new IslandMesh { surf = IslandMesh.Smooth };
+            var t = new IslandMesh { surf = IslandMesh.Rust };
             t.Box(new Vector3(0.5f, -0.05f, 0f), new Vector3(1f, 0.1f, TailWidth), LiftDeck);
             for (int s = -1; s <= 1; s += 2)
             {
                 t.Box(new Vector3(0.5f, 0.1f, s * (TailWidth * 0.5f - 0.05f)), new Vector3(1f, 0.25f, 0.1f), LiftSteel);
-                t.Box(new Vector3(0.5f, 0.006f, s * 1.2f), new Vector3(1f, 0.012f, 0.14f), Hazard, true, false);
+                t.Box(new Vector3(0.5f, 0.006f, s * 1.2f), new Vector3(1f, 0.012f, 0.14f), LiftHazard, true, false);
             }
             AttachMesh(liftTail, Keep(t.ToMesh("Isola: rampa dell'ascensore")), ShadowCastingMode.On);
             liftTailCollider = tailGo.AddComponent<BoxCollider>();
@@ -212,7 +207,7 @@ namespace PryingEyes.Deserto
             liftTailCollider.enabled = false;
 
             // the four legs that come down to the sand when the platform has landed
-            var leg = new IslandMesh { surf = IslandMesh.Smooth };
+            var leg = new IslandMesh { surf = IslandMesh.Rust };
             leg.Box(new Vector3(0f, -0.5f, 0f), new Vector3(LegSize, 1f, LegSize), LiftSteel);
             var legMesh = Keep(leg.ToMesh("Isola: gamba dell'ascensore"));
             for (int i = 0; i < 4; i++)
@@ -240,9 +235,9 @@ namespace PryingEyes.Deserto
         /// <summary>A hinged leaf of the platform: it extends from the hinge along x (dir +1, east) or against it (dir -1, west).</summary>
         void BuildLeaf(Transform hinge, float dir)
         {
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
+            var m = new IslandMesh { surf = IslandMesh.Rust };
             m.Box(new Vector3(dir * LeafLength * 0.5f, -0.05f, 0f), new Vector3(LeafLength, 0.1f, LeafWidth), LiftDeck);
-            for (float u = 0.12f; u < LeafLength; u += 0.38f) m.Beam(new Vector3(dir * u, 0.006f, -LeafWidth * 0.5f + 0.1f), new Vector3(dir * (u + 0.16f), 0.006f, LeafWidth * 0.5f - 0.1f), 0.1f, 0.012f, Hazard);
+            for (float u = 0.12f; u < LeafLength; u += 0.38f) m.Beam(new Vector3(dir * u, 0.006f, -LeafWidth * 0.5f + 0.1f), new Vector3(dir * (u + 0.16f), 0.006f, LeafWidth * 0.5f - 0.1f), 0.1f, 0.012f, LiftHazard);
             AttachMesh(hinge, Keep(m.ToMesh("Isola: portello dell'ascensore")), ShadowCastingMode.On);
             var bc = hinge.gameObject.AddComponent<BoxCollider>();
             bc.center = new Vector3(dir * LeafLength * 0.5f, -0.05f, 0f); bc.size = new Vector3(LeafLength, 0.1f, LeafWidth);
@@ -253,7 +248,7 @@ namespace PryingEyes.Deserto
         {
             var go = LiftObject("Ascensore: carrello", transform, new Vector3(xc, top + LiftRailY, DesertLift.DockZ));
             liftTrolleyT = go.transform;
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
+            var m = new IslandMesh { surf = IslandMesh.Rust };
             m.Box(new Vector3(0f, -0.52f, 0f), new Vector3(1.5f, 0.4f, 1.4f), LiftSteelLight);
             m.Box(new Vector3(0f, -0.84f, 0f), new Vector3(0.2f, 0.3f, 0.2f), LiftSteel);
             m.Box(new Vector3(0f, -1.0f, 0f), new Vector3(DesertLift.Length - 0.2f, 0.22f, 0.3f), LiftSteel);

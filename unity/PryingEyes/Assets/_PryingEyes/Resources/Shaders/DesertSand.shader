@@ -48,6 +48,7 @@ Shader "PryingEyes/DesertSand"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "IslandShadow.hlsl"          // the shadow of the flying island beyond the reach of the shadow map
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _SandLight;
@@ -602,6 +603,8 @@ Shader "PryingEyes/DesertSand"
             #endif
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+                float island = IslandShade(P, _MainLightPosition.xyz);
+                if (island > 0.001) color.rgb = IslandShaded(color.rgb, island, surfaceData.albedo, inputData.normalWS, GetMainLight(inputData.shadowCoord, P, half4(1, 1, 1, 1)));
                 // il luccichio dei grani di quarzo: pochi puntini che prendono il sole (ogni cella minuscola ha una faccetta a caso e brilla solo quando e' a specchio tra sole e occhio);
                 // si vede da vicino e dove la luce arriva (la sabbia in ombra non luccica)
                 float sparkFade = saturate(1.0 - dist / 13.0) * slopeFlat * (1.0 - rock) * (1.0 - wet) * (1.0 - biomeCover) *

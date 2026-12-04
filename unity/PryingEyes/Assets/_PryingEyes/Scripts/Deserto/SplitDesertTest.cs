@@ -497,6 +497,14 @@ namespace PryingEyes.Deserto
             Check($"c'e' una moto per ognuno dei {n} posti, ognuna al suo posto di nascita", oneEach, $"{bikes.Count} moto");
             if (mine == null) yield break;
             var s0 = seats[0]; var s1 = seats[1]; var p1 = s1.player;
+            // con l'isola il garage e' l'hangar: davanti alla fila del posto 2 c'e' quella del posto 1, e la moto di prova parte da davanti alle tettoie, dove la strada verso sud e' libera
+            if (DesertIslandBody.Active)
+            {
+                DesertIslandYard.Bay(0, 0, out float fx, out float fz);
+                mine.Park(DesertIslandBody.I.WorldOf(new Vector3(fx, 0.05f, fz - 4.5f)), DesertGarage.BayHeading);
+                yield return WaitFor(() => mine.Settled, 5f);
+            }
+            Vector3 start = mine.transform.position;
             Vector3 origin0 = Pos(s0), home0 = origin0;
             bool snap = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;          // con la scheda grafica (anche senza finestra) si fotografa il pilota visto dal posto 1
             if (snap)
@@ -505,7 +513,7 @@ namespace PryingEyes.Deserto
                 PlayerController.holdLook = true;
                 // (con l'isola il garage e' l'hangar sul suo altopiano e a ovest della piazzola c'e' la cattedrale: il posto 1 sta a est, sul piazzale, sempre sul ponte dell'isola)
                 float side = DesertIslandBody.Active ? 7f : -7f;
-                s0.player.Teleport(new Vector3(mine.home.x + side, FloorUnder(mine.home.x + side, mine.home.z - 6f) + 0.2f, mine.home.z - 6f));
+                s0.player.Teleport(new Vector3(start.x + side, FloorUnder(start.x + side, start.z - 6f) + 0.2f, start.z - 6f));
                 yield return null;
                 yield return WaitFor(() => Grounded(s0), 5f);
                 home0 = Pos(s0);
@@ -518,7 +526,7 @@ namespace PryingEyes.Deserto
             if (snap)
             {
                 // con la grafica i fotogrammi sono lunghi e la guida va a passi di 0,05 s al massimo: si aspetta la strada fatta, non i secondi
-                yield return WaitFor(() => Flat(Pos(s1), mine.home) > 3.5f, 8f);
+                yield return WaitFor(() => Flat(Pos(s1), start) > 3.5f, 8f);
                 yield return SnapRider(s0, s1, "split_moto_posto2_in_sella.png");
                 var avFire = AvatarOf(s1);
                 // e in curva (a sinistra, lontano dal posto 1): il corpo si inclina con la moto
@@ -545,9 +553,9 @@ namespace PryingEyes.Deserto
                 yield return WaitFor(() => Grounded(s0), 5f);
                 DesertBike.botThrottle = 1f;
             }
-            yield return WaitFor(() => Flat(Pos(s1), mine.home) > 20f && p1.RideSpeed > 5f, 12f);
+            yield return WaitFor(() => Flat(Pos(s1), start) > 20f && p1.RideSpeed > 5f, 12f);
             DesertBike.botThrottle = 0f;
-            float went = Flat(Pos(s1), mine.home);
+            float went = Flat(Pos(s1), start);
             Check("il posto 2 ha corso con la sua moto", went > 15f && p1.RideSpeed > 5f, $"{went:F0} m, {p1.RideSpeed * 3.6f:F0} km/h");
             Check("il posto 1 non si e' mosso", Flat(Pos(s0), home0) < 3f && !s0.player.Riding);
             Check("in sella la minimappa del posto 2 non segna la sua moto (il pilota e' la freccia rossa)", s1.hud.DesertMapShown && !s1.hud.DesertMapBikeShown, $"mappa accesa {s1.hud.DesertMapShown}, tondo {s1.hud.DesertMapBikeShown}");

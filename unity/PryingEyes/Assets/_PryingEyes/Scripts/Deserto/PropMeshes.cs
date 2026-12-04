@@ -40,6 +40,31 @@ namespace PryingEyes.Deserto
             }
         }
 
+        /// <summary>While true, a mesh that is made stays readable (<see cref="Readable"/>).</summary>
+        static bool keepReadable;
+
+        /// <summary>A new copy of the mesh of a thing that can still be read, to join many into one (what lies on the flying island). The caller owns it and destroys it.</summary>
+        public static Mesh Readable(Prop p, bool low = false)
+        {
+            keepReadable = true;
+            try
+            {
+                switch (p)
+                {
+                    case Prop.Tuft: return Tuft();
+                    case Prop.Pebbles: return Pebbles();
+                    case Prop.RockTan: case Prop.RockDark: case Prop.RockRed: case Prop.RockWhite:
+                    case Prop.BoulderTan: case Prop.BoulderDark: case Prop.BoulderRed: return Stone(p, low);
+                    case Prop.Bush: return Bush(low);
+                    case Prop.DeadTree: return DeadTree();
+                    case Prop.Column: return Column();
+                    case Prop.Cairn: return Cairn();
+                    default: throw new ArgumentOutOfRangeException(nameof(p), p, "no readable copy of this thing");
+                }
+            }
+            finally { keepReadable = false; }
+        }
+
         public static void Clear()
         {
             if (meshes != null) foreach (var m in meshes) if (m != null) UnityEngine.Object.Destroy(m);
@@ -124,7 +149,7 @@ namespace PryingEyes.Deserto
                 mesh.SetUVs(0, uv);
                 mesh.SetTriangles(t, 0);
                 mesh.RecalculateBounds();
-                mesh.UploadMeshData(true);
+                if (!keepReadable) mesh.UploadMeshData(true);
                 return mesh;
             }
         }

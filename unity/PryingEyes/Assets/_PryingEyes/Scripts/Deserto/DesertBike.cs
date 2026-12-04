@@ -148,7 +148,7 @@ namespace PryingEyes.Deserto
                 : Def.IsPista ? DesertBikeMesh.BuildPista(transform, Def) : DesertBikeMesh.Build(transform, false);
             box = gameObject.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, Def.IsPlane ? 0.85f : 0.55f, 0f);
-            box.size = Def.IsPlane ? new Vector3(1.05f, 1.6f, 3.7f) : new Vector3(0.62f, 1.1f, 1.95f);
+            box.size = Def.IsPlane ? new Vector3(1.05f, 1.6f, 3.7f) : new Vector3(DesertIslandYard.BikeWidth, 1.1f, DesertIslandYard.BikeLength);
             engine = Voice(Def.Starter ? SoundBank.Engine : SoundBank.ForEngine(Def.engine), 3f, 90f, 1f);
             wind = Voice(SoundBank.SandHiss, 2f, 45f, 0.35f);
             engine.pitch = Def.Starter ? 0.62f : PistaPitch(0f);

@@ -11,7 +11,8 @@ namespace PryingEyes.Deserto
     internal sealed class IslandMesh
     {
         public const float Lift = 80f;
-        public const float Stone = 0f, Organic = 1f, Smooth = 2f;
+        /// <summary>The matters of DesertProp.shader (uv.y of the vertices). Rust is the old iron of the island's works: patches of rust and streaks of it running down.</summary>
+        public const float Stone = 0f, Organic = 1f, Smooth = 2f, Rust = 5f;
 
         readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
         readonly List<Color32> c = new List<Color32>();

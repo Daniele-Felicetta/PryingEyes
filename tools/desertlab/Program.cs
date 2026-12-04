@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using PryingEyes;
 using PryingEyes.Deserto;
@@ -541,6 +542,191 @@ static class Program
         Check("ISLAND_DECK_IS_PAVED_INSIDE_AND_THE_ROCK_IS_BARE", pavedInside && bareRock && rim < 0.5,
             $"the middle of the deck and its two inner rings are all paving, the outer ring is {rim * 100.0:F0}% paving (turf and bare earth at the edge), the lip, the underside and the tip none");
         IslandUndersideChecks(body);
+        IslandSceneryChecks();
+    }
+
+    /// <summary>What makes the island look like a place and not a model (Rules/Desert/DesertIslandScenery.cs): old paving only round the cathedral and at the ways out, trodden ways and the runway, bare
+    /// rock at the edge, the graveyard and the stones where nothing must pass, the torn rim, the rocks that float beside it and the sand that pours off it.</summary>
+    static void IslandSceneryChecks()
+    {
+        int[] seeds = { 1000, 12345, 20261118, 777 };
+        var paved = new (float x, float z, string what)[] { (DesertIsland.SpawnX, DesertIsland.SpawnZ, "the churchyard"), (11.5f, -27f, "the bell"), (24.5f, -27f, "the lever"),
+            (DesertIsland.JettyX, -32f, "the mouth of the jetty"), (58f, 10f, "the floor of the hangar"), (79f, DesertLift.DockZ, "the head of the lift"), (79f, DesertSlide.MountZ + 2f, "the head of the slide") };
+        var bare = new List<string>(); var untrodden = new List<string>(); int rim = 0, rimRock = 0; double pavedShare = 0;
+        foreach (int seed in seeds)
+        {
+            foreach (var p in paved) { var g = DesertIslandScenery.At(p.x, p.z, seed); if (g.paving < 0.8f) bare.Add($"{p.what} is {g.paving:F2} paved in world {seed}"); }
+            foreach (var w in DesertIslandScenery.Ways)
+            {
+                float mx = (w.ax + w.bx) * 0.5f, mz = (w.az + w.bz) * 0.5f; var g = DesertIslandScenery.At(mx, mz, seed);
+                if (g.paving + g.trod < 0.65f) untrodden.Add($"the way at ({mx:F0},{mz:F0}) is only {g.paving + g.trod:F2} in world {seed}");
+            }
+            foreach (float z in new[] { -4f, 20f, 45f, 70f, 88f }) { var g = DesertIslandScenery.At(DesertIslandYard.RunwayX, z, seed); if (g.paving + g.trod < 0.75f) untrodden.Add($"the runway at z {z:F0} is only {g.trod:F2} in world {seed}"); }
+            for (int i = 0; i < 360; i++)
+            {
+                float theta = i * (float)Math.PI / 180f, edge = DesertIslandGen.EdgeRadius(theta) - 0.6f;
+                float x = DesertIsland.PlateauCentreX + (float)Math.Cos(theta) * edge, z = DesertIsland.PlateauCentreZ + (float)Math.Sin(theta) * edge;
+                if (DesertIslandScenery.PavedDistance(x, z) < 3f || DesertIslandScenery.TrodDistance(x, z) < 3f) continue;
+                rim++; if (DesertIslandScenery.At(x, z, seed).rock > 0.6f) rimRock++;
+            }
+            int cells = 0, flags = 0;
+            for (float x = DesertIsland.PlateauX0 + 1f; x < DesertIsland.PlateauX1; x += 2f)
+                for (float z = DesertIsland.PlateauZ0 + 1f; z < DesertIsland.PlateauZ1; z += 2f)
+                    if (DesertIsland.OverPlate(x, z)) { cells++; if (DesertIslandScenery.At(x, z, seed).paving > 0.5f) flags++; }
+            pavedShare = Math.Max(pavedShare, flags / (double)cells);
+        }
+        Check("ISLAND_GROUND_IS_PAVED_ROUND_THE_CHURCH_AND_AT_THE_WAYS_OUT", bare.Count == 0 && pavedShare < 0.45,
+            bare.Count > 0 ? string.Join("; ", bare.Take(4)) : $"old flagstones at the {paved.Length} places where one walks from the island, and on at most {pavedShare * 100.0:F0}% of the plateau (the rest is earth, rock and ways)");
+        Check("ISLAND_GROUND_IS_TRODDEN_ON_THE_WAYS_AND_THE_RUNWAY", untrodden.Count == 0, untrodden.Count > 0 ? string.Join("; ", untrodden.Take(4)) : $"{DesertIslandScenery.Ways.Length} stretches of way and the runway are hard earth (or paving) all along");
+        Check("ISLAND_GROUND_IS_BARE_ROCK_AT_THE_EDGE", rim > 400 && rimRock >= rim * 0.9, $"at 0.6 m inside the edge, away from paving and ways, {rimRock} of {rim} places show the bare rock");
+        var map = DesertIslandScenery.Map(1000);
+        var at = DesertIslandScenery.At(DesertIslandScenery.MapX0 + 0.5f / DesertIslandScenery.TexelsPerMetre, DesertIslandScenery.MapZ0 + 0.5f / DesertIslandScenery.TexelsPerMetre, 1000);
+        Check("ISLAND_GROUND_MAP_COVERS_THE_PLATEAU", map.Length == DesertIslandScenery.MapWidth * DesertIslandScenery.MapHeight * 4 && map[0] == (byte)(at.paving * 255f + 0.5f) && map[2] == (byte)(at.rock * 255f + 0.5f)
+            && DesertIslandScenery.MapX0 < DesertIsland.PlateauX0 && DesertIslandScenery.MapX1 > DesertIsland.PlateauX1 && DesertIslandScenery.MapZ0 < DesertIsland.PlateauZ0 && DesertIslandScenery.MapZ1 > DesertIsland.PlateauZ1,
+            $"{DesertIslandScenery.MapWidth} x {DesertIslandScenery.MapHeight} texels, {DesertIslandScenery.TexelsPerMetre:F0} to the metre, from the seed of the world");
+
+        // what lies on it
+        var wrong = new List<string>(); int tufts = 0, graves = 0, trees = 0, rimStones = 0; float innerMost = 0f;
+        foreach (int seed in seeds)
+        {
+            var pieces = DesertIslandScenery.Scatter(seed);
+            tufts = pieces.Count(p => p.kind == DesertIslandScenery.Kind.Tuft);
+            graves = pieces.Count(p => p.kind == DesertIslandScenery.Kind.Headstone || p.kind == DesertIslandScenery.Kind.Cross || p.kind == DesertIslandScenery.Kind.BrokenColumn || p.kind == DesertIslandScenery.Kind.Sarcophagus);
+            trees = pieces.Count(p => p.kind == DesertIslandScenery.Kind.DeadTree);
+            rimStones = 0;
+            foreach (var p in pieces)
+            {
+                float r = DesertIslandScenery.Reach(p.kind) * p.scale, depth = DesertIslandYard.EdgeDepth(p.x, p.z);
+                if (depth < -0.2f) wrong.Add($"a {p.kind} stands {-depth:F1} m off the island");
+                if (!DesertIslandScenery.Solid(p.kind)) continue;
+                bool rimRockPiece = (p.kind == DesertIslandScenery.Kind.Boulder || p.kind == DesertIslandScenery.Kind.BoulderRed) && depth < 0.8f;
+                if (rimRockPiece)
+                {
+                    rimStones++; innerMost = Math.Max(innerMost, depth + r);
+                    if (DesertIslandScenery.RimTaken(p.x, p.z, r)) wrong.Add($"a rim boulder at ({p.x:F0},{p.z:F0}) where the ropes, the lift, the slide or the planes pass");
+                    if (DesertIslandScenery.KeepClear(p.x, p.z, r * 0.4f)) wrong.Add($"a rim boulder at ({p.x:F0},{p.z:F0}) on something that must stay clear");
+                }
+                else if (DesertIslandScenery.KeepClear(p.x, p.z, r)) wrong.Add($"a {p.kind} at ({p.x:F0},{p.z:F0}) on something that must stay clear");
+            }
+        }
+        var again = DesertIslandScenery.Scatter(1000); var same = DesertIslandScenery.Scatter(1000); var other = DesertIslandScenery.Scatter(12345);
+        bool seeded = again.Count == same.Count && again.Zip(same, (a, b) => a.x == b.x && a.z == b.z && a.kind == b.kind).All(v => v) && (again.Count != other.Count || again[40].x != other[40].x);
+        Check("ISLAND_SCENERY_KEEPS_EVERY_WAY_CLEAR", wrong.Count == 0 && innerMost <= DesertIslandYard.EdgeMargin && seeded,
+            wrong.Count > 0 ? string.Join("; ", wrong.Take(5)) : $"nothing solid on the cathedral, the forecourt, the quay, the hangar, the runway, the lift, the slide, the ways or the place of birth, in 4 worlds; the rim boulders come at most {innerMost:F2} m in from the edge (the bikes stop at {DesertIslandYard.EdgeMargin:F1})");
+        Check("ISLAND_IS_NOT_EMPTY", tufts >= 500 && graves >= 20 && trees >= 8 && rimStones >= 25,
+            $"{tufts} dry tufts, {graves} graves west of the church, {trees} dead trees, {rimStones} boulders over the rim");
+
+        // the torn rim
+        var work = DesertIslandGen.Rim(1000);
+        var faults = new List<string>();
+        foreach (var (b, name, outMax, topMin) in new[] { (work.slabs, "slabs", DesertIslandGen.SlabOut, -DesertIslandGen.SlabRise), (work.ledges, "ledges", DesertIslandGen.LedgeOut, DesertIslandGen.LedgeTop),
+            (work.bulges, "bulges", DesertIslandGen.BulgeOut, DesertIslandGen.BulgeTop) })
+        {
+            string closed = BodyProblem(b, out _, out _, out _);
+            if (closed != null) faults.Add(name + ": " + closed);
+            float far = float.MinValue, high = float.MinValue;
+            for (int i = 0; i < b.VertexCount; i++)
+            {
+                far = Math.Max(far, DesertIsland.RoundedBox(b.x[i], b.z[i])); high = Math.Max(high, b.y[i]);
+                if (DesertIslandScenery.RimTaken(b.x[i], b.z[i], 0f)) { faults.Add($"{name}: rock at ({b.x[i]:F0},{b.z[i]:F0}) where the ropes, the lift or the planes pass"); break; }
+            }
+            if (far > outMax + 0.02f) faults.Add($"{name}: {far:F1} m past the edge");
+            if (high > DesertIsland.DeckY - topMin + 0.001f) faults.Add($"{name}: up to {high:F2} m, over {DesertIsland.DeckY - topMin:F2}");
+        }
+        // what of a slab stands over the deck is at its edge only: further in it is sunk under it, or it would be a plate lying on the ground
+        int raised = 0;
+        for (int i = 0; i < work.slabs.VertexCount; i++)
+            if (work.slabs.y[i] > DesertIsland.DeckY + 0.001f && DesertIsland.RoundedBox(work.slabs.x[i], work.slabs.z[i]) < -0.55f) raised++;
+        if (raised > 0) faults.Add($"slabs: {raised} points over the deck more than half a metre inside the edge");
+        Check("ISLAND_RIM_IS_TORN", faults.Count == 0 && work.slabs.TriangleCount > 80 * 200 && work.ledges.TriangleCount > 40 * 90 && work.bulges.TriangleCount > 18 * 150,
+            faults.Count > 0 ? string.Join("; ", faults.Take(4)) : $"{work.slabs.TriangleCount} triangles of slabs at the lip, {work.ledges.TriangleCount} of ledges (at most {DesertIslandGen.LedgeOut:F1} m out, under the deck) and {work.bulges.TriangleCount} of rock lower down, every one closed, none where the ropes, the lift, the slide or the planes pass");
+
+        // from the deck only what is nearly level with it shows past the edge: round the free sides, at one degree after another, there must be rock like that often
+        var broken = new bool[720];
+        for (int i = 0; i < work.slabs.VertexCount; i++)
+        {
+            if (work.slabs.y[i] < DesertIsland.DeckY - 0.2f || DesertIsland.RoundedBox(work.slabs.x[i], work.slabs.z[i]) < 0.15f) continue;
+            double dx = work.slabs.x[i] - DesertIsland.PlateauCentreX, dz = work.slabs.z[i] - DesertIsland.PlateauCentreZ;
+            int bin = (int)Math.Round(Math.Atan2(dz, dx) / (Math.PI * 2) * broken.Length), spread = (int)Math.Ceiling(0.5 / Math.Sqrt(dx * dx + dz * dz) / (Math.PI * 2) * broken.Length);
+            for (int k = -spread; k <= spread; k++) broken[((bin + k) % broken.Length + broken.Length) % broken.Length] = true;
+        }
+        int freeSides = 0, torn = 0;
+        for (int i = 0; i < broken.Length; i++)
+        {
+            float theta = i * 2f * (float)Math.PI / broken.Length, edge = DesertIslandGen.EdgeRadius(theta);
+            float x = DesertIsland.PlateauCentreX + (float)Math.Cos(theta) * edge, z = DesertIsland.PlateauCentreZ + (float)Math.Sin(theta) * edge;
+            if (DesertIslandScenery.RimTaken(x, z, 2.5f) || DesertIslandScenery.InAFall(x, z, 2f, 1000)) continue;
+            freeSides++; if (broken[i]) torn++;
+        }
+        Check("ISLAND_EDGE_IS_BROKEN_AT_THE_LEVEL_OF_THE_DECK", freeSides > 250 && torn > freeSides * 0.5,
+            $"round the free sides of the edge, rock nearly level with the deck juts past it at {torn} of {freeSides} half degrees");
+
+        // where the ropes, the lift, the slide and the planes pass, the paving is only chipped: a few centimetres past the edge, under the deck, never as far as the platform of the lift
+        var chips = work.chips;
+        var poor = new List<string>();
+        string shut = BodyProblem(chips, out _, out _, out _);
+        if (shut != null) poor.Add(shut);
+        for (int i = 0; i < chips.VertexCount && poor.Count < 4; i++)
+        {
+            float cx = chips.x[i], cz = chips.z[i];
+            if (DesertIsland.RoundedBox(cx, cz) > DesertIslandGen.ChipOut + 0.005f || chips.y[i] > DesertIsland.DeckY - 0.005f || cx > DesertLift.PlatformX0 - 0.02f)
+                poor.Add($"a chip at ({cx:F2},{chips.y[i]:F2},{cz:F2}) is too far out or too high");
+            else if (cx > DesertIsland.PlateauX1 - 1f && Math.Abs(cz - DesertSlide.MountZ) < DesertSlide.Width * 0.5f + DesertSlide.Thickness + 0.3f) poor.Add($"a chip at z {cz:F1} in the way of the slide");
+            else if (cz < DesertIsland.PlateauZ0 + 1f && (Math.Abs(cx - DesertIsland.JettyX) < DesertIsland.JettyHalfWidth + 0.2f || Enumerable.Range(0, DesertIsland.MaxMen).Any(k => Math.Abs(cx - DesertIsland.AnchorX(k)) < 0.3f)))
+                poor.Add($"a chip at x {cx:F1} where a rope or the jetty leaves");
+        }
+        // along the straight east side, where one stands to call the lift: half a metre after half a metre, something goes past the edge, and not by the same amount
+        var jut = new List<float>();
+        for (float from = DesertIsland.PlateauZ0 + DesertIsland.CornerRadius; from < DesertIsland.PlateauZ1 - DesertIsland.CornerRadius; from += 0.5f)
+        {
+            if (Math.Abs(from + 0.25f - DesertSlide.MountZ) < 4.5f) continue;
+            float most = 0f;
+            for (int i = 0; i < chips.VertexCount; i++)
+                if (chips.x[i] > DesertIsland.PlateauX1 - 1f && chips.z[i] >= from && chips.z[i] < from + 0.5f) most = Math.Max(most, chips.x[i] - DesertIsland.PlateauX1);
+            jut.Add(most);
+        }
+        int jutting = jut.Count(v => v >= 0.06f), uneven = jut.Zip(jut.Skip(1), (a, b) => Math.Abs(a - b)).Count(d => d >= 0.025f);
+        Check("ISLAND_PAVED_EDGE_IS_CHIPPED", poor.Count == 0 && jutting > jut.Count * 0.6 && uneven > jut.Count * 0.3,
+            poor.Count > 0 ? string.Join("; ", poor.Take(4))
+                : $"{chips.TriangleCount} triangles of broken paving, closed, under the deck and at most {DesertIslandGen.ChipOut:F2} m out; along the east side something juts at {jutting} of {jut.Count} half metres, unevenly at {uneven}");
+
+        // what floats and what pours off
+        var loose = DesertIslandScenery.Floating(1000);
+        var badRocks = loose.Where(f => !(DesertIsland.RoundedBox(f.x, f.z) > f.scale && f.y < DesertIsland.DeckY - 3f && !DesertIslandScenery.RimTaken(f.x, f.z, 0f))).ToList();
+        var falls = DesertIslandScenery.Falls(1000);
+        var badFalls = falls.Where(f => !(Math.Abs(DesertIsland.RoundedBox(f.x, f.z)) < 0.5f && !DesertIslandScenery.RimTaken(f.x, f.z, f.width) && f.length > 30f)).ToList();
+        Check("ISLAND_ROCKS_FLOAT_AND_SAND_POURS_BESIDE_IT", loose.Count >= 24 && badRocks.Count == 0 && falls.Count >= 4 && badFalls.Count == 0,
+            badRocks.Count + badFalls.Count > 0
+                ? string.Join("; ", badRocks.Take(3).Select(f => $"a loose rock at ({f.x:F1},{f.y:F1},{f.z:F1}) scale {f.scale:F2}").Concat(badFalls.Take(3).Select(f => $"a fall at ({f.x:F1},{f.z:F1}) is {DesertIsland.RoundedBox(f.x, f.z):F2} m from the edge")))
+                : $"{loose.Count} loose rocks off the lip and under the deck, {falls.Count} streams of sand from the edge, none where the ropes, the lift, the slide or the planes pass");
+
+        var struck = new List<string>();
+        foreach (int seed in seeds)
+        {
+            var rimwork = DesertIslandGen.Rim(seed);
+            foreach (var f in DesertIslandScenery.Falls(seed))
+                for (float down = 0.5f; down < f.length; down += 0.5f)
+                {
+                    float out_ = DesertIslandScenery.FallOut(down), x = f.x + f.outX * out_, z = f.z + f.outZ * out_, y = DesertIsland.DeckY - down;
+                    bool hit = false;
+                    foreach (var b in new[] { rimwork.slabs, rimwork.ledges, rimwork.bulges })
+                        for (int i = 0; i < b.VertexCount && !hit; i++) hit = Math.Abs(b.y[i] - y) < 0.6f && (b.x[i] - x) * (b.x[i] - x) + (b.z[i] - z) * (b.z[i] - z) < f.width * f.width * 0.16f;
+                    if (hit) { struck.Add($"world {seed}: the sand from ({f.x:F0},{f.z:F0}) strikes the rim {down:F0} m down"); break; }
+                }
+        }
+        Check("ISLAND_SAND_POURS_CLEAR_OF_THE_RIM", struck.Count == 0, struck.Count > 0 ? string.Join("; ", struck.Take(4)) : "every stream of sand falls clear of the ledges and of the rock under the rim");
+
+        var shards = new List<string>(); int shardTris = 0; float widest = 0f;
+        for (int k = 0; k < DesertIslandGen.ShardShapes; k++)
+        {
+            var b = DesertIslandGen.Shard(1000, k);
+            string closed = BodyProblem(b, out double volume, out _, out _);
+            if (closed != null || volume < 4.0) shards.Add($"shape {k}: {closed ?? $"only {volume:F1} cubic metres"}");
+            for (int i = 0; i < b.VertexCount; i++) widest = Math.Max(widest, (float)Math.Sqrt(b.x[i] * b.x[i] + b.z[i] * b.z[i]));
+            shardTris += b.TriangleCount;
+        }
+        Check("ISLAND_LOOSE_ROCKS_ARE_CLOSED_LUMPS", shards.Count == 0 && widest <= DesertIslandGen.ShardReach * 1.2f,
+            shards.Count > 0 ? string.Join("; ", shards) : $"{DesertIslandGen.ShardShapes} shapes, {shardTris / DesertIslandGen.ShardShapes} triangles each, every one closed and no wider than {widest:F1} m from its middle at scale 1");
     }
 
     /// <summary>What makes the island look like a rock from the sand: ledges in the underside, spurs hung under it, roots under its edge and lanterns on chains.</summary>
@@ -612,17 +798,38 @@ static class Program
                 if (!DesertIsland.OverPlate(cx, cz, -3f)) { inside = false; why += $" corner ({cx:F1},{cz:F1}) of {rows} rows is not on the plateau;"; }
             if (x0 < 47f + 2f) { clear = false; why += $" {rows} rows reach x {x0:F1}, too near the wall of the cathedral;"; }
             if (x1 + 1f > DesertIslandYard.RunwayX - 3.2f) { clear = false; why += $" {rows} rows reach x {x1:F1}, into the wing of a plane;"; }
+            if (z1 > DesertIslandYard.FirstPlaneZ - 3f) { clear = false; why += $" {rows} rows reach z {z1:F1}, by the first plane;"; }
             for (int r = 0; r < rows; r++)
+            {
+                DesertIslandYard.ShelterRect(r, out float sx0, out float sz0, out float sx1, out float sz1);
                 for (int b = 0; b < DesertIslandYard.Bays; b++)
                 {
                     DesertIslandYard.Bay(r, b, out float bx, out float bz);
-                    if (bx < x0 || bx > x1 || bz < z0 || bz > z1) { inside = false; why += $" bay {r}/{b} is outside the roof;"; }
-                    if (b > 0) { DesertIslandYard.Bay(r, b - 1, out _, out float pz); if (Math.Abs(bz - pz - DesertIslandYard.BayPitch) > 1e-4f) spaced = false; }
-                    if (r > 0) { DesertIslandYard.Bay(r - 1, b, out float px, out _); if (Math.Abs(bx - px - DesertIslandYard.RowPitch) > 1e-4f) spaced = false; }
+                    if (bx < sx0 || bx > sx1 || bz < sz0 || bz > sz1) { inside = false; why += $" bay {r}/{b} is outside its shelter;"; }
+                    if (b > 0) { DesertIslandYard.Bay(r, b - 1, out float px, out float pz); if (Math.Abs(bx - px - DesertIslandYard.BayPitch) > 1e-4f || Math.Abs(bz - pz) > 1e-4f) spaced = false; }
+                    if (r > 0) { DesertIslandYard.Bay(r - 1, b, out float px, out float pz); if (Math.Abs(bz - pz - DesertIslandYard.RowPitch) > 1e-4f || Math.Abs(bx - px) > 1e-4f) spaced = false; }
                 }
+            }
         }
         Check("ISLAND_HANGAR_HAS_A_BAY_FOR_EVERY_BIKE_AND_IS_CLEAR", inside && spaced && clear && Math.Abs(Math.Abs(DesertIslandYard.BayHeading) - (float)Math.PI) < 1e-6f,
-            why.Length > 0 ? why : $"{DesertIslandYard.Bays} bays 2 m apart in each of up to {DesertIslandYard.MaxRows} rows 3.4 m apart, on the plateau, 2 m from the wall of the cathedral and 3 m from the wing of the nearest plane, facing south");
+            why.Length > 0 ? why : $"{DesertIslandYard.Bays} bays {DesertIslandYard.BayPitch:F2} m apart in each of up to {DesertIslandYard.MaxRows} rows {DesertIslandYard.RowPitch:F0} m apart, on the plateau, 2 m from the wall of the cathedral and clear of the planes, facing south");
+        // side by side, never one behind another: the way out of a bay (south, where its nose looks) is open for the whole lane up to the row in front, and there is room to walk between two bikes
+        float between = DesertIslandYard.BayPitch - DesertIslandYard.BikeWidth, lane = DesertIslandYard.RowPitch - DesertIslandYard.BikeLength;
+        bool noseClear = true; string noseWhy = "";
+        for (int r = 0; r < DesertIslandYard.MaxRows; r++)
+            for (int b = 0; b < DesertIslandYard.Bays; b++)
+            {
+                DesertIslandYard.Bay(r, b, out float bx, out float bz);
+                for (int r2 = 0; r2 < DesertIslandYard.MaxRows; r2++)
+                    for (int b2 = 0; b2 < DesertIslandYard.Bays; b2++)
+                    {
+                        DesertIslandYard.Bay(r2, b2, out float ox, out float oz);
+                        if ((r2 != r || b2 != b) && Math.Abs(ox - bx) < DesertIslandYard.BikeWidth && oz < bz && bz - oz < DesertIslandYard.BikeLength + 4.5f)
+                        { noseClear = false; noseWhy = $" bay {r2}/{b2} stands {bz - oz:F1} m in front of bay {r}/{b};"; }
+                    }
+            }
+        Check("ISLAND_HANGAR_BIKES_STAND_SIDE_BY_SIDE_NEVER_ONE_IN_FRONT_OF_ANOTHER", noseClear && between >= 1f && lane >= 4.5f,
+            noseWhy.Length > 0 ? noseWhy : $"{between:F2} m of free space between two bikes side by side, {lane:F2} m of open lane in front of every row");
 
         // the runway
         double roll = DesertIslandYard.TakeoffRoll(DesertFlight.TakeoffSpeed);

@@ -817,7 +817,7 @@ Said here so they can be changed.
   character like the books, not in the run. The price is a quarter of the track's, rounded to 25 (875 to 4,625 points), because points come from killing and not from lapping; the dearest is a long session's savings. The numbers and the prices are formulas in `DesertBikeDefs.FromPista` (one
   line each to change). A bike for each run only would have left the garage empty at every start.
 - **The track's bikes come without the track's pilot.** The player's own body is already in the saddle, seated as the bike's style asks (`DesertBikeDef`: hips, feet and lean) with the first-person arms of Ruggine put back on the grips of the model: a second body would have had to
-  be kept in step with the first in co-op and in the split screen. The garage has ten bays, one for each bike of the catalogue (`DesertGarage.Bays`): an eleventh bike needs a longer roof and one more bay.
+  be kept in step with the first in co-op and in the split screen. The garage has ten bays, one for each bike of the catalogue (`DesertGarage.Bays`): an eleventh bike needs a longer roof and one more bay (on the island the ten, side by side, already fill the strip between the cathedral and the runway: there an eleventh needs them closer, and `tools/desertlab` says so).
 - **The Select menu does not stop the game and closes itself when you are hurt** (22 November): in co-op nothing stops, and a pause that hides the player from a monk is a place to hide; so the panel blocks only the commands of its own seat and gives way to the first hit, a fall or the pause menu.
 
 ## How to check

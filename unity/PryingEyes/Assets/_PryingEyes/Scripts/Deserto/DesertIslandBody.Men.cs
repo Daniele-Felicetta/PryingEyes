@@ -11,8 +11,11 @@ namespace PryingEyes.Deserto
     public sealed partial class DesertIslandBody
     {
         Transform crew;
-        Material crewMaterial;
+        Material crewMaterial, haulerRopeMaterial;
         readonly Mesh[] strideMeshes = new Mesh[2];
+        // the men's ropes are old hemp, dark with the sweat of their hands: lighter and a ruler's line against the sky, they looked drawn on the picture
+        static readonly Color HaulerRope = new Color(0.30f, 0.24f, 0.17f);
+        const float HaulerRopeFar = 0.72f;                            // finer than the climbing rope far away: nobody has to find them
         const float BodyDistance = 130f;
         const int HaulerCurve = 16;                                   // the points of the slack curve from the roller down to the man
         const int HaulerRopePoints = 2 + HaulerCurve + 4;             // the cleat, the roller, the curve, over the shoulder, the two hands, the loose end
@@ -65,6 +68,9 @@ namespace PryingEyes.Deserto
         {
             crew = new GameObject("Uomini dell'isola").transform;
             crewMaterial = DesertScatter.PropMaterial(true);          // things that move: one brightness, wherever they are
+            haulerRopeMaterial = new Material(ropeMaterial) { name = "Isola: corde degli uomini" };          // (the climbing rope's, made before: BuildRope)
+            haulerRopeMaterial.SetColor("_Color", HaulerRope);          // IslandRope.shader
+            haulerRopeMaterial.SetColor("_BaseColor", HaulerRope);          // the lit fallback
             strideMeshes[0] = HaulerFigure(true);
             strideMeshes[1] = HaulerFigure(false);
         }
@@ -72,6 +78,7 @@ namespace PryingEyes.Deserto
         void ClearCrew()
         {
             if (crewMaterial != null) Destroy(crewMaterial);
+            if (haulerRopeMaterial != null) Destroy(haulerRopeMaterial);
             foreach (var m in strideMeshes) if (m != null) Destroy(m);
         }
 
@@ -144,7 +151,7 @@ namespace PryingEyes.Deserto
             fr.shadowCastingMode = ShadowCastingMode.On;
             var rope = new GameObject("Corda").AddComponent<LineRenderer>();
             rope.transform.SetParent(h.root, false);
-            rope.sharedMaterial = ropeMaterial;
+            rope.sharedMaterial = haulerRopeMaterial;
             rope.useWorldSpace = true;
             rope.positionCount = HaulerRopePoints;
             rope.widthMultiplier = 0.06f;
@@ -262,7 +269,8 @@ namespace PryingEyes.Deserto
             // the rope: from the cleat, over the roller, a long slack curve down to the man, over his right shoulder, through his hands, and its end hanging
             haulerPts[0] = tie;
             haulerPts[1] = roller;
-            float len = Vector3.Distance(roller, behind), slack = Mathf.Min(len * 0.012f, 2.4f);
+            // two hundred metres of rope hang in a belly, each man's a little differently, and it breathes slowly with the pull
+            float len = Vector3.Distance(roller, behind), slack = Mathf.Min(len * 0.035f, 7.5f) * (0.78f + 0.44f * Mathf.Repeat(h.k * 0.618f, 1f) + 0.07f * Mathf.Sin(clock * 0.8f + h.k * 2.1f));
             for (int j = 0; j < HaulerCurve; j++)
             {
                 // the points are closer together at the man's end, where one who stands on the sand sees the rope from near
@@ -275,7 +283,7 @@ namespace PryingEyes.Deserto
             haulerPts[HaulerRopePoints - 1] = tail;
             h.rope.SetPositions(haulerPts);
             haulerWidth ??= new AnimationCurve();
-            WidthByEye(h.rope, haulerPts, haulerKeys, haulerWidth);          // one width for the whole rope, taken at its middle, made a beam of its near end (the photographs of 2 December)
+            WidthByEye(h.rope, haulerPts, haulerKeys, haulerWidth, HaulerRopeFar);          // one width for the whole rope, taken at its middle, made a beam of its near end (the photographs of 2 December)
         }
     }
 }

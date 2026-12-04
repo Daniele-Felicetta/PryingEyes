@@ -71,7 +71,7 @@ namespace PryingEyes.Deserto
             slideBand = new GameObject("Scivolo: bordo");
             slideBand.transform.SetParent(transform, false);
             slideBand.transform.localPosition = new Vector3(DesertSlide.MountX - 0.55f, DesertIsland.DeckY, DesertSlide.MountZ);
-            var b = new IslandMesh { surf = IslandMesh.Smooth };
+            var b = new IslandMesh { surf = IslandMesh.Rust };
             float half = DesertSlide.Width * 0.5f;
             for (int k = 0; k < 9; k++) b.Box(new Vector3(0f, 0.015f, -half + 0.25f + k * (2f * half - 0.5f) / 8f), new Vector3(1.0f, 0.02f, (2f * half - 0.5f) / 8f), (k & 1) == 0 ? Hazard : LiftAsphalt, true, false);
             AttachMesh(slideBand.transform, Keep(b.ToMesh("Isola: bordo dello scivolo")), ShadowCastingMode.Off);
@@ -155,7 +155,7 @@ namespace PryingEyes.Deserto
             go.transform.SetParent(slideRoot, false);
             go.transform.SetPositionAndRotation(SlideSurfacePoint(s0), Quaternion.Euler(0f, slideHeading, 0f));
 
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
+            var m = new IslandMesh { surf = IslandMesh.Rust };
             float Zs(int i) => slideSecs[i] - s0;
             float Ys(int i) => DesertSlide.Drop(slideSecs[i]) - drop0;
             Vector3 P(int i, float u, float dy) => new Vector3(u, Ys(i) + dy, Zs(i));
@@ -273,7 +273,7 @@ namespace PryingEyes.Deserto
             armGo.transform.SetParent(go.transform, false);
             armGo.transform.localPosition = new Vector3(-(hw + ww + 0.25f), 1.0f, 0f);
             slideArm = armGo.transform;
-            var am = new IslandMesh { surf = IslandMesh.Smooth };
+            var am = new IslandMesh { surf = IslandMesh.Rust };
             for (int i = 0; i < 10; i++) am.Box(new Vector3((i + 0.5f) * armLen / 10f, 0f, 0f), new Vector3(armLen / 10f, 0.14f, 0.14f), (i & 1) == 0 ? Hazard : Iron);
             AttachMesh(slideArm, SlideKeep(am.ToMesh("Isola: sbarra dello scivolo")), ShadowCastingMode.On);
             slideArmCollider = armGo.AddComponent<BoxCollider>();
@@ -287,7 +287,7 @@ namespace PryingEyes.Deserto
             var go = new GameObject("Scivolo: testa");
             go.transform.SetParent(slideRoot, false);
             slideHeadT = go.transform;
-            var m = new IslandMesh { surf = IslandMesh.Smooth };
+            var m = new IslandMesh { surf = IslandMesh.Rust };
             m.Beam(new Vector3(-hw - 0.4f, 0.5f, 0f), new Vector3(hw + 0.4f, 0.5f, 0f), 0.3f, 0.3f, Hazard);
             for (int sg = -1; sg <= 1; sg += 2) m.Box(new Vector3(sg * (hw + 0.4f), 0.25f, 0f), new Vector3(0.3f, 0.5f, 0.3f), Iron);
             m.emit = 0.46f;
