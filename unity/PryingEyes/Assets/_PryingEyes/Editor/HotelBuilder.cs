@@ -211,12 +211,14 @@ namespace PryingEyes.EditorTools
         }
 
         /// <summary>Emissione che sopravvive al salvataggio. URP rimette _EMISSION a posto in base ai flag GI del
-        /// materiale, e da codice partono a EmissiveIsBlack: cosi' lampadine e finestre restavano spente.</summary>
+        /// materiale: tiene il bagliore solo se il flag dice che emette (BakedEmissive o RealtimeEmissive). Con None lo toglie
+        /// (cosi' lampadine, paralumi, il pannello e la freccia dell'ascensore sono rimasti spenti dall'8 novembre): chi non deve
+        /// entrare nella luce cotta usa RealtimeEmissive, che con la GI in tempo reale spenta non illumina niente.</summary>
         static void Emissive(Material m, Color hdr, bool bakeIntoGI)
         {
             m.SetColor("_EmissionColor", hdr);
             m.globalIlluminationFlags = bakeIntoGI ? MaterialGlobalIlluminationFlags.BakedEmissive
-                                                   : MaterialGlobalIlluminationFlags.None;
+                                                   : MaterialGlobalIlluminationFlags.RealtimeEmissive;
             m.EnableKeyword("_EMISSION");
             EditorUtility.SetDirty(m);
         }
@@ -267,7 +269,9 @@ namespace PryingEyes.EditorTools
             feltMat = LitMat("Felt", new Color(0.035f, 0.075f, 0.05f), 0f, 0.03f);
             faceMat = LitMat("ClockFace", new Color(0.78f, 0.74f, 0.62f), 0f, 0.4f);
             shadeMat = LitMat("LampShade", new Color(0.30f, 0.22f, 0.14f), 0f, 0.1f);
-            Emissive(shadeMat, new Color(1f, 0.70f, 0.38f) * 1.4f, bakeIntoGI: false);
+            Emissive(shadeMat, new Color(1.2f, 0.76f, 0.4f), bakeIntoGI: false);
+            // brighter level with the bulb, amber towards the rims (modelli/hotel/genera_paralume.py)
+            shadeMat.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_PryingEyes/Textures/Lampade/paralume_luce.png"));
         }
 
         // ---------- helpers ----------

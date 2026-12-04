@@ -430,7 +430,9 @@ namespace PryingEyes.Proc
             l.range = range;
             l.shadows = LightShadows.None;
             c.fi.lights.Add(l);
-            return LightPool.Register(l, shadow, wanted, electric);
+            var pl = LightPool.Register(l, shadow, wanted, electric);
+            if (parent != null && parent != c.parent && parent != c.props) pl.glow = LampGlow.Of(parent);      // the lamp's own bulb, shade or tube
+            return pl;
         }
 
         static Material EmissiveMat(string name) => ProcKit.Mat(name);

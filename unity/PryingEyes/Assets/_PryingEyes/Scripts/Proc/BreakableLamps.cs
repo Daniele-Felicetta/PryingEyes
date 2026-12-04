@@ -14,6 +14,8 @@ namespace PryingEyes.Proc
         static readonly HashSet<string> Names = new HashSet<string> { "Abatjour", "Lampadina", "Neon", "Applique", "arr_lampada", "AstaScialitica" };
         readonly List<BreakableLamp> list = new List<BreakableLamp>();
         public IReadOnlyList<BreakableLamp> List => list;
+        /// <summary>Se il nome di un oggetto e' quello di una lampada che si rompe.</summary>
+        public static bool IsKind(string name) => Names.Contains(name);
 
         public static void Build(FloorInstance fi)
         {
@@ -27,7 +29,7 @@ namespace PryingEyes.Proc
             {
                 if (pl == null || !pl.electric || pl.l == null) continue;
                 var p = pl.l.transform.parent;
-                if (p == null || !Names.Contains(p.name) || p.GetComponent<BreakableLamp>() != null) continue;
+                if (p == null || !IsKind(p.name) || p.GetComponent<BreakableLamp>() != null) continue;
                 var b = p.gameObject.AddComponent<BreakableLamp>();
                 b.Init(pl, I.list.Count);
                 I.list.Add(b);
@@ -71,27 +73,9 @@ namespace PryingEyes.Proc
         {
             if (Broken) return;
             Broken = true;
-            if (pl != null) { pl.wanted = false; if (pl.l != null) pl.l.enabled = false; }
+            if (pl != null) { pl.wanted = false; if (pl.l != null) pl.l.enabled = false; pl.glow?.Set(0f); }     // bulb, shade or tube go dark
             var lf = GetComponent<LampFlicker>(); if (lf != null) lf.enabled = false;
             var nf = GetComponent<NeonFlicker>(); if (nf != null) nf.enabled = false;
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                bool changed = false;
-                for (int k = 0; k < mats.Length; k++)
-                {
-                    var m = mats[k];
-                    if (m == null) continue;
-                    string n = m.name;
-                    string off = n.Contains("paralume") && !n.Contains("spento") ? "paralume_spento"
-                               : n.Contains("lampadina") && !n.Contains("spenta") ? "lampadina_spenta"
-                               : n.Contains("neon") && !n.Contains("spento") ? "neon_spento" : null;
-                    if (off == null || !ProcKit.HasMat(off)) continue;
-                    mats[k] = ProcKit.Mat(off);
-                    changed = true;
-                }
-                if (changed) r.sharedMaterials = mats;
-            }
             if (col != null) col.enabled = false;
             if (!fx) return;
             Vector3 b = Bulb;

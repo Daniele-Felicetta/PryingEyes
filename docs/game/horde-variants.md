@@ -16,6 +16,10 @@ abbots (`FloorDirector.Retheme`); the variants are not re-themed. In co-op the h
 watching the statue. Clients replay the visible effects. The host also controls the Sentinel's aim, shot and damage.
 Clients animate its charge and recoil from enemy events and replay the amber bolt using protocol `pe-coop-40`.
 
+The monk's own robe is a dark bordeaux (`Editor/MonacoImport.cs`); until 3 December 2026 a much stronger tint, the same on the
+three colour channels, made it read as pale pink in lit rooms. The tints of the Appestato and the Flagellante were chosen on that
+paler cloth, so `Enemy.Varianti.cs` brings the cloth back to it before applying them (`PaleCloth`).
+
 ## Sentinel model and animation
 
 `modelli/sentinel/generate.py` exports the FBX and its patina texture to `unity/PryingEyes/Assets/_PryingEyes/Resources/Sentinel` when run with

@@ -178,10 +178,10 @@ The wardrobe, the cloth and the font's open lid are the three props worth a look
 - **Decimate eats thin parts**: at level 2 the steel uprights of the shelf break into segments and the thin tracery of the pew merges. It is below 4 % of
   the screen height, where the posts are less than a pixel, and it is the reason level 2 keeps 9 % and not 5 %.
 - **Concurrent Unity runs**: other worktrees run Unity at the same time. The runs of this page were made at below-normal CPU, disk and memory priority.
-- **A broken floor lamp probably keeps glowing** (seen in the code, never tried in the game): `BreakableLamp.Break` swaps a material only when its name
-  contains "paralume", "lampadina" or "neon", while `A_paralume` and `A_lampadina` map to the existing `LampShade` and `Bulb` assets, so the shade of a
-  shot floor lamp is not swapped, and `LampTest` does not look at the prop's meshes. The old lamp had the same shade role, so this is not new. It is also why
-  the bulb is in `A_paralume`: in `A_lampadina` it would stay at emission 4 inside a shade that goes dark.
+- **A broken floor lamp kept its shade** until 3 December 2026: the swap looked for "paralume", "lampadina" or "neon" in the
+  material's name, while the prop's roles `A_paralume` and `A_lampadina` map to the assets `LampShade` and `Bulb`. `LampGlow` now
+  matches the materials themselves ([what glows on a lamp](chandeliers.md#what-glows-on-a-lamp)), so both roles go dark with the
+  lamp. The bulb is still in `A_paralume`, chosen when `A_lampadina` would have stayed lit inside a shade that went dark.
 - **A hand-built outline that crosses itself is a bow tie**: the first valance of the stall walked each arch's two arcs in the wrong order (the arc centred on
   the left springing point is the one on the right) and came out as a row of dark figure-eights. Render any outline you build by hand.
 - **A bevel on a tiny box costs 44 triangles instead of 12** (`bx` with a radius): the altar's 36 rays and its crosses, a few millimetres wide, cost 1,400
@@ -238,6 +238,5 @@ The wardrobe, the cloth and the font's open lid are the three props worth a look
   game.
 
 Not verified: any playtest by a person, co-op; the look of the levels' switch in motion (popping); the look under the other themes' fog; the cost of a room packed
-with these props; the frame time of the theatre and the sanatorium with the five props of the second round; the font's open lid and the kitchens in a real game;
-whether a shot floor lamp goes dark (probably not, see "Traps"). The Blender previews and the Unity photos differ in tone mapping: the Unity photos are the
-reference.
+with these props; the frame time of the theatre and the sanatorium with the five props of the second round; the font's open lid and the kitchens in a real game.
+The Blender previews and the Unity photos differ in tone mapping: the Unity photos are the reference.

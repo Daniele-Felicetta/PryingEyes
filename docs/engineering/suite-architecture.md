@@ -89,8 +89,8 @@ production running on the same checkout. The runner is Windows because the engin
 variant has never been verified. After the guard the gate prints the census of the game's code in the run summary (`code_census.py`: sizes,
 cycles between folders, tests, flags) and keeps its whole result as `code-census.json` in the `lab-reports` artifact; that step reports and never fails.
 The checkout lists the only paths the gate reads (the `sparse-checkout` block of the workflow). It includes `wiki/`, which the wiki
-check reads, the `.py` scripts of `modelli/`, which the wiki's pages name, `.github/workflows/gate.yml`, which the CI page cites, and the `.asmdef`
-files of the game, which the census reads to know the assembly of each file.
+check reads, the `.py` scripts of `modelli/`, which the wiki's pages name, `.github/workflows/gate.yml`, which the CI page cites, the `.asmdef`
+files of the game, which the census reads to know the assembly of each file, and its materials, which `tools/test_lamp_materials.py` reads.
 Every source a wiki page cites must be in that list, or the gate fails with `WIKI_SOURCE_MISSING`. To check the list after a change,
 make a throwaway sparse copy with exactly those patterns and run the gate's commands there. There is no branch
 protection (`ship.ps1` pushes straight to `preview`), so the gate reports rather than blocks: a red run on `preview` is fixed before

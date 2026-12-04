@@ -23,6 +23,8 @@ namespace PryingEyes.Proc
         public float shadowK;
         /// <summary>La forza d'ombra della luce quando e' piena (Light.shadowStrength letta alla prima volta che accende l'ombra: le applique ne hanno una loro).</summary>
         public float fullStrength = 1f;
+        /// <summary>What glows on the lamp (bulb, shade, tube), following this light; null when nothing does.</summary>
+        public LampGlow glow;
     }
 
     /// <summary>Con la luce in tempo reale ogni stanza ha le sue lampade, ma solo quelle vicine al giocatore servono:
@@ -62,7 +64,36 @@ namespace PryingEyes.Proc
             return e;
         }
 
-        public static void Clear() { all.Clear(); }
+        public static void Clear() { all.Clear(); loose.Clear(); }
+
+        /// <summary>Glowing parts that no light owns (footlight bulbs, a mirror without its lamp): they follow the power, with the
+        /// delay of the nearest electric lamp.</summary>
+        static readonly List<(LampGlow glow, PoolLight near)> loose = new List<(LampGlow, PoolLight)>();
+        public static int LooseGlows => loose.Count;
+
+        /// <summary>After a floor is built: every lit electric part that no lamp claimed goes to the power.</summary>
+        public static void AdoptLooseGlows(Transform root)
+        {
+            loose.Clear();
+            if (root == null) return;
+            var taken = new HashSet<Renderer>();
+            foreach (var e in all) e.glow?.Claim(taken);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (taken.Contains(r)) continue;
+                var g = LampGlow.Single(r);
+                if (g == null) continue;
+                PoolLight near = null;
+                float best = float.PositiveInfinity;
+                foreach (var e in all)
+                {
+                    if (!e.electric || e.l == null) continue;
+                    float d = (e.l.transform.position - r.bounds.center).sqrMagnitude;
+                    if (d < best) { best = d; near = e; }
+                }
+                loose.Add((g, near));
+            }
+        }
 
         /// <summary>Le lampade del pool (le prove della corrente le leggono).</summary>
         public static IReadOnlyList<PoolLight> All => all;
@@ -116,9 +147,18 @@ namespace PryingEyes.Proc
 
         bool lastFull;
 
-        /// <summary>Dopo i tremolii (Update): le lampade elettriche alla scala della corrente. Con la corrente piena e l'ondata finita
-        /// basta un ultimo passaggio, poi non si tocca piu' niente.</summary>
+        /// <summary>Dopo i tremolii (Update): prima la corrente sulle luci, poi quello che si vede sulle lampadine.</summary>
         void LateUpdate()
+        {
+            ApplyPower();
+            ShowGlows();
+        }
+
+        /// <summary>Le lampade elettriche alla scala della corrente. Con la corrente piena e l'ondata finita basta un ultimo passaggio,
+        /// poi non si tocca piu' niente. Anche le lampade spente perche' lontane: senza, quelle viste al buio restavano al 40% per
+        /// tutto il piano. Le sole saltate da spente sono quelle riscritte da un tremolio (la corrente le moltiplica: da spente il
+        /// tremolio non le riscrive e si scurirebbero a ogni fotogramma).</summary>
+        void ApplyPower()
         {
             bool full = Power.On && Time.time - Power.OnTime > Power.CascadeTime + 0.5f;
             if (full && lastFull) return;
@@ -126,20 +166,41 @@ namespace PryingEyes.Proc
             for (int i = 0; i < all.Count; i++)
             {
                 var e = all[i];
-                if (!e.electric || e.l == null || !e.l.enabled) continue;
+                if (!e.electric || e.l == null) continue;
                 if (e.driven < 0)
                 {
                     var go = e.l.gameObject;
                     e.driven = go.GetComponent<LampFlicker>() != null || go.GetComponent<LightPulse>() != null || go.GetComponent<NeonFlicker>() != null ? 1 : 0;
                 }
                 float s = Power.Scale(e.delay);
-                if (e.driven == 1) { if (s != 1f) e.l.intensity *= s; }
+                if (e.driven == 1) { if (s != 1f && e.l.enabled) e.l.intensity *= s; }
                 else
                 {
                     float v = e.baseI * s;
                     if (e.l.intensity != v) e.l.intensity = v;
                 }
             }
+        }
+
+        /// <summary>Every lamp shows on its bulbs what its light is doing.</summary>
+        static void ShowGlows()
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                var e = all[i];
+                if (e.glow != null) e.glow.Set(GlowOf(e));
+            }
+            for (int i = 0; i < loose.Count; i++)
+                loose[i].glow.Set(LampGlow.Curve(Power.Scale(loose[i].near != null ? loose[i].near.delay : 0f)));
+        }
+
+        /// <summary>The level of a lamp's glow: dark when broken or switched off; a lamp culled because it is far is not being written,
+        /// so the power decides.</summary>
+        static float GlowOf(PoolLight e)
+        {
+            if (!e.wanted || e.l == null) return 0f;
+            float ratio = e.l.enabled ? (e.baseI > 0f ? e.l.intensity / e.baseI : 1f) : e.electric ? Power.Scale(e.delay) : 1f;
+            return LampGlow.Curve(ratio);
         }
 
         void Update()
