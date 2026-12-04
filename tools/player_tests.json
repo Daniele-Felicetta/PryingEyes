@@ -431,7 +431,7 @@
       "args": ["-batchmode", "-nographics", "-autotest", "-cattedraletest", "-nowaves", "-seed", "1000"],
       "mode": "cathedral",
       "timeout": 420,
-      "checks": 72,
+      "checks": 92,
       "needs": ["runtime"],
       "hazards": [],
       "photos": {"args": ["-cattedraleshots"], "needs": ["gpu"], "folder": "hotel_build/cattedrale"},
@@ -525,6 +525,18 @@
       "needs": ["runtime"],
       "hazards": [],
       "page": "docs/game/flying-island.md"
+    },
+    {
+      "name": "desertcantiere",
+      "label": "desertotest",
+      "source": "unity/PryingEyes/Assets/_PryingEyes/Scripts/Deserto/DesertTest.cs",
+      "args": ["-batchmode", "-nographics", "-autotest", "-desertotest", "-seed", "1000", "-desertonly", "cantiere"],
+      "mode": "desert",
+      "timeout": 600,
+      "needs": ["runtime"],
+      "hazards": [],
+      "photos": {"args": ["-desertshots"], "needs": ["gpu"], "folder": "hotel_build/deserto"},
+      "page": "docs/game/cathedral-and-catacombs.md"
     },
     {
       "name": "desertisolacosti",

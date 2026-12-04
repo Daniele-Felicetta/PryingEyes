@@ -308,6 +308,8 @@ same moment (seat 2 the sacristy and, when the new stone is already built but th
 
 On 2 December 2026 the lines that the lift of the island says while nobody is acting (move away from under it, it has landed, it is back up), which reached the first seat alone, were made to reach every seat on its own screen, each with the line that fits where it stands; a step of 6 checks, *gli avvisi dell'ascensore* (`SplitDesertTest.LiftNews`), looks at it: with the island two seats **79 of 79** and four **83 of 83**, without a window.
 
+On 4 December 2026 the sites of the cathedral came to open the window of the Fabbrica ([../game/cathedral-and-catacombs.md](../game/cathedral-and-catacombs.md#the-fabbrica)): the works step also checks, three times, that **F** on a site opens it in that seat's own half with the question on that work, and then confirms it. As the studio runs it (`python tools/studio.py test splitdesertotest`, three seats, no window): **84 of 84**.
+
 ## Not verified, limits
 
 - A **physical controller**: none was connected. The XInput calls answer without errors and everything else ran on injected states.

@@ -14,6 +14,9 @@ namespace PryingEyes.Proc
     {
         public static int Baked { get; private set; }
         static readonly List<ReflectionProbe> probes = new List<ReflectionProbe>();
+        static int lastShot = -100;
+        /// <summary>Una foto e' in corso proprio adesso: le luci (LightPool.HoldPoint) sono sue. Per fotogrammi, cosi' una coroutine fermata a meta' non lo lascia acceso.</summary>
+        public static bool Busy => Time.frameCount - lastShot <= 2;
 
         public static IEnumerator Bake(FloorInstance fi)
         {
@@ -61,7 +64,7 @@ namespace PryingEyes.Proc
                 LightPool.Tick(false, eye);
                 int id = p.RenderProbe();
                 int guard = 0;
-                do { yield return null; } while (p != null && !p.IsFinishedRendering(id) && ++guard < 30);
+                do { lastShot = Time.frameCount; yield return null; } while (p != null && !p.IsFinishedRendering(id) && ++guard < 30);
                 // il piano si e' rifatto mentre si fotografava (un'opera costruita nella cattedrale, un cambio di livello): le sue sonde non ci sono piu' e un'altra foto e' gia' cominciata, che tiene
                 // lei le luci (HoldPoint) e il conteggio (Baked). Questa si ferma qui, senza toccare niente: prima la sonda distrutta faceva cadere la coroutine con un'eccezione
                 if (p == null) yield break;
@@ -86,7 +89,7 @@ namespace PryingEyes.Proc
                 LightPool.Tick(false, eye);
                 int id = p.RenderProbe();
                 int guard = 0;
-                do { yield return null; } while (p != null && !p.IsFinishedRendering(id) && ++guard < 30);
+                do { lastShot = Time.frameCount; yield return null; } while (p != null && !p.IsFinishedRendering(id) && ++guard < 30);
                 n++;
             }
             LightPool.HoldPoint = null;
