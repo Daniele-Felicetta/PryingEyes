@@ -11,6 +11,7 @@ import skeleton as sk
 import body as bd
 import mats
 import gunmen as gu
+import haulers as hl
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.abspath(os.path.join(DIR, '../../unity/PryingEyes/Assets/_PryingEyes/Models'))
@@ -32,7 +33,7 @@ RIGID_HEAD = {'head', 'ears', 'eye', 'hair', 'moustache', 'brows', 'cap', 'peak'
               'helm_dots', 'helm_stripe'}
 RIGID_HIPS = {'keys', 'pouch'}
 TORSO_ONLY = {'jacket', 'zip', 'placket', 'pockets', 'buttons', 'belt', 'buckle', 'scarf', 'neck', 'coat', 'vest', 'collar', 'harness',
-              'lapel', 'bandolier', 'cartridges', 'cartridgetips', 'capelet', 'sash'}
+              'lapel', 'bandolier', 'cartridges', 'cartridgetips', 'capelet', 'sash', 'shoulderpad'}
 
 
 def tri_count(ob):
@@ -113,6 +114,8 @@ def weights_for(name, p):
         return sk.hand_weights(p, fingers=False)
     if name.startswith('glove'):
         return sk.hand_weights(p, fingers=True)
+    if name == 'jerkin':                        # an open waistcoat without sleeves: it stays with the trunk, or a raised arm tears its armholes
+        return sk.torso_weights(p)
     if name in TORSO_ONLY:
         return sk.body_weights(p, arm_margin=0.012, fingers=False, leg_scale=0.0)
     return sk.body_weights(p, fingers=False)
@@ -287,9 +290,9 @@ def pose_test(arm):
 
 
 def set_target(prefix):
-    """Where the model of this character goes: the human enemies have their own folder."""
+    """Where the model of this character goes: the human enemies and the haulers have their own folders."""
     global UNITY_DIR, TEX_DIR
-    UNITY_DIR = os.path.join(MODELS, 'Gunmen' if prefix in gu.ORDER else 'Survivors')
+    UNITY_DIR = os.path.join(MODELS, 'Gunmen' if prefix in gu.ORDER else 'Haulers' if prefix in hl.ORDER else 'Survivors')
     TEX_DIR = os.path.join(UNITY_DIR, 'Textures')
 
 
@@ -309,13 +312,14 @@ def stage_export(prefix):
     sc.cycles.samples = 24
     sc.cycles.use_denoising = False
     rigs = {o.name: json.loads(o['rig']) for obs in by_group.values() for o in obs if 'rig' in o}
+    own = hl if prefix in hl.ORDER else gu
     budget = dict(BUDGET)
-    budget.update(gu.BUDGET.get(prefix, {}))
+    budget.update(own.BUDGET.get(prefix, {}))
     out = []
     for g in GROUPS:
         if g not in by_group:
             continue
-        res = gu.RES.get(prefix, {}).get(g, RES[g])
+        res = own.RES.get(prefix, {}).get(g, RES[g])
         metallic = gu.METAL.get(prefix, 0.0) if g == 'armor' else 0.0
         out.append((g, *make_group(prefix, g, by_group[g], res, budget, metallic)))
     if 'eyes' in by_group:

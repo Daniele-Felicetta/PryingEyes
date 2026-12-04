@@ -9,8 +9,9 @@ using UnityEngine.Rendering.Universal;
 namespace PryingEyes.EditorTools
 {
     /// <summary>Importa i modelli di persone esportati da Blender (modelli/personaggi/genera_personaggi.py -- export): i quattro
-    /// sopravvissuti (Models/Survivors) e i due nemici armati (Models/Gunmen, vedi gunmen.py): texture, materiali URP Lit, rig Generic
-    /// senza clip (si anima da codice, SurvivorBody) e prefab in Resources/Survivors/&lt;id&gt; e Resources/Gunmen/&lt;id&gt;. Ogni modello ha
+    /// sopravvissuti (Models/Survivors), i due nemici armati (Models/Gunmen, vedi gunmen.py) e i tre uomini che tirano l'isola volante
+    /// (Models/Haulers, vedi haulers.py; con i LOD di mesh, perche' sono fino a dodici e quasi sempre lontani): texture, materiali URP
+    /// Lit, rig Generic senza clip (si anima da codice, SurvivorBody) e prefab in Resources/&lt;famiglia&gt;/&lt;id&gt;. Ogni modello ha
     /// i set di texture che ha (pelle, vestiti, capelli, occhi; i nemici anche 'armor' metallico e 'glow' luminoso). Shot() li fotografa
     /// a riposo in una scena vuota (non salvata).
     /// Da CLI: Unity.exe -batchmode -projectPath ... -executeMethod PryingEyes.EditorTools.SurvivorImport.RunAndShot -quit</summary>
@@ -19,6 +20,7 @@ namespace PryingEyes.EditorTools
         sealed class Family
         {
             public string folder, prefix;
+            public bool meshLods;
             public string Dir => "Assets/_PryingEyes/Models/" + folder;
             public string TexDir => Dir + "/Textures";
             public string MatDir => Dir + "/Materials";
@@ -29,6 +31,7 @@ namespace PryingEyes.EditorTools
         {
             new Family { folder = "Survivors", prefix = "Survivor" },
             new Family { folder = "Gunmen", prefix = "Gunman" },
+            new Family { folder = "Haulers", prefix = "Hauler", meshLods = true },
         };
         static readonly string[] Groups = { "skin", "outfit", "armor", "hair", "eyes", "glow" };
         /// <summary>Quanto brillano le parti 'glow' (visiere e spie): ben sopra 1 perche' il bloom le veda. La riga della visiera e' alta un
@@ -159,6 +162,7 @@ namespace PryingEyes.EditorTools
             mi.importCameras = false;
             mi.importLights = false;
             mi.isReadable = false;
+            mi.generateMeshLods = f.meshLods;
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.CalculateMikk;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;

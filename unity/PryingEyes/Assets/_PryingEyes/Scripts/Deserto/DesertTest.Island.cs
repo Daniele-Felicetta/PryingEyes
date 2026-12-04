@@ -345,6 +345,9 @@ namespace PryingEyes.Deserto
             yield return UseWithF(bell, "isola: la campana (con tutto)", deckY);
             Check("isola: il primo uomo costa punti E materiali, e viene assoldato", isl.Men == 1 && gm.score == 5000 - first.points && bank1 - Bank() == first.wood + first.iron + first.rare && first.points > 0 && first.wood + first.iron > 0,
                 $"{isl.Men} uomini, punti {5000 - gm.score} su {first.points}, materiali {bank1 - Bank()} su {first.wood + first.iron + first.rare}");
+            Check("isola: il nuovo assoldato arriva di corsa al suo posto, non compare dal nulla", isl.ManToRun(0) > 20f, $"ancora {isl.ManToRun(0):F1} m da correre");
+            float gather = DesertIslandBody.HeaveAt(0.40f), blow = DesertIslandBody.HeaveAt(0.80f);
+            Check("isola: sul richiamo la squadra si raccoglie sul primo suono e da' il colpo sul secondo", gather < -0.9f && blow > 0.99f && DesertIslandBody.HeaveAt(0f) == 0f && DesertIslandBody.HeaveAt(1.6f) == 0f, $"a 0,4 s {gather:F2}, a 0,8 s {blow:F2}");
 
             // ---------------------------------------------------------------- one man: the island goes, and carries what stands on it
             yield return PutAtBell(isl);
@@ -359,6 +362,8 @@ namespace PryingEyes.Deserto
             Check("isola: chi sta fermo sull'isola ci resta (la porta con se', senza staccarsi dal suolo)", IslandDrift(mine, pl) < 0.2f && air <= 2, $"scarto {IslandDrift(mine, pl):F2} m, {air} fotogrammi in aria");
             Check("isola: va davvero alla velocita' dichiarata (strada fatta / tempo)", Mathf.Abs(rate - DesertIsland.TargetSpeed(1)) < 0.06f, $"{rate:F2} m/s contro {DesertIsland.TargetSpeed(1):F2}");
             Check("isola: partendo si sente la roccia (un gemito, poi il rombo)", isl.Groans >= 1 && isl.RumblePlaying && isl.RumbleBlend > 0.15f, $"gemiti {isl.Groans}, rombo {(isl.RumblePlaying ? "acceso" : "spento")} a {isl.RumbleBlend:F2}");
+            yield return WaitFor(() => isl.ManToRun(0) <= 0f, 10f);
+            Check("isola: arrivato al suo posto, il nuovo uomo si mette alla corda", isl.ManToRun(0) <= 0f, $"ancora {isl.ManToRun(0):F1} m da correre");
             Vector3 firstMan = isl.ManPosition(0);
             Check("isola: l'uomo c'e', davanti all'isola e a terra, lontano (una figura, non un corpo)", isl.Haulers == 1 && Mathf.Abs(firstMan.y - ManStandsAt(firstMan.x, firstMan.z)) < 0.3f && firstMan.z < isl.Position.z - 100f && !isl.ManHasBody(0), $"{isl.Haulers} uomini, il primo a {firstMan:F1}");
 
@@ -388,6 +393,7 @@ namespace PryingEyes.Deserto
             float leftOff = hauler == null ? 99f : Vector3.Distance(line0.GetPosition(line0.positionCount - 2), hauler.LeftHand.position);
             Check("isola: da vicino l'uomo tira davvero: la corda gli passa sulla spalla e nelle due mani", hauler != null && hauler.Hauling && rightOff < 0.15f && leftOff < 0.15f,
                 hauler == null ? "nessun corpo" : $"mano destra a {rightOff * 100f:F0} cm dalla corda, sinistra a {leftOff * 100f:F0} cm");
+            Check("isola: da vicino e' uno dei tre uomini dell'isola, non uno dei sopravvissuti", hauler != null && hauler.name.EndsWith(SurvivorBody.HaulerIds[isl.ManLook(0)]), hauler == null ? "nessun corpo" : hauler.name);
             int steps0 = isl.ManSteps;
             yield return new WaitForSeconds(1.5f);
             Check("isola: accanto agli uomini si sentono i loro passi sulla sabbia (non tutti insieme)", isl.ManSteps > steps0 && isl.ManSteps - steps0 <= 16, $"{isl.ManSteps - steps0} passi in 1,5 s");
@@ -402,6 +408,7 @@ namespace PryingEyes.Deserto
             {
                 Vector3 man0 = isl.ManPosition(0);
                 yield return GoTo(man0.x + 9f, man0.z + 16f, 3f);
+                Gm.hud?.SetPrompt("");
                 yield return Snap("isola_09_gli_uomini_alla_corda", 10.0f, isl.ManPosition(0) + Vector3.up * 2.5f, 1.5f);
                 yield return Snap("isola_10_le_corde_dal_basso", 10.0f, isl.WorldOf(new Vector3(24f, 1f, DesertIsland.PlateauZ0 + 2f)), 1.5f);
                 yield return PutAtBell(isl);
@@ -428,9 +435,59 @@ namespace PryingEyes.Deserto
             int quietCalls = isl.Calls;
             yield return new WaitForSeconds(4.5f);
             Check("isola: ferma l'isola, il rombo si spegne e gli uomini non chiamano piu'", isl.RumbleBlend < 0.01f && isl.Calls == quietCalls, $"rombo {isl.RumbleBlend:F2}, richiami in 4,5 s: {isl.Calls - quietCalls}");
+            // braked: the men let the rope slack, some sit down, they wipe their brows and drink
+            float least = 1f;
+            for (int k = 0; k < isl.Haulers; k++) least = Mathf.Min(least, isl.ManEase(k));
+            Check("isola: ferma l'isola, tutti gli uomini allentano la corda", least > 0.9f, $"il meno rilassato a {least:F2}");
+            // a slack rope comes down to the sand in a curve (with its points too far apart it looked, from far off, like bent wire)
+            float sharpest = 0f; int onSand = 0;
+            for (int k = 0; k < isl.Haulers; k++)
+            {
+                var slack = isl.ManRope(k);
+                int last = slack.positionCount - 5;          // the last point of the rope as it hangs, behind the man; after it his shoulder, his two hands, the loose end
+                Vector3 end = slack.GetPosition(last);
+                bool lies = false;
+                for (int j = 2; j < last; j++)
+                {
+                    Vector3 a = slack.GetPosition(j - 1), b = slack.GetPosition(j), c = slack.GetPosition(j + 1);
+                    float d = Flat(b, end);
+                    if (d > 3f && d < 12f && Mathf.Abs(b.y - ManStandsAt(b.x, b.z)) < 0.3f) lies = true;
+                    if (d > 34f && d < 100f) sharpest = Mathf.Max(sharpest, Vector3.Angle(b - a, c - b));
+                }
+                if (lies) onSand++;
+            }
+            Check("isola: la corda allentata posa sulla sabbia e risale in una curva, senza spigoli", onSand == isl.Haulers && sharpest < 20f, $"{onSand} corde su {isl.Haulers} sulla sabbia, la svolta piu' brusca {sharpest:F0} gradi");
+            bool busy = false; float sat = 0f, since = Time.time;
+            Time.timeScale = 2.5f;
+            while (Time.time - since < 22f && !(busy && sat > 0.95f))
+            {
+                for (int k = 0; k < isl.Haulers; k++) { var doing = isl.ManGesture(k); busy |= doing == HaulGesture.Wipe || doing == HaulGesture.Drink; sat = Mathf.Max(sat, isl.ManSit(k)); }
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Check("isola: a isola ferma qualcuno si siede sulla sabbia, e qualcuno si asciuga la fronte o beve", busy && sat > 0.95f, $"gesti {busy}, seduto fino a {sat:F2}");
+            int standing = 0, seated = 0;
+            for (int k = 0; k < isl.Haulers; k++) if (isl.ManSit(k) < 0.05f) standing = k; else if (isl.ManSit(k) > 0.95f) seated = k;
+            int waves = isl.ManWaves;
+            Vector3 resting = isl.ManPosition(standing);
+            yield return GoTo(resting.x + 3f, resting.z - 4f, 1f);
+            yield return WaitFor(() => isl.ManWaves > waves, 8f);
+            Check("isola: chi si avvicina a un uomo fermo e in piedi viene salutato", isl.ManWaves > waves, $"saluti {isl.ManWaves - waves}");
+            if (shots)
+            {
+                Gm.hud?.SetPrompt("");          // the test's last F left its line up: nothing here ticks it away
+                yield return Snap("isola_09b_uomo_a_riposo", 10.0f, isl.ManPosition(standing) + Vector3.up * 1.1f, 0.8f);
+                Vector3 satAt = isl.ManPosition(seated);
+                yield return GoTo(satAt.x - 3.2f, satAt.z - 3.2f, 1f);
+                yield return Snap("isola_09c_uomo_seduto", 10.0f, isl.ManPosition(seated) + Vector3.up * 0.6f, 1.2f);
+            }
+            yield return PutAtBell(isl);
             yield return UseWithF(lever, "isola: la leva (lascia andare)", deckY);
             yield return new WaitForSeconds(3f);
             Check("isola: lasciata andare la leva l'isola riparte", !isl.Halted && isl.Speed > 0.3f, $"ferma {isl.Halted}, velocita' {isl.Speed:F2}");
+            float most = 0f;
+            for (int k = 0; k < isl.Haulers; k++) most = Mathf.Max(most, Mathf.Max(isl.ManEase(k), isl.ManSit(k)));
+            Check("isola: lasciata andare la leva si rialzano e riprendono la corda", most < 0.1f, $"il piu' indietro a {most:F2}");
 
             // ---------------------------------------------------------------- a work built while it goes: it waits for the cathedral
             Fabbrica.Banca.Deposit(Bundle.Of((Risorse.Legno, 40), (Risorse.Acciaio, 20)));
@@ -477,6 +534,29 @@ namespace PryingEyes.Deserto
                 if (man.z > isl.Position.z + DesertIsland.PlateauZ0 - 100f || Mathf.Abs(man.y - ManStandsAt(man.x, man.z)) > 0.3f) bad += $" [uomo {k + 1} a {man:F0}]";
             }
             Check("isola: tutti gli uomini camminano a terra davanti all'isola, ognuno sulla sua linea", bad.Length == 0, bad);
+            var looks = new HashSet<int>();
+            for (int k = 0; k < DesertIslandBody.Max; k++) looks.Add(isl.ManLook(k));
+            Check("isola: i dodici sono tre persone diverse, non uno solo copiato", looks.Count == SurvivorBody.HaulerIds.Length, $"{looks.Count} aspetti");
+            var sun = DesertSky.I;
+            if (sun != null)
+            {
+                float hourWas = DesertMode.Clock.hour; bool frozenWas = sun.Frozen;
+                sun.SetHour(23f, true);
+                yield return new WaitForSeconds(0.5f);
+                Check("isola: di notte ogni uomo porta la sua lanterna accesa", isl.ManLanternsLit == isl.Haulers, $"{isl.ManLanternsLit} lanterne per {isl.Haulers} uomini");
+                if (shots)
+                {
+                    Vector3 lead = isl.ManPosition(0);
+                    yield return GoTo(lead.x + 11f, lead.z - 13f, 2f);
+                    Gm.hud?.SetPrompt("");
+                    yield return Snap("isola_11b_uomini_di_notte", 22.8f, isl.ManPosition(4) + Vector3.up * 1.2f, 1.5f);
+                    yield return PutAtBell(isl);
+                }
+                sun.SetHour(11f, true);
+                yield return new WaitForSeconds(0.5f);
+                Check("isola: di giorno le lanterne sono riposte", isl.ManLanternsLit == 0, $"{isl.ManLanternsLit} lanterne accese");
+                sun.SetHour(hourWas, frozenWas);
+            }
             mine = isl.LocalOf(pl.transform.position); air = 0; timeA = Time.time;
             while (Time.time - timeA < 3f) { if (!cc.isGrounded) air++; yield return null; }
             Check("isola: a 4,4 m/s chi sta fermo sull'isola ci resta", IslandDrift(mine, pl) < 0.3f && air <= 2, $"scarto {IslandDrift(mine, pl):F2} m, {air} fotogrammi in aria");
@@ -484,6 +564,7 @@ namespace PryingEyes.Deserto
             if (shots)
             {
                 yield return GoTo(isl.Position.x + 18f, isl.Position.z - 260f, 4f);
+                Gm.hud?.SetPrompt("");
                 yield return Snap("isola_11_dodici_uomini", 10.0f, isl.WorldOf(new Vector3(18f, 0f, DesertIsland.PlateauZ0)), 1.5f);
             }
             // ---------------------------------------------------------------- the rope while the island goes: down a little, and let go with a hop

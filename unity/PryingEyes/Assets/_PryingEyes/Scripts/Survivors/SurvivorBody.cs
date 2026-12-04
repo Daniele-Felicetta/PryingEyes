@@ -27,6 +27,13 @@ namespace PryingEyes
         public Vector3 seatHips, seatPegs;
         public float seatLean;
         public float haul;                  // 0..1: hauls a rope laid over the right shoulder (the men of the flying island): bent forward, a short heavy step, both hands on the rope before the chest (the body says where it runs: HaulBehind and the rest)
+        // the hauler's own (with haul > 0): the crew's heave (-1 gathering himself, +1 throwing his weight on the rope), the rope let slack while the island stands (0..1), sat down on the sand
+        // (0..1), a gesture with how far through it he is (0..1), and a point of the world the head turns to with how much (0..1)
+        public float haulTug, haulEase, haulSit;
+        public HaulGesture haulGesture;
+        public float haulGestureT;
+        public Vector3 lookAt;
+        public float lookWeight;
 
         public static SurvivorInput Idle => new SurvivorInput { alive = true, grounded = true, weapon = -1, shotAge = 99f };
     }
@@ -111,7 +118,7 @@ namespace PryingEyes
         public Vector3 HaulLow { get; private set; }
         public bool Hauling => haulAmt > 0.5f;
         /// <summary>For whoever moves many bodies together: the point of the stride this one starts from (0..1), so that they do not all march on the same foot.</summary>
-        public void Stagger(float share) => phase = Frac(share);
+        public void Stagger(float share) { phase = Frac(share); haulSeed = share * 17.3f; }
         readonly WingsuitFabric[] wings = new WingsuitFabric[2];
         // in sella (sistema della radice = quello della moto: avanti +z, la sella a 0,885 m e z -0,28, le pedane a x 0,20, y 0,36): il bacino sopra la sella, il busto molto in avanti (le manopole
         // stanno a 0,45 m davanti: con meno busto il braccio non ci arriva), le caviglie sulle pedane
@@ -408,6 +415,7 @@ namespace PryingEyes
             seatAmt = Mathf.Lerp(seatAmt, inp.seated && inp.alive && !inp.downed ? 1f : 0f, K(12f, dt));
             glideAmt = Mathf.MoveTowards(glideAmt, inp.gliding && inp.alive && !inp.downed ? 1f : 0f, dt * 5f);
             haulAmt = Mathf.Lerp(haulAmt, inp.alive && !inp.downed && !inp.seated ? Mathf.Clamp01(inp.haul) : 0f, K(5f, dt));
+            if (haulAmt > 0.001f) BlendHaul(inp, dt);
             swimAmount = Mathf.MoveTowards(swimAmount, inp.swimming && inp.alive ? 1f : 0f, dt * 5f);
             pitchSmooth = Mathf.Lerp(pitchSmooth, inp.pitch * (1f - 0.75f * swimAmount), K(18f, dt));
             bool walking = inp.grounded && inp.alive && !inp.downed && !inp.seated && !inp.sliding &&
@@ -441,6 +449,7 @@ namespace PryingEyes
             }
             PoseLegs(inp, spd, stepLen, dt, walking);
             PoseArms(inp, dt);
+            if (haulAmt > 0.02f) PoseHaulHead();
         }
 
         void PoseSwim(SurvivorInput inp)
@@ -534,21 +543,24 @@ namespace PryingEyes
             float movingLean = 10f * sprintAmt + 14f * crouchAmt + 2f * gait + 9f * landing;
             float fwdLean = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(movingLean, -34f, slideAmt), -34f, downAmt), inp.seatLean > 0f ? inp.seatLean : SeatLean, seatAmt);
             fwdLean = Mathf.Lerp(fwdLean, inp.mantle.vault ? 59f : 45f, tuckAmt) + 11f * mantleRecovery;
-            // a hauler throws his weight on the rope, with a tug at every step
+            // a hauler throws his weight on the rope, with a tug at every step, and heaves with the crew on its call; at rest he stands up, or sits back on the sand
             float heave = Mathf.Sin(2f * cyc + 0.9f) * gait;
-            fwdLean = Mathf.Lerp(fwdLean, Mathf.Lerp(23f, 33f, gait) + 5f * heave, haulAmt);
+            fwdLean = Mathf.Lerp(fwdLean, Mathf.Lerp(25f, 37f, gait) + 4f * heave + (tugAmt > 0f ? 13f : 9f) * tugAmt, Pull);
+            fwdLean = Mathf.Lerp(fwdLean, Mathf.Lerp(6f, 21f, sitAmt), AtRest);
             float drop = 0.024f + 0.40f * crouchAmt + 0.06f * airAmt + 0.12f * landing + 0.26f * slideAmt
-                + 0.32f * tuckAmt + 0.12f * mantleRecovery + haulAmt * (0.05f + 0.018f * heave);
+                + 0.32f * tuckAmt + 0.12f * mantleRecovery + Pull * (0.05f + 0.018f * heave + 0.085f * Mathf.Max(0f, tugAmt) - 0.015f * Mathf.Min(0f, tugAmt));
             Vector3 slideDrift = -velLocal.normalized * (0.09f * slideAmt);
             Vector3 stand = rest[hips].prs + slideDrift +
-                new Vector3(Mathf.Sin(cyc) * 0.020f * gait, strideBob - drop, -0.09f * crouchAmt * (1f - slideAmt) + 0.19f * tuckAmt + 0.08f * haulAmt);
+                new Vector3(Mathf.Sin(cyc) * 0.020f * gait + Mathf.Sin(Time.time * 0.43f + haulSeed) * 0.030f * AtRest * (1f - gait), strideBob - drop,
+                    -0.09f * crouchAmt * (1f - slideAmt) + 0.19f * tuckAmt + Pull * (0.08f + 0.075f * Mathf.Max(0f, tugAmt)));
+            stand = Vector3.Lerp(stand, new Vector3(0f, 0.115f, -0.12f), sitAmt);          // a hauler sat on the sand (the hip joint a thigh's thickness above it)
             Vector3 sit = new Vector3(0f, 0.15f, -0.20f);
             hips.position = transform.TransformPoint(Vector3.Lerp(Vector3.Lerp(stand, sit, downAmt), inp.seatHips.y > 0f ? inp.seatHips : SeatHips, seatAmt));
             Vector3 r = Right, fw = transform.forward;
             Bend(hips, Mathf.Sin(cyc) * 5f * gait, Vector3.up);
             Bend(hips, Mathf.Cos(cyc) * 2.5f * gait, fw);
             float twist = -Mathf.Sin(cyc) * 6f * gait;
-            float breath = Mathf.Sin(Time.time * 1.7f + Slot) * 0.6f;
+            float breath = Mathf.Sin(Time.time * (1.7f + 0.9f * AtRest) + Slot + haulSeed) * (0.6f + 0.9f * AtRest);          // (out of breath when he stops)
             Bend(spine, fwdLean * 0.4f + pitch * 0.18f, r);
             Bend(spine, twist * 0.5f, Vector3.up);
             Bend(spine, -leanAmt * 6f - Mathf.Clamp(velLocal.x * 1.2f, -5f, 5f) * gait, fw);
@@ -559,7 +571,7 @@ namespace PryingEyes
             Bend(uchest, -leanAmt * 3f, fw);
             // la testa guarda dove guarda il giocatore: compensa il busto
             Bend(neck, pitch * 0.12f - fwdLean * 0.55f, r);
-            Bend(head, pitch * 0.18f - fwdLean * 0.45f + 15f * haulAmt, r);          // a hauler looks at the ground ahead of him
+            Bend(head, pitch * 0.18f - fwdLean * 0.45f + 15f * Pull, r);          // a hauler looks at the ground ahead of him
             Bend(head, leanAmt * 3f, fw);
         }
 
@@ -587,8 +599,10 @@ namespace PryingEyes
                 Transform th = left ? thighL : thighR, ft = left ? footL : footR;
                 Vector3 target = rest[ft].prs + md * (off * amp);
                 target.y += lifted * Mathf.Lerp(0.085f, 0.18f, sprintAmt) * gait * (1f - 0.35f * haulAmt);
-                // standing with the rope in his hands: one foot ahead and one behind, braced
-                target.z += haulAmt * (1f - gait) * (left ? 0.20f : -0.27f);
+                // standing with the rope in his hands: one foot ahead and one behind, braced; at rest easy, and sat down his heels drawn up in front of him
+                target.z += (1f - gait) * (Pull * (left ? 0.20f : -0.27f) + AtRest * (left ? 0.08f : -0.05f));
+                target.x += (1f - gait) * AtRest * Mathf.Sign(rest[ft].prs.x) * 0.035f;
+                target = Vector3.Lerp(target, new Vector3(rest[ft].prs.x * 1.45f, 0.085f, left ? 0.40f : 0.31f), sitAmt);
                 Vector3 air = rest[ft].prs + new Vector3(Mathf.Sign(rest[ft].prs.x) * 0.07f * fallAmt,
                     Mathf.Lerp(left ? 0.16f : 0.26f, 0.12f, fallAmt), Mathf.Lerp(left ? 0.22f : -0.21f, 0.12f, fallAmt));
                 target = Vector3.Lerp(target, air, airAmt);
@@ -644,7 +658,7 @@ namespace PryingEyes
         void SolveLeg(Transform th, Transform sh, Transform ft, int side, bool left)
         {
             Vector3 target = transform.TransformPoint(legTarget[side]);
-            Vector3 pole = transform.forward + Out(left) * (0.15f + 0.75f * tuckAmt + 0.35f * slideAmt) + Vector3.up * 0.25f * downAmt;
+            Vector3 pole = transform.forward + Out(left) * (0.15f + 0.75f * tuckAmt + 0.35f * slideAmt + 0.2f * sitAmt) + Vector3.up * (0.25f * downAmt + 1.6f * sitAmt);
             SolveLimb(th, sh, ft, target, pole, legL1, legL2);
             // piede: parallelo al terreno, punta in giu' alla spinta e un po' in su all'appoggio del tallone
             float off = legOff[side], pitch = (off < 0f ? -off * 22f : -off * 8f) * gait - legLift[side] * 8f * gait;
@@ -656,7 +670,7 @@ namespace PryingEyes
                 pitch = Mathf.Lerp(pitch, SlideLead(left) ? -12f : 15f, slideAmt);
                 heading = Mathf.Clamp(Mathf.Atan2(velLocal.x, velLocal.z) * Mathf.Rad2Deg, -55f, 55f) * slideAmt;
             }
-            ft.rotation = transform.rotation * tilt * Quaternion.Euler(pitch, heading, 0f) * rest[ft].rs;
+            ft.rotation = transform.rotation * tilt * Quaternion.Euler(pitch - 14f * sitAmt, heading, 0f) * rest[ft].rs;
         }
 
         /// <summary>Due ossa a posizione raggiunta: l'estremo (polso, caviglia) va su 'target' (mondo), il gomito o il ginocchio verso 'pole'.</summary>
@@ -765,32 +779,6 @@ namespace PryingEyes
             handR.rotation = Quaternion.Slerp(h0, handR.rotation, seatAmt);
             bool trig = g.triggerR != null && inp.shotAge < 0.35f;
             AimFingers(fingR, fingDirR, handR, curlAxisR, g.fingR, g.thumbR, trig ? g.triggerR : null, wt);
-        }
-
-        /// <summary>Hauls a rope laid over the right shoulder: the right hand grips it high before that shoulder, the left one lower across the chest, the elbows down and out. The points of the rope
-        /// (in the world) are worked out from the shoulders as this pose leaves them and stay in HaulBehind, HaulOver, HaulHigh and HaulLow for whoever draws it.</summary>
-        void PoseHaulArms(SurvivorInput inp)
-        {
-            SwingArm(true, 0f, inp); SwingArm(false, 0f, inp);
-            Vector3 fwd = transform.forward, up = Vector3.up, right = Out(false), shoulder = uarmR.position;
-            HaulOver = shoulder + up * 0.09f - right * 0.05f;
-            HaulBehind = HaulOver - fwd * 0.12f + up * 0.13f;          // the rope comes down from behind and above
-            HaulHigh = HaulOver + fwd * 0.23f - up * 0.19f - right * 0.03f;
-            HaulLow = HaulOver + fwd * 0.27f - up * 0.38f - right * 0.18f;
-            for (int side = 0; side < 2; side++)
-            {
-                bool left = side == 0;
-                Transform u = left ? uarmL : uarmR, l = left ? larmL : larmR, h = left ? handL : handR;
-                Quaternion u0 = u.rotation, l0 = l.rotation, h0 = h.rotation;
-                Vector3 wrist = (left ? HaulLow : HaulHigh) + Out(left) * 0.055f - fwd * 0.02f;
-                SolveLimb(u, l, h, wrist, Out(left) * 0.8f + Vector3.down * 0.9f - fwd * 0.25f, armL1, armL2);
-                AimHand(h, Quaternion.LookRotation((fwd * 0.25f - Out(left)).normalized, (fwd + up * 0.35f).normalized), left ? frameRsL : frameRsR);
-                u.rotation = Quaternion.Slerp(u0, u.rotation, haulAmt);
-                l.rotation = Quaternion.Slerp(l0, l.rotation, haulAmt);
-                h.rotation = Quaternion.Slerp(h0, h.rotation, haulAmt);
-            }
-            AimFingers(fingR, fingDirR, handR, curlAxisR, null, null, null, null, 1.5f * haulAmt);
-            AimFingers(fingL, fingDirL, handL, curlAxisL, null, null, null, null, 1.5f * haulAmt);
         }
 
         /// <summary>The swing of an arm against the legs, -1 (fully back) to 1 (fully forward): the left arm is forward when the right foot is (the leg's phase is <c>phase</c> for the left
