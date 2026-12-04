@@ -11,27 +11,39 @@ namespace PryingEyes.Deserto
     public static class DesertIslandYard
     {
         // ------------------------------------------------------------------ the hangar
-        /// <summary>The bays of the hangar: a bike is parked in each, the muzzle to the south (the way the desert lies, and the way the bikes of the old garage on the sand looked). The bays of a row are
-        /// 2 m apart along z; the rows (one for every seat of a split screen, as in the old garage) are 3.4 m apart along x.</summary>
-        public const float HangarX0 = 53f, RowPitch = 3.4f, HangarZ0 = 8f, BayPitch = 2f;
+        /// <summary>The bays of the hangar: a bike is parked in each, side by side along x, the muzzle to the south (the way the desert lies, and the way the bikes of the old garage on the sand looked), so
+        /// that none of them has another in front of it. The rows (one for every seat of a split screen) stand one behind the other to the north, each under a shelter of its own, far enough apart that a
+        /// bike pulls out of its bay into an open lane and turns there.</summary>
+        public const float HangarX0 = 50.4f, BayPitch = 1.75f, HangarZ0 = 10f, RowPitch = 7f;
         public const int Bays = 10, MaxRows = 4;
+        /// <summary>How far the shelter of a row reaches past the middle of its outer bays (<see cref="ShelterSide"/>) and past the middle of its bikes, to the front and to the back (<see cref="ShelterEnd"/>).</summary>
+        public const float ShelterSide = 1.2f, ShelterEnd = 2.2f;
+        /// <summary>A parked bike: the width and the length of its collider (DesertBike), for the rules of the spacing.</summary>
+        public const float BikeWidth = 0.62f, BikeLength = 1.95f;
         /// <summary>Radians as the riders count them (0 = +z): the bikes face south.</summary>
         public const float BayHeading = (float)Math.PI;
 
         public static void Bay(int row, int bay, out float x, out float z)
         {
-            x = HangarX0 + RowPitch * Math.Max(0, Math.Min(MaxRows - 1, row));
-            z = HangarZ0 + BayPitch * Math.Max(0, Math.Min(Bays - 1, bay));
+            x = HangarX0 + BayPitch * Math.Max(0, Math.Min(Bays - 1, bay));
+            z = HangarZ0 + RowPitch * Math.Max(0, Math.Min(MaxRows - 1, row));
         }
 
-        /// <summary>The ground the roof covers (x0, z0, x1, z1) for so many rows: a margin of 1.6 m round the outer bays.</summary>
+        /// <summary>The ground that the shelter of one row covers (x0, z0, x1, z1).</summary>
+        public static void ShelterRect(int row, out float x0, out float z0, out float x1, out float z1)
+        {
+            Bay(row, 0, out float first, out float z);
+            Bay(row, Bays - 1, out float last, out _);
+            x0 = first - ShelterSide; x1 = last + ShelterSide;
+            z0 = z - ShelterEnd; z1 = z + ShelterEnd;
+        }
+
+        /// <summary>The ground that the shelters of so many rows cover, lanes between them included (x0, z0, x1, z1).</summary>
         public static void HangarRect(int rows, out float x0, out float z0, out float x1, out float z1)
         {
             int r = Math.Max(1, Math.Min(MaxRows, rows));
-            x0 = HangarX0 - RowPitch * 0.5f;
-            x1 = HangarX0 + RowPitch * (r - 1) + RowPitch * 0.5f;
-            z0 = HangarZ0 - 1.6f;
-            z1 = HangarZ0 + BayPitch * (Bays - 1) + 1.6f;
+            ShelterRect(0, out x0, out z0, out x1, out _);
+            ShelterRect(r - 1, out _, out _, out _, out z1);
         }
 
         // ------------------------------------------------------------------ the runway

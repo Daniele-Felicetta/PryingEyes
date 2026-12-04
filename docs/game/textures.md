@@ -80,7 +80,7 @@ shaft that is 3 m high.
 | `linoleo` | Sanatorium floors | 25 cm tiles of speckled vinyl, each with its tone, grimy seams, heel scuffs, a sheen that is smoother along the walking lanes. |
 | `vernice_verde` | Sanatorium wall paint | Semi-gloss oil paint with brush marks, scuffs and chips down to the undercoat. No height gradient, so it repeats. |
 | `pietra_muro` | Church and catacomb walls, 4.2 m per repetition | Dressed limestone courses: every block has its own tone (wide enough between blocks that the courses read from across a room), a gently domed face with a few pits and mineral flecks; rounded and chipped arrises; 26 mm recessed lime mortar; a few paler replaced blocks; rain runs, soot and damp. |
-| `pietra_lastre` | Church flagstones, 4.8 m | Courses of slabs worn smooth at the centre, hairline cracks that wander, dirt and damp packed in the joints. |
+| `pietra_lastre` | Church flagstones, 4.8 m | Courses of slabs worn smooth at the centre, hairline cracks that start at a joint, wander and thin to nothing (until December 2026 they followed a contour of noise and drew rings, like the lines of a map), dirt and damp packed in the joints. The deck of the flying island wears it too. |
 | `pietra_massello` | Capitals, cornices, statue stone, 1.5 m | Carved limestone without joints: fine pores, flecks, weathered patches with ragged edges. |
 | `pietra_colonna` (new) | Shaft of the arena columns, 2.4 m | Three drums of 80 cm, each one a single stone that goes all the way round, so the texture wraps with no vertical seam. |
 | `pietra_cripta` | Crypt walls and floor | Rubble: rounded fieldstones of different sizes in wide dark mortar, moss in the hollows, white salts. |

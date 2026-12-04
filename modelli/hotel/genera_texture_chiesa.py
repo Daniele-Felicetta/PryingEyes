@@ -173,6 +173,39 @@ def pietra_muro(n=2048):
     save_mm("pietra_muro", match(base, 0.370), h, sm, ao, mm)
 
 
+def wandering_cracks(n, edge, gate, rng, mm, count=11):
+    """Hairline cracks, 0..1: each starts at a joint (``edge``: pixels to the nearest one), where ``gate`` is high, wanders into the
+    slab with a few kinks and thins to nothing. A crack drawn along a contour of noise closed on itself in rings and loops, like the
+    lines of a map."""
+    scale = 4                                                          # drawn four times as large, then averaged down
+    canvas = Image.new("L", (n * scale, n * scale), 0)
+    draw = ImageDraw.Draw(canvas)
+    away_y, away_x = np.gradient(edge)
+    weight = np.where(edge < 2.0, gate + 0.12, 0.0).ravel().astype(np.float64)
+    weight /= weight.sum()
+
+    def walk(x, y, heading, length, wide):
+        step, done, aim = 9.0, 0.0, heading
+        while done < length:
+            heading += rng.normal(0.0, 0.28) + (rng.choice((-1.0, 1.0)) * 0.8 if rng.random() < 0.06 else 0.0) + 0.28 * np.sin(aim - heading)
+            nx, ny = x + np.cos(heading) * step, y + np.sin(heading) * step
+            thick = max(1, int(round(wide * (1.0 - 0.72 * done / length) * scale)))
+            for ox in (-n, 0, n):                                      # the texture repeats: what leaves on one side comes back on the other
+                for oy in (-n, 0, n):
+                    draw.line([((x + ox) * scale, (y + oy) * scale), ((nx + ox) * scale, (ny + oy) * scale)], fill=255, width=thick)
+            x, y, done = nx, ny, done + step
+            if done > 40.0 and edge[int(y) % n, int(x) % n] < 1.5:     # it ends where it meets another joint
+                break
+
+    for _ in range(count):
+        at = int(rng.choice(n * n, p=weight))
+        y0, x0 = divmod(at, n)
+        heading = np.arctan2(away_y[y0, x0], away_x[y0, x0]) + rng.uniform(-0.7, 0.7)
+        length = rng.uniform(150.0, 620.0) / mm                        # 15 to 62 cm
+        walk(float(x0), float(y0), heading, length, rng.uniform(4.0, 6.0) / mm)
+    return (np.asarray(canvas.resize((n, n), Image.Resampling.BOX), F) / 255.0).astype(F)
+
+
 def pietra_lastre(n=2048):
     """Flagstones of a church floor on a 4.8 m repetition: courses of different widths, fine-grained stone worn pale and smooth at the
     centre of the slabs by feet, hairline cracks that wander, dirt packed into the joints."""
@@ -195,7 +228,8 @@ def pietra_lastre(n=2048):
     uc = np.hypot(lx - 0.5, ly - 0.5)
     worn = (1.0 - tl.smooth(0.10, 0.55, uc)) * (0.35 + 0.65 * tl.smooth(-0.5, 1.0, block_shift(g(n, rng, 2, 8, 1.2), cx, cy, 5)))
     stone = tl.mix(stone, (0.64, 0.60, 0.52), worn * 0.14)
-    crack = tl.contour(g(n, rng, 3, n // 8, 1.7), 2.4 * px) * tl.smooth(1.1, 2.0, g(n, rng, 1, 4, 1.3))
+    g(n, rng, 3, n // 8, 1.7)                                          # (drawn from the generator all the same, so that nothing else of the texture changes)
+    crack = wandering_cracks(n, edge, tl.smooth(1.1, 2.0, g(n, rng, 1, 4, 1.3)), np.random.default_rng(1031), mm)
     stone = tl.mix(stone, (0.13, 0.12, 0.10), crack * 0.70)
     sand = g(n, rng, n // 6, n // 2, 0.0)
     dirt, damp = stain(n, rng, 1, 0.30, 0.9), stain(n, rng, 1, 0.20, 1.0)

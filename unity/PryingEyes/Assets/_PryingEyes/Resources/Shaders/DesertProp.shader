@@ -17,6 +17,10 @@ Shader "PryingEyes/DesertProp"
     // mass otherwise, the sun cannot reach it, and with the same light from every side its shape would not show.
     // _Cliff draws, per pixel, beds a hand to a metre thick (long and thin, bent by noise) and upright cracks on the faces that do not look up: the layers of a cliff stay crisp from far away.
     // _NightGlow above 0 makes the light of its own (uv0.x) shine only at night (_DSNight) and that many times as strong: the glass of a lantern, dull amber by day.
+    // _RockPhoto above 0 lays a photograph of solid stone (_RockBase with its relief _RockNormal, _RockTile metres to a repeat) on the three planes of the object, on stone: its lightness round its
+    // mean breaks the flat shades and its relief the flat faces, from a step away.
+    // _Contact scales the height of the shadow of contact and of the sand at the foot (1: up to 40 cm) and _Ground says at what height of the object the ground is (0: its origin, as the props of
+    // the desert are made): what lies on the island is joined in the island's own frame, a few centimetres over its deck, and a whole pebble was inside that shadow.
     Properties
     {
         _Smooth ("Levigatezza", Range(0, 1)) = 0.12
@@ -28,6 +32,12 @@ Shader "PryingEyes/DesertProp"
         _Bounce ("Rimbalzo della sabbia sulle facce rivolte in basso (0 nessuno)", Range(0, 1)) = 0
         _Cliff ("Parete di roccia: strati e fessure disegnati per pixel (la roccia dell'isola)", Range(0, 1)) = 0
         _NightGlow ("Luce propria solo di notte (0: sempre; oltre 0 il suo moltiplicatore di notte)", Range(0, 8)) = 0
+        _RockPhoto ("Foto di pietra sulla roccia (0 nessuna)", Range(0, 1)) = 0
+        _RockTile ("Foto di pietra: metri per ripetizione", Float) = 1.6
+        _Contact ("Altezza dell'ombra di contatto (1: le cose del deserto)", Float) = 1
+        _Ground ("Quota del terreno nello spazio dell'oggetto (0: l'origine)", Float) = 0
+        [NoScaleOffset] _RockBase ("Foto di pietra", 2D) = "gray" {}
+        [NoScaleOffset] _RockNormal ("Foto di pietra: rilievo", 2D) = "bump" {}
     }
     SubShader
     {
@@ -64,6 +74,7 @@ Shader "PryingEyes/DesertProp"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "IslandShadow.hlsl"          // the shadow of the flying island beyond the reach of the shadow map
 
             CBUFFER_START(UnityPerMaterial)
                 half _Smooth;
@@ -75,7 +86,14 @@ Shader "PryingEyes/DesertProp"
                 half _Bounce;
                 half _Cliff;
                 half _NightGlow;
+                half _RockPhoto;
+                float _RockTile;
+                half _Contact;
+                float _Ground;
             CBUFFER_END
+
+            TEXTURE2D(_RockBase);   SAMPLER(sampler_RockBase);
+            TEXTURE2D(_RockNormal); SAMPLER(sampler_RockNormal);
 
             float _DSWind;      // 0..1: il vento (le raffiche piegano i cespugli); lo scrive DesertSky
             float _DSNight;     // 0 di giorno, 1 di notte (le fiamme dei fuochi si accendono)
@@ -111,6 +129,7 @@ Shader "PryingEyes/DesertProp"
             #ifdef USE_APV_PROBE_OCCLUSION
                 float4 probeOcclusion : TEXCOORD10;
             #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID          // the object's matrices in the fragment (the photograph of stone)
                 float4 positionCS : SV_POSITION;
             };
 
@@ -133,6 +152,23 @@ Shader "PryingEyes/DesertProp"
                 float2 i = floor(p), f = frac(p);
                 f = f * f * (3.0 - 2.0 * f);
                 return lerp(lerp(H21(i), H21(i + float2(1, 0)), f.x), lerp(H21(i + float2(0, 1)), H21(i + float2(1, 1)), f.x), f.y);
+            }
+
+            // the distances to the nearest and to the second nearest point of a jittered grid, and a number for the cell of the nearest (as in IslandGround.shader): the blocks of the rock that looks down
+            float3 Plates(float2 p)
+            {
+                float2 n = floor(p), f = p - n;
+                float f1 = 8.0, f2 = 8.0, id = 0.0;
+                for (int j = -1; j <= 1; j++)
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        float2 g = float2(i, j), c = n + g;
+                        float2 r = g + 0.1 + 0.8 * float2(H21(c + 0.37), H21(c + 19.7)) - f;
+                        float d = dot(r, r);
+                        if (d < f1) { f2 = f1; f1 = d; id = H21(c + 41.3); }
+                        else if (d < f2) f2 = d;
+                    }
+                return float3(sqrt(f1), sqrt(f2), id);
             }
 
             // l'ombra delle nuvole: la stessa funzione della sabbia (DesertSand.shader), con le stesse macchie, cosi' un sasso e la sabbia attorno scuriscono insieme (quattro ottave, come la' per avere
@@ -189,6 +225,7 @@ Shader "PryingEyes/DesertProp"
             {
                 Varyings output = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
                 // ogni copia ha la sua fase e la sua luminosita' (dalla posizione dell'oggetto; fissa per le cose che si muovono)
                 float2 origin = float2(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m23);
                 float h = lerp(H21(origin * 0.37), 0.5, step(0.5, _Fixed));
@@ -246,6 +283,7 @@ Shader "PryingEyes/DesertProp"
             #endif
             )
             {
+                UNITY_SETUP_INSTANCE_ID(input);
                 float3 P = input.positionWS;
                 float3 N = normalize(input.normalWS);
                 float dist = distance(P, _WorldSpaceCameraPos);
@@ -268,12 +306,14 @@ Shader "PryingEyes/DesertProp"
 
                 // pietra: chiazze, strati orizzontali un po' ondulati, polvere di sabbia sulle facce rivolte in su e in basso dove tocca terra, grana che muove la normale
                 float strata = sin((q.y + (bigV - 0.5) * (0.45 / ds)) * (24.0 * ds));
+                float downward = 1.0 - smoothstep(-0.66, -0.12, N.y);          // 1 on a face that looks down: level layers would draw rings there, like the lines of a map
                 float3 stoneAlb = base * lerp(0.70, 1.24, bigV) * lerp(0.86, 1.14, lerp(0.5, fineV, fadeNear));
-                stoneAlb *= 1.0 - (0.11 + 0.15 * (1.0 - ds)) * smoothstep(0.5, 1.0, strata) * fadeNear;
+                stoneAlb *= 1.0 - (0.11 + 0.15 * (1.0 - ds)) * smoothstep(0.5, 1.0, strata) * fadeNear * (1.0 - downward * _Cliff);
                 // la polvere copre al piu' un terzo (il resto e' il colore della pietra: con un coprire del 60% tutti i sassi, rossi, scuri o chiari, venivano color crema); la pietra poi e' un poco
                 // piu' scura di quel che dicono i vertici (la luce radente la schiarisce molto sulle facce rivolte al sole)
                 float dust = smoothstep(0.50, 0.92, saturate(N.y) + (fineV - 0.5) * 0.5 + (bigV - 0.5) * 0.3) * 0.34;
-                dust = max(dust, (1.0 - smoothstep(0.08, 0.42, q.y + (bigV - 0.5) * 0.2)) * 0.30);
+                float foot = (q.y - _Ground) / max(_Contact, 0.05);          // the height over the ground, in units of the shadow of contact
+                dust = max(dust, (1.0 - smoothstep(0.08, 0.42, foot + (bigV - 0.5) * 0.2)) * 0.30);
                 stoneAlb = lerp(stoneAlb, sandCol * (0.80 + 0.40 * bigV), dust) * 0.82;
                 // paving (only where the vertex alpha asks for it and the face looks up): slabs of 1.8 x 1.2 m in courses that break joint, each a little lighter or darker and warmer or cooler than
                 // its neighbours, with a dark joint that fades out as soon as it is thinner than a pixel; the slabs stay (at 300 m a slab is still twenty pixels wide)
@@ -299,15 +339,56 @@ Shader "PryingEyes/DesertProp"
                 {
                     float4 bend = FbmD(q * float3(0.09, 0.06, 0.09) + 3.7);
                     float yb = q.y + (bend.w / 0.875 - 0.5) * 3.0;
-                    float4 beds = FbmD(float3(q.x * 0.03, yb * 1.15, q.z * 0.03) + 11.3);
+                    float4 beds = FbmD(float3(q.x * 0.07, yb * 1.15, q.z * 0.07) + 11.3);
                     float keep = saturate(1.5 - bedPixel * 1.6);          // a bed thinner than a pixel would shimmer
-                    float bedShade = lerp(0.68, 1.30, smoothstep(0.30, 0.70, beds.w / 0.875));
+                    float bedShade = lerp(0.74, 1.24, smoothstep(0.30, 0.70, beds.w / 0.875));
                     float4 crack = FbmD(float3(q.x * 0.42, yb * 0.06, q.z * 0.42) + 23.1);
                     float crackLine = (1.0 - smoothstep(0.0, 0.034, abs(crack.w / 0.875 - 0.5))) * saturate(1.4 - pixelSize * 1.5);
-                    float cliff = (1.0 - smoothstep(0.55, 0.88, N.y)) * stoneW * _Cliff;
+                    float cliff = (1.0 - smoothstep(0.55, 0.88, N.y)) * (1.0 - 0.85 * downward) * stoneW * _Cliff;
                     stoneAlb *= lerp(1.0, lerp(1.0, bedShade, keep) * (1.0 - 0.45 * crackLine), cliff);
-                    float3 gB = float3(beds.x * 0.03, beds.y * 1.15, beds.z * 0.03) * 0.11 * keep * cliff;
+                    float3 gB = float3(beds.x * 0.07, beds.y * 1.15, beds.z * 0.07) * 0.11 * keep * cliff;
                     NS = normalize(NS - (gB - dot(gB, NS) * NS));
+                    // what looks down is broken into blocks, with dark joints between them and each lying a little its own way, so that the light of the sand picks them out one from another
+                    float under = downward * stoneW * _Cliff;
+                    if (under > 0.001)
+                    {
+                        float freq = 4.3 * ds;          // blocks of about three metres on the rock of the island, smaller on the lumps beside it
+                        float2 warp = float2(bend.w, beds.w) - 0.44;
+                        float2 at = q.xz * freq + warp * 1.4 + (float2(bigV, fineV) - 0.5) * float2(1.3, 0.55);          // bent at two scales: straight joints and even cells read as scales
+                        float cells = pixelSize * freq;          // blocks per pixel: far off, where a block is a few pixels, they fade into their mean
+                        float keepB = saturate(1.4 - cells * 3.0);
+                        float3 block = Plates(at);
+                        float seen = lerp(0.12, 1.0, smoothstep(0.36, 0.62, crack.w / 0.875));          // a joint shows here and fades there
+                        float joint = (1.0 - smoothstep(0.012, 0.085 + cells, block.y - block.x)) * keepB * seen;
+                        float tone = 1.0 + (block.z - 0.5) * 0.30 * keepB;
+                        float2 tilt = (float2(H21(block.z * float2(97.1, 31.7)), H21(block.z * float2(13.3, 71.9))) - 0.5) * keepB;
+                        float keepS = saturate(1.4 - cells * 10.0);
+                        if (keepS > 0.001)
+                        {
+                            float3 crumb = Plates(at * 3.3 + warp * 3.0 + 7.3);
+                            joint = max(joint, (1.0 - smoothstep(0.02, 0.12 + cells * 3.3, crumb.y - crumb.x)) * keepS * 0.55 * seen);
+                            tone *= 1.0 + (crumb.z - 0.5) * 0.22 * keepS;
+                            tilt += (float2(H21(crumb.z * float2(57.3, 11.9)), H21(crumb.z * float2(23.7, 83.1))) - 0.5) * 0.45 * keepS;
+                        }
+                        stoneAlb *= lerp(1.0, tone * (1.0 - 0.42 * joint) * 0.86, under);
+                        NS = normalize(NS + float3(tilt.x, 0.0, tilt.y) * (1.05 * under));
+                    }
+                }
+
+                // a photograph of stone laid on the three planes of the object (the rock of the island and what lies on it)
+                if (_RockPhoto > 0.001)          // a uniform branch, like the paving
+                {
+                    float3 side = pow(abs(normalize(TransformWorldToObjectNormal(N))), 4.0);
+                    side /= side.x + side.y + side.z;
+                    float3 t = q / _RockTile;
+                    float3 photo = SAMPLE_TEXTURE2D(_RockBase, sampler_RockBase, t.zy).rgb * side.x + SAMPLE_TEXTURE2D(_RockBase, sampler_RockBase, t.xz).rgb * side.y
+                        + SAMPLE_TEXTURE2D(_RockBase, sampler_RockBase, t.xy).rgb * side.z;
+                    stoneAlb *= lerp(1.0, dot(photo, float3(0.2126, 0.7152, 0.0722)) / 0.135, _RockPhoto);          // 0.135: the mean lightness of the stone of the kit
+                    float3 nx = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, t.zy));
+                    float3 ny = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, t.xz));
+                    float3 nz = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, t.xy));
+                    float3 bumps = side.x * float3(0.0, nx.y, nx.x) + side.y * float3(ny.x, 0.0, ny.y) + side.z * float3(nz.x, nz.y, 0.0);
+                    NS = normalize(NS + TransformObjectToWorldDir(bumps, false) * (1.4 * _RockPhoto));
                 }
 
                 // organico (legno, piante, tela): venature lungo l'altezza
@@ -332,7 +413,7 @@ Shader "PryingEyes/DesertProp"
                     Nd = normalize(N - 0.24 * (gradient - dot(gradient, N) * N) * fadeNear);
                     smoothness = 0.15;
                 }
-                if (s > 3.5)                // layered glacial ice with snow on weathered ridges
+                if (s > 3.5 && s < 4.5)     // layered glacial ice with snow on weathered ridges
                 {
                     float layering = q.y * 19.0 + 3.2 * bigV + q.x * 1.8;
                     float seam = pow(saturate(sin(layering)), 14.0) * fadeNear;
@@ -343,8 +424,20 @@ Shader "PryingEyes/DesertProp"
                     Nd = normalize(N - 0.025 * (fine.xyz - dot(fine.xyz, N) * N) * fadeNear);
                     translucency = albedo * half3(0.032, 0.078, 0.096) * (1.0 - _DSNight);
                 }
+                if (s > 4.5)                // the old iron of the flying island's works (IslandMesh.Rust): rust in patches and in streaks that run down, the paint or the steel left where it holds
+                {
+                    float4 blot = FbmD(q * 1.6 + off);
+                    float4 run = FbmD(float3(q.x * 4.5, q.y * 0.55, q.z * 4.5) + off + 3.1);
+                    float rust = smoothstep(0.43, 0.61, blot.w / 0.875 * 0.62 + run.w / 0.875 * 0.38);
+                    rust = lerp(0.45, rust, saturate(1.4 - max(pixelSize, fwidth(q.y)) * 1.8));          // from far away the patches are finer than a pixel: their mean
+                    float3 rustAlb = lerp(float3(0.14, 0.058, 0.026), float3(0.33, 0.15, 0.055), lerp(0.5, fineV, fadeNear)) * (0.75 + 0.5 * bigV);
+                    albedo = lerp(base * (0.80 + 0.40 * bigV), rustAlb, rust * 0.9);
+                    albedo = lerp(albedo, sandCol * 0.8, smoothstep(0.75, 0.98, N.y) * smoothstep(0.35, 0.75, fineV) * 0.35);          // the sand that settles on it
+                    smoothness = lerp(0.30, 0.06, rust);
+                    Nd = normalize(N - 0.20 * (fine.xyz - dot(fine.xyz, N) * N) * fadeNear * (0.3 + rust));
+                }
                 // l'ombra di contatto: scuro dove la cosa tocca terra (la sabbia vicina la nasconde alla luce del cielo)
-                float contact = lerp(0.55, 1.0, smoothstep(0.05, 0.40, q.y + (bigV - 0.5) * 0.25));
+                float contact = lerp(0.55, 1.0, smoothstep(0.05, 0.40, foot + (bigV - 0.5) * 0.25));
                 albedo *= lerp(1.0, contact, saturate(stoneW + orgW));
 
                 SurfaceData surfaceData = (SurfaceData)0;
@@ -387,6 +480,8 @@ Shader "PryingEyes/DesertProp"
             #endif
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+                float island = IslandShade(P, _MainLightPosition.xyz);
+                if (island > 0.001) color.rgb = IslandShaded(color.rgb, island, surfaceData.albedo, inputData.normalWS, GetMainLight(inputData.shadowCoord, P, half4(1, 1, 1, 1)));
                 if (_Bounce > 0.001)          // a uniform branch: the light of the sunlit sand, on the faces that look down, more on those turned to the side of the sun
                 {
                     Light bounceLight = GetMainLight();

@@ -13,6 +13,7 @@ namespace PryingEyes.Deserto
     /// <c>DesertIslandGen.cs</c>, checked by <c>tools/desertlab</c>. This is the part that lives in the scene:
     ///  - <c>DesertIslandBody.cs</c>: the root that moves (a kinematic body, so that its compound of colliders is moved cheaply), the carrying of the players, the cathedral docked on it, hiring;
     ///  - <c>DesertIslandBody.Rock.cs</c>: the rock, the jetty with its davit and the cleats for the ropes of the men;
+    ///  - <c>DesertIslandBody.Scenery.cs</c>: what lies on the deck (tufts, boulders, dead trees, the old graveyard), the rocks that float beside the island and the sand that pours off it;
     ///  - <c>DesertIslandBody.Under.cs</c>: the roots and the lanterns that hang under the rock;
     ///  - <c>DesertIslandBody.Rope.cs</c>: the climbing rope (its length, its sway, the points where it is taken and left);
     ///  - <c>DesertIslandBody.Men.cs</c>: the men on the sand with their ropes;
@@ -112,6 +113,7 @@ namespace PryingEyes.Deserto
             island.seed = worldSeed;
             island.position = go.transform.position;
             island.BuildRock();
+            island.BuildScenery();
             island.BuildJetty();
             island.BuildUnder();
             island.BuildPosts();
@@ -136,15 +138,23 @@ namespace PryingEyes.Deserto
             ClearLift();
             ClearSlide();
             ClearUnder();
+            ClearScenery();
             if (propMaterial != null) Destroy(propMaterial);
             if (rockMaterial != null) Destroy(rockMaterial);
+            if (groundMaterial != null) Destroy(groundMaterial);
+            if (groundMap != null) Destroy(groundMap);
             if (rockMesh != null) Destroy(rockMesh);
+            if (slabMesh != null) Destroy(slabMesh);
+            if (chipMesh != null) Destroy(chipMesh);
+            if (ledgeMesh != null) Destroy(ledgeMesh);
+            if (bulgeMesh != null) Destroy(bulgeMesh);
             if (fixturesMesh != null) Destroy(fixturesMesh);
         }
 
         /// <summary>A dungeon puts the desert aside: the island, its men and their ropes with it. It comes back as it was.</summary>
         public void Suspend()
         {
+            ForgetTheShadow();
             gameObject.SetActive(false);
             if (crew != null) crew.gameObject.SetActive(false);
             if (slideRoot != null) slideRoot.gameObject.SetActive(false);          // the chute (a body of the world, not of the island) goes with it
@@ -229,6 +239,7 @@ namespace PryingEyes.Deserto
             TickLift(dt);
             TickSlide(dt);
             TickUnder(dt);
+            TickScenery();
             TickSound(dt);
             KeepSandClear();
         }

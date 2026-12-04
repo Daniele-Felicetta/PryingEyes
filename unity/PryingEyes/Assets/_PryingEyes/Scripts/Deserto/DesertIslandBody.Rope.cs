@@ -166,8 +166,9 @@ namespace PryingEyes.Deserto
         }
 
         /// <summary>A rope drawn through the points 'pts' gets its width point by point (<see cref="RopeWidthFor"/> of the eye nearest to each), straight between them. A line renderer reads its curve along the
-        /// length of the line, so the time of a key is the share of the length up to its point (the points need not be evenly spaced).</summary>
-        static void WidthByEye(LineRenderer line, Vector3[] pts, Keyframe[] keys, AnimationCurve curve)
+        /// length of the line, so the time of a key is the share of the length up to its point (the points need not be evenly spaced). 'far' makes the line finer than that far away (the ropes of the men,
+        /// that nobody has to find), never finer than a real rope near by.</summary>
+        static void WidthByEye(LineRenderer line, Vector3[] pts, Keyframe[] keys, AnimationCurve curve, float far = 1f)
         {
             int n = pts.Length;
             float total = 0f, run = 0f;
@@ -175,7 +176,7 @@ namespace PryingEyes.Deserto
             for (int i = 0; i < n; i++)
             {
                 if (i > 0) run += Vector3.Distance(pts[i - 1], pts[i]);
-                keys[i] = new Keyframe(total > 0.01f ? run / total : i / (float)(n - 1), RopeWidthFor(NearestEyeDistance(pts[i])));
+                keys[i] = new Keyframe(total > 0.01f ? run / total : i / (float)(n - 1), Mathf.Max(RopeMinWidth, RopeWidthFor(NearestEyeDistance(pts[i])) * far));
             }
             for (int i = 0; i < n - 1; i++)
             {

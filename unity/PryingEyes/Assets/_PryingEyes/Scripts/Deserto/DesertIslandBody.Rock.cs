@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PryingEyes.Proc;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -9,8 +10,9 @@ namespace PryingEyes.Deserto
     /// the edge where the men's ropes are tied (each with its small post over which the rope turns, so that it clears the edge).</summary>
     public sealed partial class DesertIslandBody
     {
-        Material propMaterial, rockMaterial;
-        Mesh rockMesh, fixturesMesh;
+        Material propMaterial, rockMaterial, groundMaterial;
+        Texture2D groundMap;
+        Mesh rockMesh, slabMesh, chipMesh, ledgeMesh, bulgeMesh, fixturesMesh;
 
         /// <summary>The grain of the rock, relative to that of a stone (DesertProp.shader, _DetailScale): the patches are a few metres across, the layers a few metres thick.</summary>
         const float RockDetailScale = 0.07f;
@@ -36,28 +38,88 @@ namespace PryingEyes.Deserto
             rockMaterial.SetFloat("_Paving", 1f);
             rockMaterial.SetFloat("_DetailScale", RockDetailScale);
             rockMaterial.SetFloat("_FogMul", IslandFogMul);          // 200 m up it is over the dust: the island keeps its colours (and its shading) from far away
-            rockMaterial.SetFloat("_Bounce", 0.5f);          // the sun cannot reach what looks down: the sand lights it from below
+            rockMaterial.SetFloat("_Bounce", 0.42f);          // the sun cannot reach what looks down: the sand lights it from below (more, and the underside lost its relief)
             rockMaterial.SetFloat("_Smooth", 0f);          // a wall seen at a glance reflects the whole sky when it has the least shine (Fresnel): rough rock, a hundred metres of it, came out the colour of the haze
             rockMaterial.SetFloat("_Cliff", 1f);          // beds and cracks drawn per pixel on the faces that do not look up
+            RockPhoto(rockMaterial, 0.7f, 6.5f);
+            groundMaterial = GroundMaterial();
             var body = DesertIslandGen.Build(seed);
-            rockMesh = RockMesh(body);
-            var go = new GameObject("Roccia");
+            rockMesh = RockMesh(body, groundMaterial != null);
+            RockPiece("Roccia", rockMesh, groundMaterial != null ? new[] { rockMaterial, groundMaterial } : new[] { rockMaterial }, true);      // the deck is what the eye takes for ground, and it is ground
+            // the torn rim: the slabs of the lip, whose tops are ground like the deck they go on from, ledges just under it (ground too: one can drop onto them and jump back) and rock lower down that is only seen;
+            // where nothing may jut, the ground is only chipped (a few centimetres past the edge, only seen)
+            var rim = DesertIslandGen.Rim(seed);
+            chipMesh = RockMesh(rim.chips, groundMaterial != null);
+            RockPiece("Selciato scheggiato", chipMesh, groundMaterial != null ? new[] { rockMaterial, groundMaterial } : new[] { rockMaterial }, false);
+            slabMesh = RockMesh(rim.slabs, groundMaterial != null);
+            RockPiece("Lastre del ciglio", slabMesh, groundMaterial != null ? new[] { rockMaterial, groundMaterial } : new[] { rockMaterial }, true);
+            ledgeMesh = RockMesh(rim.ledges, false);
+            RockPiece("Cornicioni", ledgeMesh, new[] { rockMaterial }, true);
+            bulgeMesh = RockMesh(rim.bulges, false);
+            RockPiece("Contrafforti", bulgeMesh, new[] { rockMaterial }, false);
+        }
+
+        /// <summary>Lays on a material of the shader of the things the photograph of solid stone of the cathedral's kit (DesertProp.shader, _RockPhoto): from near, the rock is stone and not a flat colour.</summary>
+        static void RockPhoto(Material m, float amount, float tile)
+        {
+            if (!ProcKit.HasMat("cornice_pietra")) { Debug.LogWarning("[PryingEyes] isola: nel kit manca la foto di pietra"); return; }
+            var stone = ProcKit.Mat("cornice_pietra");
+            Texture photo = stone.GetTexture("_BaseMap"), relief = stone.GetTexture("_BumpMap");
+            if (photo == null || relief == null) return;
+            m.SetTexture("_RockBase", photo); m.SetTexture("_RockNormal", relief);
+            m.SetFloat("_RockPhoto", amount); m.SetFloat("_RockTile", tile);
+        }
+
+        void RockPiece(string name, Mesh mesh, Material[] materials, bool solid)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = new Vector3(0f, -IslandMesh.Lift, 0f);
-            go.AddComponent<MeshFilter>().sharedMesh = rockMesh;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = rockMaterial;
-            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.sharedMaterials = materials;
+            r.shadowCastingMode = ShadowCastingMode.On;          // the island shades the sand under it, the towers and whoever walks there (far off, the shaders of the desert do it: IslandShadow.hlsl)
             r.receiveShadows = true;
-            go.AddComponent<MeshCollider>().sharedMesh = rockMesh;      // the deck is what the eye takes for ground, and it is ground
+            if (solid) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        /// <summary>The material of the deck (IslandGround.shader): the map of the ground from the seed, the flagstones of the churchyard from the cathedral's kit, the desert's ground atlas. Null if the
+        /// shader is not there: the deck then keeps the colours of its vertices.</summary>
+        Material GroundMaterial()
+        {
+            var shader = Shader.Find("PryingEyes/IslandGround");
+            if (shader == null) { Debug.LogWarning("[PryingEyes] isola: manca lo shader del suolo"); return null; }
+            var m = new Material(shader) { name = "Isola: suolo" };
+            groundMap = new Texture2D(DesertIslandScenery.MapWidth, DesertIslandScenery.MapHeight, TextureFormat.RGBA32, true, true)
+                { name = "Isola: mappa del suolo", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            groundMap.SetPixelData(DesertIslandScenery.Map(seed), 0);
+            groundMap.Apply(true, true);
+            m.SetTexture("_Zone", groundMap);
+            m.SetVector("_ZoneRect", new Vector4(DesertIslandScenery.MapX0, DesertIslandScenery.MapZ0,
+                1f / (DesertIslandScenery.MapX1 - DesertIslandScenery.MapX0), 1f / (DesertIslandScenery.MapZ1 - DesertIslandScenery.MapZ0)));
+            if (ProcKit.HasMat("pav_lastre"))
+            {
+                var slabs = ProcKit.Mat("pav_lastre");
+                m.SetTexture("_SlabBase", slabs.GetTexture("_BaseMap"));
+                var normal = slabs.GetTexture("_BumpMap"); if (normal != null) m.SetTexture("_SlabNormal", normal);
+                var mask = slabs.GetTexture("_MetallicGlossMap"); if (mask != null) m.SetTexture("_SlabMask", mask);
+            }
+            else Debug.LogWarning("[PryingEyes] isola: le lastre del sagrato non sono nel kit");
+            m.SetFloat("_SlabTile", 4.8f);
+            m.SetTexture("_BiomeGround", Resources.Load<Texture2D>("Deserto/BiomeGround"));
+            m.SetTexture("_SandGrain", Resources.Load<Texture2D>("Deserto/SandGrain"));
+            m.SetVector("_Runway", new Vector4(DesertIslandYard.RunwayX, DesertIslandYard.RunwayHalfWidth, DesertIslandYard.RunwayNorthZ, 0f));
+            m.SetFloat("_FogMul", IslandFogMul);
+            return m;
         }
 
         /// <summary>Two faces of the rock that meet at more than this angle (degrees) have a sharp edge between them (the ledges, the spurs, the lip); under it their normals are averaged.</summary>
-        const float CreaseDegrees = 40f;
+        const float CreaseDegrees = 30f;
 
         /// <summary>The body as a Unity mesh: the colours of the shape, and normals that are smooth where the rock bends and sharp where it breaks (<see cref="CreaseDegrees"/>): a vertex is copied for each
-        /// side of a sharp edge. Vertices at the same place count as one (the deck and the lip, the lip and the underside).</summary>
-        static Mesh RockMesh(DesertIslandGen.Body b)
+        /// side of a sharp edge. Vertices at the same place count as one (the deck and the lip, the lip and the underside). With <paramref name="deckApart"/> the deck (the triangles before the lip) is a
+        /// second submesh, for the material of the ground.</summary>
+        static Mesh RockMesh(DesertIslandGen.Body b, bool deckApart)
         {
             int nv = b.VertexCount, nt = b.TriangleCount;
             var tri = b.tris;
@@ -109,7 +171,16 @@ namespace PryingEyes.Deserto
             mesh.SetNormals(nrm);
             mesh.SetColors(col);
             mesh.SetUVs(0, uv);
-            mesh.SetTriangles(idx, 0);
+            if (deckApart && b.lipFirst > 0)
+            {
+                int deck = b.lipFirst * 3;
+                mesh.subMeshCount = 2;
+                var rest = new int[idx.Length - deck]; System.Array.Copy(idx, deck, rest, 0, rest.Length);
+                var top = new int[deck]; System.Array.Copy(idx, 0, top, 0, deck);
+                mesh.SetTriangles(rest, 0);
+                mesh.SetTriangles(top, 1);
+            }
+            else mesh.SetTriangles(idx, 0);
             mesh.RecalculateBounds();
             return mesh;
         }

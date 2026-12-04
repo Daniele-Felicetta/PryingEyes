@@ -27,7 +27,7 @@ namespace PryingEyes.Deserto
         {
             var pl = Pl;
             PlayerController.holdLook = true; PlayerController.botDir = Vector3.zero;
-            // in front of its muzzle (the bikes face south, nothing stands there for the first bay: the next bays have a bike in front, so the player stands at its side)
+            // in front of its muzzle (the bikes face south, side by side: nothing stands there; where something does, the player stands at its side)
             Vector3 back = b.transform.position + new Vector3(0f, 0.08f, -2.4f);
             Vector3 side = b.transform.position + new Vector3(-1.0f, 0.08f, 0f);
             Vector3 at = Isl.Carries(back) && !Physics.CheckCapsule(back + Vector3.up * 0.4f, back + Vector3.up * 1.5f, 0.3f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore) ? back : side;
@@ -79,6 +79,14 @@ namespace PryingEyes.Deserto
                 has ? $"{isl.HangarRows} file, {isl.HangarNameBoards.Count} cartelli" : "senza isola o senza hangar");
             if (!has) yield break;
             Check("hangar: l'isola e' ferma e non ha uomini (si parte dal punto di partenza)", isl.Men == 0 && isl.Path == 0f && isl.Speed == 0f, $"{isl.Men} uomini, strada {isl.Path:F1} m");
+            bool aside = isl.HangarPostXs.Count >= 4;
+            foreach (float postX in isl.HangarPostXs)
+                for (int b = 0; b < DesertIslandYard.Bays; b++)
+                {
+                    DesertIslandYard.Bay(0, b, out float bx, out _);
+                    if (Mathf.Abs(postX - bx) < 0.8f) aside = false;
+                }
+            Check("hangar: i pali della tettoia stanno tra una moto e l'altra, mai davanti a un muso", aside, $"{isl.HangarPostXs.Count} pali");
 
             // ---------------------------------------------------------------- the first bike in the first bay
             ResetGarage();
@@ -164,7 +172,7 @@ namespace PryingEyes.Deserto
             // ---------------------------------------------------------------- the bell by the corner of the roof calls home what was left about, on foot and from the saddle
             var recall = isl.RecallSpot;
             var walker = pl.GetComponent<CharacterController>();
-            pl.Teleport(isl.WorldOf(DesertIslandBody.RecallPosition + new Vector3(-1.5f, 0.06f, -0.2f)));
+            pl.Teleport(isl.WorldOf(DesertIslandBody.RecallPosition + new Vector3(0f, 0.06f, -1.5f)));          // south of it: west of it is the wall of the cathedral
             yield return null;
             yield return WaitFor(() => walker.isGrounded, 3f);
             Face(recall.Point);
@@ -330,12 +338,12 @@ namespace PryingEyes.Deserto
             isl.SetHalted(true);
             yield return WaitFor(() => isl.Speed < 0.02f, 25f);
             var cc = pl.GetComponent<CharacterController>();
-            pl.Teleport(OnIsland(41f, -2f));
+            pl.Teleport(OnIsland(50f, -1f));
             yield return WaitFor(() => cc.isGrounded, 3f);
-            yield return Snap("hangar_giorno", 15.8f, isl.WorldOf(new Vector3(54f, 1.3f, 14f)), 0.9f);
-            pl.Teleport(OnIsland(53f, 2.2f));
+            yield return Snap("hangar_giorno", 15.8f, isl.WorldOf(new Vector3(60f, 1.3f, 10f)), 0.9f);
+            pl.Teleport(OnIsland(58.3f, 2.6f));
             yield return WaitFor(() => cc.isGrounded, 3f);
-            yield return Snap("hangar_sera", 21.8f, isl.WorldOf(new Vector3(53f, 1.1f, 14f)), 1.4f);
+            yield return Snap("hangar_sera", 21.8f, isl.WorldOf(new Vector3(58.3f, 1.2f, 10f)), 1.4f);
             pl.Teleport(OnIsland(66f, 24f));
             yield return WaitFor(() => cc.isGrounded, 3f);
             yield return Snap("pista_aereo", 16.2f, isl.WorldOf(new Vector3(72f, 1.2f, 42f)), 0.9f);

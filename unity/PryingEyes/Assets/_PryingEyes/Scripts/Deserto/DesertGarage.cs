@@ -33,7 +33,7 @@ namespace PryingEyes.Deserto
             return new Vector3(x, DesertWorld.Height(x, z), z);
         }
 
-        /// <summary>The middle of a row of bays (the map marks the garage there): the bays run along x on the sand and along z on the flying island.</summary>
+        /// <summary>The middle of a row of bays (the map marks the garage there): the bays run along x, on the sand and on the flying island alike.</summary>
         public static Vector3 RowCentre(int row) => (BayPos(row, 0) + BayPos(row, Bays - 1)) * 0.5f;
 
         public static Vector3 ParkingPos(int row, int bay, DesertBikeDef vehicle)
