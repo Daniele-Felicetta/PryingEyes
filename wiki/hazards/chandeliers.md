@@ -30,7 +30,7 @@ on whoever stands beneath.
 
 ## How it falls
 
-- Its lights go out: the child lights and the lamp at its centre leave the light pool.
+- Its lights and the flames of its candles go out: the child lights and the lamp at its centre leave the light pool.
 - The chain snaps. A third of the chain stays hanging from the ceiling; chandeliers without a chain get one at build time.
 - It falls under gravity, turning 9 to 18 degrees around an axis fixed at build time, bounces a few centimetres and stays on the floor.
 - Its sounds are procedural: the chain snap, a heavy thump, ringing iron, a thinning rain of crystals and rolling debris. Dust, sparks and a

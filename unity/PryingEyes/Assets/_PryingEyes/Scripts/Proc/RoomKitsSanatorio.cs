@@ -22,8 +22,7 @@ namespace PryingEyes.Proc
             g.transform.SetParent(c.props, false);
             g.transform.position = pos;
             g.transform.rotation = Quaternion.LookRotation(along);
-            Renderer tube = null;
-            void Part(Vector3 sc, Vector3 lp, Material m, bool isTube)
+            void Part(Vector3 sc, Vector3 lp, Material m)
             {
                 var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Util.Kill(p.GetComponent<Collider>());
@@ -32,13 +31,12 @@ namespace PryingEyes.Proc
                 var mr = p.GetComponent<MeshRenderer>();
                 mr.sharedMaterial = m;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
-                if (isTube) tube = mr;
             }
-            Part(new Vector3(0.18f, 0.045f, len), Vector3.zero, ProcKit.Mat("ferro"), false);
-            Part(new Vector3(0.11f, 0.03f, len - 0.06f), new Vector3(0f, -0.032f, 0f), ProcKit.Mat(on ? "neon" : "neon_spento"), true);
+            Part(new Vector3(0.18f, 0.045f, len), Vector3.zero, ProcKit.Mat("ferro"));
+            Part(new Vector3(0.11f, 0.03f, len - 0.06f), new Vector3(0f, -0.032f, 0f), ProcKit.Mat(on ? "neon" : "neon_spento"));
             if (!on) return;
             var pl = AddLight(c, pos + Vector3.down * 0.45f, NeonCol, intensity, range, true, true, g.transform);
-            g.AddComponent<NeonFlicker>().Init(pl, tube, ProcKit.Mat("neon"), ProcKit.Mat("neon_spento"));
+            g.AddComponent<NeonFlicker>().Init(pl);
         }
 
         /// <summary>Lampada scialitica sopra il tavolo operatorio: il modello (disco con le lenti che brillano, snodo, asta) appeso a un'asta
@@ -47,7 +45,7 @@ namespace PryingEyes.Proc
         {
             float y = Mathf.Min(c.r.wallH - 1.3f, 2.5f);
             Vector3 at = new Vector3(pos.x, 0f, pos.z);
-            Prop(c, "san_scialitica", at, Vector3.forward, 1f, false, y);
+            var disc = Prop(c, "san_scialitica", at, Vector3.forward, 1f, false, y);
             var g = new GameObject("AstaScialitica");
             g.transform.SetParent(c.props, false);
             g.transform.position = at;
@@ -64,6 +62,7 @@ namespace PryingEyes.Proc
                 mr.shadowCastingMode = ShadowCastingMode.Off;
             }
             var pl = AddLight(c, at + Vector3.up * (y - 0.15f), new Color(0.92f, 0.98f, 1f), 18f, 6.5f, true, true, g.transform, LightType.Spot);
+            pl.glow = LampGlow.Of(disc != null ? disc.transform : null, g.transform);      // the lenses are on the model, not on the rod
             pl.l.spotAngle = 70f; pl.l.innerSpotAngle = 38f;
             pl.l.transform.rotation = Quaternion.LookRotation(Vector3.down);
         }

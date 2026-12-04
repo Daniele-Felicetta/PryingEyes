@@ -26,26 +26,26 @@
 </section>
 <section id="how-it-works">
 <h2 id="how-it-works">How it works</h2>
-<ul><li>After the floor is built, the code finds the pool lights flagged as electric whose parent has one of those names.</li><li>Breaking a lamp takes its light out of the pool, stops its flicker (<code>LampFlicker</code>, <code>NeonFlicker</code>), swaps its bulb, shade and tube to unlit materials, plays a procedural pop with glass shards (<code>SoundGen.BulbPop</code>) and throws sparks.</li><li>In co-op a guest sends <code>LampHit</code>, the host breaks the lamp and sends <code>LampBroken</code> to everyone, and late joiners receive the broken ones without effects (protocol <code>pe-coop-25</code>).</li></ul>
+<ul><li>After the floor is built, the code finds the pool lights flagged as electric whose parent has one of those names.</li><li>Breaking a lamp takes its light out of the pool, stops its flicker (<code>LampFlicker</code>, <code>NeonFlicker</code>), turns off everything that glows on it (bulb, shade or tube), plays a procedural pop with glass shards (<code>SoundGen.BulbPop</code>) and throws sparks.</li><li>In co-op a guest sends <code>LampHit</code>, the host breaks the lamp and sends <code>LampBroken</code> to everyone, and late joiners receive the broken ones without effects (protocol <code>pe-coop-25</code>).</li></ul>
 </section>
-<section id="open-question-the-floor-lamps-shade">
-<h2 id="open-question-the-floor-lamps-shade">Open question: the floor lamp's shade</h2>
-<p>The breakable-lamps note says that a shot floor lamp's shade and bulb swap to their unlit materials (<code>paralume_spento</code>, <code>lampadina_spenta</code>). The phase-5 note of 17 November 2026 found the opposite is probable: the swap happens only when a material's name contains "paralume", "lampadina" or "neon", and the floor lamp's materials are named <code>A_paralume</code> and <code>A_lampadina</code>, which map to the existing shade and bulb assets. So the shade probably is not swapped, and a shot floor lamp probably keeps glowing. Both notes were read in the code, and neither was tried in the game.</p>
+<section id="the-glow">
+<h2 id="the-glow">The glow</h2>
+<p>Bulbs, shades and tubes show what their light is doing: bright with the power on, faint and amber on emergency power, dark in the dip of a flicker, off once the lamp is broken (<code>LampGlow.cs</code>). This was repaired on 3 December 2026: their materials had lost the shader keyword that makes them shine (on 8 November 2026), and the swap to unlit materials after a shot missed those of the floor lamp, which are named differently.</p>
 </section>
 <section id="verification">
 <h2 id="verification">Verification</h2>
-<p><code>PryingEyes.exe -batchmode -autotest -nofire -noenemies -lamptest [-lampshots] -seed 1000 -floor 1</code> runs ten checks on the lamps: they exist, none is a candle, a lit one is hit by a real bullet, its light leaves the pool, the target disappears, the materials turn unlit and a second shot does nothing. The church floor of seed 1000 has five electric wall lamps; the hotel floors have more.</p>
+<p><code>PryingEyes.exe -batchmode -autotest -nofire -noenemies -lamptest [-lampshots] -seed 1000 -floor 1</code> runs eighteen checks on the lamps: their materials shine, they exist, none is a candle and each has something that glows, they glow faintly without power and fully with it, a lit one is hit by a real bullet, its light leaves the pool, the target disappears and nothing on it glows, a second shot does nothing, and with every lamp broken none glows. The church floor of seed 1000 has five (four wall lamps and a hanging bulb); the hotel floors have more.</p>
 </section>
 <section id="standard-and-desert" class="diff">
 <h2 id="standard-and-desert">Standard and desert</h2>
-<p>The lamps break on the standard floors, once they are built. No desert script calls the breaking code, so the desert pages do not document shot lamps. The desert's lamps come from the same room kits, and whether they break there is not known.</p>
+<p>The lamps break on the standard floors, once they are built. No desert script calls the breaking code, so the desert pages do not document shot lamps. The desert's lamps come from the same room kits and glow in the same way.</p>
 </section>
 <section id="related">
 <h2 id="related">Related</h2>
-<ul><li><a href="chandeliers.html">Falling chandeliers</a>: the other electric light that a shot can bring down.</li><li><a href="../props/arr-lampada.html">The floor lamp</a>: the prop that a shot can break, with its shade and bulb.</li><li><a href="holy-oil-barrels.html">Holy-oil barrels</a>: the other shootable hazard of the same rooms.</li></ul>
+<ul><li><a href="chandeliers.html">Falling chandeliers</a>: the other electric light that a shot can bring down.</li><li><a href="../props/arr-lampada.html">The floor lamp</a>: the prop that a shot can break, with its shade and bulb.</li><li><a href="../systems/floor-power.html">Floor power</a>: without power the lamps glow faintly.</li><li><a href="holy-oil-barrels.html">Holy-oil barrels</a>: the other shootable hazard of the same rooms.</li></ul>
 </section>
 </article>
-<dl class="facts"><dt>Sources</dt><dd><a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/docs/game/chandeliers.md">docs/game/chandeliers.md</a> · <a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/docs/game/props-phase5.md">docs/game/props-phase5.md</a> · <a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs">unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs</a></dd></dl>
+<dl class="facts"><dt>Sources</dt><dd><a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/docs/game/chandeliers.md">docs/game/chandeliers.md</a> · <a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/docs/game/props-phase5.md">docs/game/props-phase5.md</a> · <a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs">unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/BreakableLamps.cs</a> · <a href="https://github.com/Daniele-Felicetta/PryingEyes/blob/preview/unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/LampGlow.cs">unity/PryingEyes/Assets/_PryingEyes/Scripts/Proc/LampGlow.cs</a></dd></dl>
 <section class="backlinks"><h2>Linked from</h2><ul><li><a href="../catalog.html">Catalogue</a></li><li><a href="chandeliers.html">Falling chandeliers</a></li><li><a href="../standard-vs-desert.html">Standard vs desert</a></li><li><a href="../props/arr-lampada.html">The floor lamp</a></li></ul></section>
 </main>
 </div>

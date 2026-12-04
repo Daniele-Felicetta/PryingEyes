@@ -6,26 +6,56 @@ namespace PryingEyes.Proc
 {
     public static partial class RoomKits
     {
-        /// <summary>Lampada da comodino o da terra: paralume che brilla e luce calda (a volte e' bruciata).</summary>
+        /// <summary>Lampada da comodino: piede d'ottone tornito, lampadina e paralume a pieghe che brilla, con la sua luce calda (a volte e'
+        /// bruciata).</summary>
         static void NightLamp(Ctx c, Vector3 pos, bool on)
         {
             var g = new GameObject("Abatjour");
             g.transform.SetParent(c.props, false);
             g.transform.position = pos;
-            var sh = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Util.Kill(sh.GetComponent<Collider>());
-            sh.transform.SetParent(g.transform, false);
-            sh.transform.localPosition = new Vector3(0f, 0.2f, 0f);
-            sh.transform.localScale = new Vector3(0.2f, 0.11f, 0.2f);
-            sh.GetComponent<MeshRenderer>().sharedMaterial = ProcKit.Mat(on ? "paralume" : "paralume_spento");
-            sh.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            var base_ = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Util.Kill(base_.GetComponent<Collider>());
-            base_.transform.SetParent(g.transform, false);
-            base_.transform.localPosition = new Vector3(0f, 0.06f, 0f);
-            base_.transform.localScale = new Vector3(0.1f, 0.06f, 0.1f);
-            base_.GetComponent<MeshRenderer>().sharedMaterial = ProcKit.Mat("ottone");
+            ShrineKit.LatheObj(g.transform, "Piede", ProcKit.Mat("ottone"), ShrineKit.Lathe("abatjour_piede", new[] {
+                0f, 0f, 0.062f, 0f, 0.066f, 0.008f, 0.056f, 0.016f, 0.028f, 0.023f, 0.015f, 0.036f, 0.014f, 0.05f, 0.025f, 0.067f,
+                0.027f, 0.08f, 0.02f, 0.095f, 0.0095f, 0.106f, 0.0085f, 0.2f, 0f, 0.2f }, 20));
+            Bulb(c, pos + Vector3.up * 0.222f, 0.045f, on ? "lampadina" : "lampadina_spenta", g.transform);
+            ShrineKit.LatheObj(g.transform, "Paralume", ProcKit.Mat(on ? "paralume" : "paralume_spento"), ShadeMesh());
             if (on) AddLight(c, pos + Vector3.up * 0.25f, new Color(1f, 0.72f, 0.42f), 2.0f, 6.5f, false, true, g.transform);
+        }
+
+        static Mesh shadeMesh;
+
+        /// <summary>Paralume impero a pieghe, aperto sopra e sotto, visibile dentro e fuori. U e' l'altezza come la scrivono le UV della lampada
+        /// da terra (0,105 il bordo basso, 0,405 quello alto): la luce del materiale (genera_paralume.py) cade uguale sui due.</summary>
+        static Mesh ShadeMesh()
+        {
+            if (shadeMesh != null) return shadeMesh;
+            const int pleats = 22, segs = pleats * 2, rings = 4;
+            const float bottom = 0.1f, top = 0.31f;
+            Vector3 P(int ring, int j, float inset)
+            {
+                float h = ring / (float)(rings - 1), a = j / (float)segs * Mathf.PI * 2f;
+                float r = (Mathf.Lerp(0.128f, 0.074f, h) + 0.005f * Mathf.Sin(Mathf.PI * h)) * (j % 2 == 0 ? 1.035f : 0.965f) - inset;
+                return new Vector3(r * Mathf.Cos(a), Mathf.Lerp(bottom, top, h), r * Mathf.Sin(a));
+            }
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            foreach (bool inside in new[] { false, true })
+                for (int ring = 0; ring < rings - 1; ring++)
+                    for (int j = 0; j < segs; j++)
+                    {
+                        float inset = inside ? 0.0025f : 0f;
+                        Vector3 a = P(ring, j, inset), b = P(ring + 1, j, inset), d = P(ring + 1, j + 1, inset), e = P(ring, j + 1, inset);
+                        Vector3 normal = Vector3.Cross(b - a, d - a).normalized * (inside ? -1f : 1f);      // flat: every fold catches its own light
+                        int k = v.Count;
+                        v.Add(a); v.Add(b); v.Add(d); v.Add(e);
+                        for (int i = 0; i < 4; i++) n.Add(normal);
+                        float u0 = 0.105f + 0.3f * ring / (rings - 1), u1 = 0.105f + 0.3f * (ring + 1) / (rings - 1);
+                        uv.Add(new Vector2(u0, 0f)); uv.Add(new Vector2(u1, 0f)); uv.Add(new Vector2(u1, 1f)); uv.Add(new Vector2(u0, 1f));
+                        if (inside) { t.Add(k); t.Add(k + 2); t.Add(k + 1); t.Add(k); t.Add(k + 3); t.Add(k + 2); }
+                        else { t.Add(k); t.Add(k + 1); t.Add(k + 2); t.Add(k); t.Add(k + 2); t.Add(k + 3); }
+                    }
+            shadeMesh = new Mesh { name = "paralume_pieghe" };
+            shadeMesh.SetVertices(v); shadeMesh.SetNormals(n); shadeMesh.SetUVs(0, uv); shadeMesh.SetTriangles(t, 0);
+            shadeMesh.RecalculateBounds();
+            return shadeMesh;
         }
 
         static void PendantBulb(Ctx c, Vector3 pos, bool on, float intensity = 6f, float range = 9f)

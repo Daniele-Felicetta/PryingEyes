@@ -347,10 +347,11 @@ namespace PryingEyes.Deserto
             Fabbrica.Banca.TryPay(bundle);
             gm.AddPoints(-cost.points);
             AddMan();
+            StartArrival(men - 1);
             return HireResult.Hired;
         }
 
-        /// <summary>For the tests and for a gift: a man arrives without paying.</summary>
+        /// <summary>For the tests and for a gift: a man arrives without paying (already at his post).</summary>
         public void AddMan()
         {
             if (men >= Max) return;

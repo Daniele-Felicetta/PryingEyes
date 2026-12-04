@@ -16,7 +16,7 @@ In the wave cycle every floor starts on emergency lighting, as in the Black Ops 
 
 ## What it does
 
-- **Emergency lighting.** The electric lights run at 40% until the power is back: chandeliers, wall lamps, table and floor lamps, neon tubes, surgical lamps, theatre stage lights, gallery and atrium lamps, and the fill lights of the rooms. Candles, the red sanctuary lamp, moonlight, window light, green exit signs and the theatre eye spot are not electric, and stay as they were.
+- **Emergency lighting.** The electric lights run at 40% until the power is back: chandeliers, wall lamps, table and floor lamps, neon tubes, surgical lamps, theatre stage lights, gallery and atrium lamps, and the fill lights of the rooms. Candles, the red sanctuary lamp, moonlight, window light, green exit signs and the theatre eye spot are not electric, and stay as they were. Bulbs and shades glow faint and amber, tubes faint, and they come back bright with the wave.
 - **The panel.** An enamelled sheet-metal cabinet with indicator lamps, a dial and a warning plate, a knife switch and a caged emergency lamp that pulses red. It stands on the longest wall of the deepest area. `F` pulls the lever, for free.
 - **Power on.** The lever drops with sparks, and light comes back in a wave from the panel at 28 m/s, so every lamp flickers on when the wave reaches it.
 - **What needs power.** The perk books, the door traps and the Consecration altar refuse to work and say why ("Serve la corrente: trova il quadro elettrico"). The mystery chest, the wall buys and the doors work without power.

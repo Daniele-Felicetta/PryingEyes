@@ -46,6 +46,7 @@ jobs:
           sparse-checkout-cone-mode: false
           # Every source a wiki page cites must be in this list, or check_suite fails with WIKI_SOURCE_MISSING: the CI page
           # cites this workflow file, so it is listed here. So is .gitignore: a unit test reads the patterns of the labs' folders.
+          # So are the materials: tools/test_lamp_materials.py reads every .mat of the game.
           sparse-checkout: |
             /tools/
             /README.md
@@ -57,6 +58,7 @@ jobs:
             /unity/PryingEyes/Packages/
             /unity/PryingEyes/Assets/_PryingEyes/**/*.cs
             /unity/PryingEyes/Assets/_PryingEyes/**/*.asmdef
+            /unity/PryingEyes/Assets/_PryingEyes/**/*.mat
             /unity/PryingEyes/Assets/_PryingEyes/Resources/Production/*.json
             /unity/PryingEyes/Assets/_PryingEyes/City/citta.json
             /unity/PryingEyes/ProjectSettings/ProjectVersion.txt

@@ -38,6 +38,9 @@ player was not measured (not verified).
 The collider is the body: the open doors of `gu_armadio_aperto` stretch the visual extent to 1.66 x 1.36 m, the slid lid of `gu_bara` to
 2.84 m, the wings of `gu_gargoyle` to 1.21 x 1.10 m. Nothing is solid out there (a player walks through an open door or a wing).
 
+When the game places a `gu_lampione`, its four panes turn from the lamp-shade material into real glass (`RoomKitsChiesa.Candle`, since
+3 December 2026): it is a flame lantern, so the flame shows behind them and the panes do not follow the electric power.
+
 ## Materials
 
 The generator gives each mesh a **role** (`A_*`), the importer swaps it for a kit material by name (`TorreBuilder.FillKit`, the `roles`

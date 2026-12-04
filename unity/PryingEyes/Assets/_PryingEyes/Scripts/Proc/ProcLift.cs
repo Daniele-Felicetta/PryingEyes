@@ -238,6 +238,7 @@ namespace PryingEyes.Proc
             l.range = 5.5f;
             lift.cabinLight = l;
             lift.cabinPool = LightPool.Register(l, true, false);
+            lift.cabinPool.glow = LampGlow.Of(panel.transform);      // the ceiling panel lights up with the cabin
             fi.lights.Add(l);
 
             if (isExit) Interact.Add(lift);
