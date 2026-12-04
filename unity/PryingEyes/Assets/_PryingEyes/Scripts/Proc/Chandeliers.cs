@@ -148,10 +148,11 @@ namespace PryingEyes.Proc
             LieDown();
         }
 
-        /// <summary>Si spegne, la catena si spezza (ne resta un terzo appeso al soffitto), il bersaglio sparisce.</summary>
+        /// <summary>Si spegne (anche le fiamme delle candele), la catena si spezza (ne resta un terzo appeso al soffitto), il bersaglio sparisce.</summary>
         void Snap()
         {
             foreach (var pl in lights) { pl.wanted = false; if (pl.l != null) pl.l.enabled = false; }
+            RoomKits.HideFlames(gameObject);
             if (chain != null)
             {
                 if (chain.IsChildOf(transform)) chain.SetParent(transform.parent, true);

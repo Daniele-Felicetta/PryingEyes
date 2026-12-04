@@ -90,6 +90,7 @@ namespace PryingEyes
             WallBuy.ClearAll();
             Proc.Interact.Clear();
             Proc.LightPool.Clear();
+            Proc.Power.Reset(null);       // the power is static: a tower floor left in emergency light kept the desert's lamps at 40 %
             Drops.ResetRun();
             Perks.ResetRun();
             Medals.Reset();

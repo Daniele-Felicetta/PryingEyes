@@ -1,6 +1,7 @@
 """
 Survivors: procedural characters for Blender 4.5 (headless). Four players, four looks, one shared skeleton.
-The human enemies (gunmen.py: <id> 'predone' or 'soldato') go through the same build and export stages, into Models/Gunmen.
+The human enemies (gunmen.py: <id> 'predone' or 'soldato') go through the same build and export stages, into Models/Gunmen;
+the men who pull the flying island (haulers.py: <id> 'anziano', 'robusto' or 'giovane') into Models/Haulers.
 
 Usage (from this folder; run one Blender at a time: each one wants every core):
   blender -b -P genera_personaggi.py -- body            nude proxy, head, hands: clay previews -> render/body_*.png
@@ -21,6 +22,7 @@ import hair as hr
 import mats
 import characters as ch
 import gunmen as gu
+import haulers as hl
 import export as ex
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -29,8 +31,12 @@ EXPORT_DIR = os.path.join(DIR, 'export')
 WORK_DIR = os.path.join(DIR, 'work')
 
 
+def family(name):
+    return gu if name in gu.ORDER else hl if name in hl.ORDER else ch
+
+
 def build_parts(name, **kw):
-    return (gu if name in gu.ORDER else ch).build(name, **kw)
+    return family(name).build(name, **kw)
 
 
 def clay_material():
@@ -172,10 +178,10 @@ def stage_face(name, clay=True, subdiv=6, fstage=None, with_hair=False, debug=Fa
     several sides, in a few seconds: a quick look at a face or a hairstyle."""
     reset()
     setup_cycles(24, (800, 800))
-    P = bd.body_params(**ch.SPEC[name]['body'])
+    P = bd.body_params(**family(name).SPEC[name]['body'])
     if fstage is not None:
         P['face'] = dict(P.get('face', {}), stage=fstage)
-    L = ch.LOOKS[name]
+    L = family(name).LOOKS[name]
     head = fc.build_head(P, subdiv=subdiv, verbose=True)
     ears = fc.build_ears(P)
     eyes = fc.build_eyes(P)
@@ -211,6 +217,10 @@ def stage_face(name, clay=True, subdiv=6, fstage=None, with_hair=False, debug=Fa
             pieces.append(hr.moustache(head, P, hmat, **L['moustache']))
         if L.get('braid'):
             pieces.append(ch.gm_braid(hmat))
+        if L.get('beard'):
+            pieces.append(hl.beard(head, P, hmat, **L['beard']))
+        if L.get('beard_tail'):
+            pieces.append(hl.beard_tail(hmat))
         for ob in pieces:
             print('[hair]', ob.name, len(ob.data.polygons), 'faces')
         if L.get('cap'):

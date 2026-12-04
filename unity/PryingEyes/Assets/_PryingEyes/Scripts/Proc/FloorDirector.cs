@@ -245,6 +245,7 @@ namespace PryingEyes.Proc
             if (Catacombe.Attive) SetupCatacombLevel(plan);   // scala di risalita, cassetta delle elemosine, spoglie, acqua santa della Fonte
             LightShafts.Build(cur);                           // fasci di luce visibili dalle finestre e dalle vetrate (LightShafts.cs)
             BreakableLamps.Build(cur);                        // lampade che si rompono sparandoci (BreakableLamps.cs)
+            LightPool.AdoptLooseGlows(cur.root.transform);    // lampadine senza una loro luce (ribalta, specchi spenti): seguono la corrente
             StartCoroutine(Gramophone(plan));
             StartCoroutine(RoomProbes.Bake(cur));             // riflessi per stanza: una sonda per stanza, fotografata una volta (RoomProbes.cs)
             floorTime = 0f; trickleT = 40f; hudT = 0f;

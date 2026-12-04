@@ -2,20 +2,17 @@ using UnityEngine;
 
 namespace PryingEyes.Proc
 {
-    /// <summary>Tubo al neon stanco: ronzio di luce e, ogni tanto, una sequenza di scatti spento-acceso in cui si spegne anche
-    /// il tubo (non solo la luce). Si ferma quando il pool delle luci spegne la lampada perche' lontana.</summary>
+    /// <summary>Tubo al neon stanco: ronzio di luce e, ogni tanto, una sequenza di scatti spento-acceso. Anche il tubo si spegne: lo
+    /// fa LampGlow, che segue la luce. Si ferma quando il pool delle luci spegne la lampada perche' lontana.</summary>
     public class NeonFlicker : MonoBehaviour
     {
         PoolLight pl;
-        Renderer tube;
-        Material onMat, offMat;
         float baseI, phase, burstT, offT;
         int burst;                  // scatti rimasti: dispari = spento, pari = acceso (a 0 resta acceso)
-        bool tubeLit = true;
 
-        public void Init(PoolLight p, Renderer tubeRenderer, Material on, Material off)
+        public void Init(PoolLight p)
         {
-            pl = p; tube = tubeRenderer; onMat = on; offMat = off;
+            pl = p;
             baseI = p.l.intensity;
             phase = Random.value * 100f;
             burstT = Random.Range(3f, 30f);
@@ -38,7 +35,6 @@ namespace PryingEyes.Proc
                 if (burstT <= 0f) { burstT = Random.Range(8f, 36f); burst = Random.Range(2, 5) * 2 - 1; offT = Random.Range(0.04f, 0.1f); on = false; }
             }
             pl.l.intensity = baseI * (on ? 0.9f + 0.1f * Mathf.PerlinNoise(Time.time * 17f + phase, phase) : 0.03f);
-            if (tube != null && on != tubeLit) { tubeLit = on; tube.sharedMaterial = on ? onMat : offMat; }
         }
     }
 }

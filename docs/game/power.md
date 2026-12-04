@@ -11,7 +11,12 @@ wall of the paid area farthest from the arrival; pulling its lever brings the po
   lights are electric; candles, the red sanctuary lamp, moonlight, window light, green exit signs and the theatre eye spot are
   not. Without power the electric ones run at 40%. `LightPool.LateUpdate` applies the scale after the flicker components
   (`LampFlicker`, `NeonFlicker`, `LightPulse`), which rewrite the intensity every frame; undriven lamps go back to the intensity
-  they were registered with. With full power and the wave finished it does one last pass and then nothing.
+  they were registered with, the ones the pool has switched off because they are far included (until 3 December 2026 a lamp that
+  was out of range while the power came back stayed at 40% for the rest of the floor). With full power and the wave finished it
+  does one last pass on the lights and then nothing. Bulbs, shades and tubes follow their light in the same pass: faint on
+  emergency power, back with the wave ([what glows on a lamp](chandeliers.md#what-glows-on-a-lamp)). Going back to the menu
+  resets the power (`GameManager.ReturnToMenu`): until 3 December 2026 a tower floor left in emergency light kept the lamps of the
+  desert at 40%.
 - **The panel** (`PowerPanel`): an enamelled sheet-metal cabinet with indicator lamps, a dial and a warning plate, a knife switch
   on the right as seen from the room, conduits up to the ceiling and a caged emergency lamp that pulses red. It is placed on the
   longest wall of the deepest area (ties: the largest) where a full stretch of wall, floor and navmesh in front and free space to

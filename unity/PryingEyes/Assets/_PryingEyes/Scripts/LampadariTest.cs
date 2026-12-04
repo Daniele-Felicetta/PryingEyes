@@ -112,6 +112,10 @@ namespace PryingEyes
             bool dark = true;
             foreach (var l in ch.Lights) if (l.wanted || (l.l != null && l.l.enabled)) dark = false;
             Check($"si spegne ({ch.Lights.Count} luci)", dark);
+            int flames = 0;
+            foreach (var r in ch.GetComponentsInChildren<MeshRenderer>())
+                if (r.enabled && System.Array.Exists(r.sharedMaterials, m => m != null && m.name.StartsWith("fiamma"))) flames++;
+            Check($"si spengono anche le fiamme delle candele ({flames} accese)", flames == 0);
             if (ch.Chain != null) Check("la catena si spezza", ch.Chain.lossyScale.y < chain0 * 0.5f);
             yield return new WaitForSeconds(0.1f);
             Photo("caduta");

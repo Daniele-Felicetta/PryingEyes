@@ -137,7 +137,15 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - **What lies on it** (`DesertIslandScenery.Scatter`): west of the church an old graveyard (leaning headstones, crosses, tombs, broken columns, two statues), dead trees, boulders along the rim, stones, bushes and some fifteen hundred tufts of dry grass and pebbles. The big things are solid; the grass is not. They are merged into a mesh for each square of 48 m, with a coarser one from far away.
 - **From the ground the island is a dark mass in the sky**: the sun cannot reach what looks down, and the standard fog of the desert (a layer of dust on the ground) would turn it into a pale cut-out. So the island keeps 40% of the low fog and is lit from
   below by the sand, more on the faces turned to the side of the sun (`_FogMul` 0.4, `_Bounce` 0.42): it comes out as warm brown rock with relief, still hazy from far away.
-- **The men** lean into their ropes with the rope over the shoulder and both hands on it: near, the survivor's body hauls (`SurvivorInput.haul`); far, a low figure in the same stoop. Each turns as his rope pulls.
+- **The men** are three labourers of the sand ([characters.md](characters.md#the-men-of-the-island)): an old man with a long grey beard under a wound indigo headcloth, a burly one with a heavy moustache,
+  a red sweat band, a leather jerkin and bare forearms, a young one under a wide straw hat with a bedroll across his back; the twelve are four of each. All wear a hauling harness with a thick pad of leather
+  on the right shoulder, where the rope runs. Near (within 160 m of a player) each is an animated body; beyond, a figure of the same colours, in his stride or standing easy. Each turns as his rope pulls.
+- **How they work.** While the island goes they lean into their ropes, the rope over the shoulder and in both hands; on the call (*hooo… HUP*) each gathers himself on the first sound and throws his weight
+  on the second, none quite in time with the next, and glances at a player who comes near. **A man just hired runs out to his post** from the island's side instead of appearing there (34 m). **While the island
+  stands braked** they let the ropes slack, so that the last metres lie on the sand and rise from there in an even curve, stand easy and shift their weight, wipe their brow, drink from the water skin; two in
+  five sit down after a while, forearms on their knees and the rope beside them (others at the next stop); one on his feet waves to a player who comes within 9 m. **At night** each carries a lit lantern at the
+  back of his hip (set down beside him when he sits), so that from the island the crew is a string of lights ahead, and its flame lights the sand within 40 m of a player. None of it changes the speed or the
+  price of a man: the men are scenery.
 - **The ropes** have a shader of their own (`IslandRope.shader`): a rope is a line, and a lit line is black when one looks towards the sun. Up close (a rider's face is at arm's length from it) the rope has twisted strands, 7 cm to a turn, and looks round; from a distance the strands are finer than a pixel and fade out.
   Every point of a rope is as wide as the eye that is nearest to that point can still make out (0.32% of the distance, about three pixels, never under 5 cm and never over 1.1 m): a rope of 5 cm beside the rider and half a metre across 150 m below, both a thread to the eye.
   The men's twelve are old dark hemp, finer than that far away (nobody has to find them), and hang in a belly of up to 7.5 m, each a little differently, breathing with the pull: straight and light, they were lines drawn with a ruler on the sky.
@@ -174,7 +182,9 @@ All of it is made by code, like the other sounds of the game (`SoundIsola.cs`); 
 | `Resources/Shaders/DesertProp.shader` | The shader of the things of the desert, with properties that only the island turns on (their defaults leave every other prop as it was, and the island phase checks it): `_DetailScale` stretches the grain (patches, layers, the distance at which the fine grain fades) so that a cliff of a hundred metres has patches of a few metres; `_Paving` turns the vertex alpha from the wind into the amount of paving, drawn as slabs of 1.8 x 1.2 m in courses that break joint, lighter or darker one from the next, with joints that fade out when they are thinner than a pixel; `_FogFloor` and `_FogMul` say how much of the low fog the island keeps over the sand; `_Bounce` lights the faces that look down with the light of the sand, more those turned to the side of the sun; `_Cliff` draws beds and cracks per pixel on the faces that do not look up and breaks into blocks those that look down; `_NightGlow` makes the light of its own shine only at night (the glass of the lanterns); `_RockPhoto` with `_RockBase`, `_RockNormal` and `_RockTile` lays a photograph of stone on the three planes of the object. |
 | `Scripts/Deserto/DesertIslandBody.Under.cs` | The roots torn out of the edge and the iron lanterns on chains under the rock, lit at night. |
 | `Scripts/Deserto/DesertIslandBody.Rope.cs`, `Resources/Shaders/IslandRope.shader` | The rope: its length that follows the ground, its sway, what F takes where one looks (`RopeInSight`) and the grapple's sight on it (`RopeAimed`), its width at every point (`RopeWidthFor`). The ropes (this one and the men's) are lines, and a lit line comes out black when one looks towards the sun: their shader gives them a colour of their own, darker at night, the strands, and the desert's low fog. |
-| `Scripts/Deserto/DesertIslandBody.Men.cs`, `Scripts/Survivors/SurvivorBody.cs` | The men on the sand and their ropes: the plain figure from far, the survivor's body from near, and the hauling pose (`SurvivorInput.haul`, with the points where the rope runs over the shoulder and through the hands). |
+| `Scripts/Deserto/DesertIslandBody.Men.cs` | The men on the sand and their ropes: where they walk, the far figures (the three men, two strides and standing easy), the bodies near, the line of each rope. |
+| `Scripts/Deserto/DesertIslandBody.Haulers.cs` | What the men do besides walking: the heave on the call (`HeaveAt`), the arrival of a man just hired, the rest while braked (the rope let slack on the sand, sitting, the gestures, the wave, where the head turns), the lanterns at night and the water skin. |
+| `Scripts/Survivors/SurvivorBody.Haul.cs` | The body of one of the three men (`CreateHauler`, `Resources/Haulers`) and the hauling pose: `SurvivorInput.haul` with `haulTug`, `haulEase`, `haulSit`, `haulGesture` and `lookAt`, and the points where the rope runs over the shoulder and through the hands. |
 | `Scripts/Deserto/DesertIslandBody.Posts.cs` | The bell and its board, the lever and the grip of the rope, and the consoles, the pedestal, the bell-pull, the lever of the slide and the recall bell (`IslandPost`, an `IInteract`, one kind for each; `UsableFromSaddle` says which a rider takes); the objective lines. |
 | `Scripts/Deserto/DesertIslandBody.People.cs` | Who is about the island and who is told what: the players of the machine (every seat of a split screen), how near they and their eyes are, and a line to whoever acts, to everybody or to one seat. |
 | `Scripts/Deserto/DesertIslandBody.Sound.cs`, `SoundIsola.cs` | When the island is heard (the rumble, the groans, the creaks, the calls and the steps of the men; the loops that start again after a dungeon) and the generators of its sounds, with the winch of the rope. |
@@ -198,7 +208,7 @@ places where the sand is kept built although nobody is near: the landing of the 
 
 ```powershell
 dotnet run --project tools/desertlab -c Release                      # the pure rules of the island, the lift and the slide, no Unity
-& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola      # the island in the real game: the start, the rope both ways, the men and their prices, the speeds, the lever, a work built while it goes, the Library
+& $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly isola      # the island in the real game: the start, the rope both ways, the men (their prices, their arrival, their rest, gestures, waves and lanterns), the speeds, the lever, a work built while it goes, the Library
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly corda      # the ride as the rider sees it: F wherever one looks along the rope, up and down by itself, the keys, the grapple's key aimed at it, jumps of the camera, how much of the view the rope takes
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly hangar     # the bays, the bikes bought, the plane and its way back, the edge, Use at speed refused, a rider carried by the island, the recall bell on foot and from the saddle
 & $exe -batchmode -nographics -autotest -desertotest -seed 1000 -desertonly ascensore  # a bike onto the platform, down, the ramp, up again, the safety, and down and up without getting off
@@ -370,8 +380,31 @@ On the build of the branch, seed 1000, on 3 and 4 December (the rope, the hangar
 | The rules, no Unity: 233 checks, new ones for the ground, what lies on it, the torn rim, the chipped paving, the floating rocks and the falling sand, and the bays side by side | `python tools/studio.py test desert` | all pass |
 | The photographs from the player's places, looked at (67) | `-desertonly vedute -desertshots` | 11 of 11 |
 
+### The men at the ropes (4 December 2026)
+
+Asked: improve how the men who haul the rope are made and how they behave. They were photographed first from where a player stands. Near, they were copies of the four survivors in jeans; far off, a crude figure; a man just hired appeared at
+his post from one frame to the next; stopped, they stood like statues; at night they could not be seen; nobody noticed a player. What was done is above ([what it looks like](#what-it-looks-like)) and in [characters.md](characters.md#the-men-of-the-island).
+The new faults found on the posed previews before anything went into the game (legs welded into one cloth, black patches on the burly man's shins, skin through the shirt, a hole in the old man's headcloth) are in the traps there.
+Two more showed in the photographs of the game and were put right: a seated man hovered a hand above the sand, as on a stool nobody could see; and a slack rope, drawn with its points far apart where it bent, looked from 150 m like
+bent wire. A rope has 30 points now instead of 22; when it is slack `SlackOnSand` slides them to where it bends and brings it down to the sand in a curve with no corner at its upper end, and `isola` checks that the rope lies on the
+sand behind every man and that no turn in it is sharper than 20 degrees (4 degrees on the run below).
+
+On the build of the branch, seed 1000:
+
+| What | How | Result |
+| --- | --- | --- |
+| The island, with new checks: a man just hired runs to his post; they heave on the call; a man near is one of the three; braked they let the rope slack (on the sand, in a curve), sit, wipe their brow or drink, wave to who comes near; let go, they get up and take it again; the twelve are three different people; each carries a lit lantern at night and none by day | `-desertonly isola -desertshots` | 112 of 112 |
+| The photographs from the player's places, the men before and after compared | `-desertonly vedute -desertshots` | 11 of 11 |
+| What a frame costs from the player's places, twelve men at the ropes (graphics card) | `-desertonly isolacosti` | 20 of 20: 6.5 to 9.7 ms at 1920x1080; among the men 7.3 ms |
+| A dungeon puts the island away and brings it back, with its new men | `-desertonly dungeon` | 64 of 64 |
+| Split screen on one PC, two players in the desert (without graphics) | `run_split.ps1 -Players 2 -Desert` | 79 of 79 |
+| The three men made in Blender and imported into the game | `modelli/personaggi/`, `SurvivorImport.RunAndShot` | three prefabs, about 38,000 to 40,000 triangles each |
+
 ### Not verified
 
+- **The men in motion.** Their walk, their heaves on the call, their rest, gestures and waves were checked by the test with numbers and in stills; nobody has watched them move on a monitor, and nobody has judged by hand whether the tempo of the crew feels alive.
+  In split screen the code takes the nearest of all the players for the looks and the waves, but no check with two seats looks at the men themselves.
+- **Two things seen on the men and left**: the front of the old man's tunic stands out stiffly when a leg comes up high (posed previews), and the burly man's cropped hair can shine like a cap in the sun.
 - **Nobody has played it by hand.** Every run above drives the game by script (the same code as a player's, not a player's hands): how the climb feels, how heavy the island is to set going, how long the first hour of hiring takes, whether 18,000 points for the twelve men is a goal or a wall,
   and how the lift and above all the slide feel to ride are guesses. The slide in particular was checked with rays, with numbers and with a scripted rider at 49 km/h, but a person on the controller may find it too fast, too slow, too long or the walls too high or too low.
 - **The numbers are guesses** (the height, the price, the speeds, the 17 km, the 24 degrees and the 49 km/h of the slide, the 25 s of the lift); they are checked to be coherent (the rock clears the towers, a walker catches up with the rope, a bike is never braked harder than a crash costs), not to be fun.

@@ -117,7 +117,8 @@ does in three. A `build` takes about three minutes and an `export` about two.
 In Unity (`Editor/SurvivorImport.cs`, `PryingEyes.EditorTools.SurvivorImport.Run`, which does every FBX of `Models/Survivors/`): the FBX is
 imported as a Generic rig without clips (the body animates it from code), its embedded materials are remapped by cleaned name (Blender names
 them `<id>_skin.001`) to `Materials/Survivor_<id>_<group>.mat` (URP Lit with the three textures), and the prefab
-`Resources/Survivors/<id>.prefab` is saved (its bounds follow the mesh, so the four prefabs are committed with the FBX). `Editor/SurvivorShots.cs`
+`Resources/Survivors/<id>.prefab` is saved (its bounds follow the mesh, so the four prefabs are committed with the FBX). The same importer does
+the other people of the pipeline, `Models/Gunmen` (the [human enemies](gunmen.md)) and `Models/Haulers` (below). `Editor/SurvivorShots.cs`
 (`PryingEyes.EditorTools.SurvivorShots.Poses`, with `-slot N` or `-slot all`, `-only a,b`, `-views lato,fronte,dietro,faccia,faccia3q,nuca`; it
 needs the GPU) renders contact sheets of poses (stand, walk, run, crouch, aim, shoot, reload, downed, dead) to `hotel_build/survivors/`, which is
 not in git.
@@ -181,3 +182,25 @@ Known limits:
     (`paint`), or it bakes without its features.
   - The importer rewrites every `.mat` and `.prefab` of the characters and a few settings assets with other line endings: restore them by path
     (`git checkout -- <path>`) and commit only the sources, the FBX and the textures that really changed.
+
+## The men of the island
+
+The three men who pull the [flying island](flying-island.md) are made by the same pipeline, skeleton, face generator and weight rules, in
+`modelli/personaggi/haulers.py` (`genera_personaggi.py -- build <id>` and `export <id>`, ids `anziano`, `robusto`, `giovane`). Their FBX files go into
+`Models/Haulers` and their prefabs into `Resources/Haulers`, with LODs on the meshes (`generateMeshLods`) because up to twelve of them walk at once.
+They are about as heavy as the human enemies. At runtime each is a `SurvivorBody` (`SurvivorBody.CreateHauler`), posed by the hauling inputs of
+`SurvivorBody.Haul.cs`.
+
+Their loose, thick work clothes need what the survivors' jeans do not (each found on a posed preview):
+
+- **The cloth of the two legs must never meet.** The voxel remesh welds legs that overlap, and a stride drags the weld into long shards between them
+  (on the burly one down to the knee). `haulers.keep_side` presses each leg's cloth onto its own side of a slit 12 mm wide (a slit of 7 mm was
+  still welded by the 4.5 mm voxels).
+- **A tube open at the top shows its inside** when the knee bends: the shin wraps turn their edges in (`shin_tube`, `rim`).
+- **Detail baked from the inside** comes out black when lit (olive texels in the normal map). A bake ray starts 6 mm off the low mesh, so two legs
+  closer than that bake each other, and a strip or a fold of cloth hanging over an edge bakes it from within: the wraps stay 9 mm apart
+  (`WRAP_GAP`), every strip stays inside the length of its tube, and the trousers are drawn in under the wraps (`tuck_shins`).
+- **The skin under the collar** (`garments.neck_skin` has a block of chest) came through the shirt at the armpit: these men keep only the column of the neck
+  (`trim_neck`), and their open waistcoats (`jerkin`) follow the trunk alone (`export.weights_for`), or a raised arm tears the armholes.
+- **A wide ring on a small radius** can come out of the normal recalculation inside out (a hole in the game, where backs of faces are not drawn): the old
+  man's headcloth is one closed dome whose wound passes are displacements, not rings.

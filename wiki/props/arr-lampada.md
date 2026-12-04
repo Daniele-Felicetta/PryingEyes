@@ -38,14 +38,13 @@ switch, a bulb in a wire harp, and an empire shade of 24 accordion pleats. A cor
 ## Breaking
 
 `BreakableLamps.cs` lists the lamps a shot can put out: `Abatjour`, `Lampadina`, `Neon`, `Applique`, `arr_lampada` and `AstaScialitica`.
-The breakable-lamps note says the shade and bulb swap to unlit materials. The phase-5 note found that a shot floor lamp's shade probably is not
-swapped, so the lamp probably keeps glowing; neither was tried in the game (see [broken lamps](../hazards/broken-lamps.md)).
+A shot floor lamp goes dark with its shade and bulb: the glow follows the light of each lamp (see [broken lamps](../hazards/broken-lamps.md)).
 
 ## Standard and desert
 
 - **Standard.** The hotel atrium, the sanatorium's rooms, the theatre stage and the spaces of the standard floors.
 - **Desert.** The desert's hotels, sanatoria and theatres are dressed by the same room kits (`DesertSites.cs`, `DressNext`), so floor lamps stand
-  there too. Whether a shot lamp goes dark there is the same open question as in the standard floors.
+  there too, and glow in the same way. No desert script makes them breakable.
 
 ## Related
 
