@@ -470,7 +470,7 @@ namespace PryingEyes.Deserto
             if (on != lit)
             {
                 lit = on;
-                rig.lensMat.SetColor("_EmissionColor", new Color(1f, 0.93f, 0.78f) * (on ? 2.4f : 0.5f));
+                rig.lensMat.SetColor("_EmissionColor", on ? new Color(1f, 0.93f, 0.78f) * 2.4f : Color.black);          // unlit it is glass (Headlight.shader)
             }
             outT -= dt;
             if (outT <= 0f)

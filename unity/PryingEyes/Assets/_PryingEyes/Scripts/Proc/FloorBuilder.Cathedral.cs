@@ -24,7 +24,8 @@ namespace PryingEyes.Proc
                     foreach (int side in new[] { -1, 1 })
                         CathedralPaving(paving, style.trim, x + side * offset[i - 1], x + side * offset[i], z[i - 1], z[i], 0.76f);
                 var relief = new MeshBuilder();
-                CathedralEye(relief, style.trim, new Vector3(x, 5.53f, end - TH - 0.02f));
+                if (cathedralStone) SculptedEye(relief, new Vector3(x, EyeAt, end - TH - 0.262f));     // in the tympanum of the new portal (FloorBuilder.Gothic.cs)
+                else CathedralEye(relief, style.trim, new Vector3(x, 5.53f, end - TH - 0.02f));
                 Flush(room, "Cathedral eye", relief, false, null);
             }
             else

@@ -37,8 +37,10 @@ namespace PryingEyes.Proc
             breaks = br.ToArray();
             top = x =>
             {
+                // the threshold sits between the two breaks of a step, clear of both: compared with 'end - Eps' again, the rounding at some ends gave the break before the step the next height, and the
+                // whole slice before it got a slanted top (on the churchyard, a triangle of wall missing to the right of the portal, from the top of the narthex down to the parapet at the corner)
                 for (int i = 0; i < ends.Count; i++)
-                    if (x <= ends[i] - Eps) return hs[i];
+                    if (x <= ends[i] - Eps * 0.5f) return hs[i];
                 return hs[hs.Count - 1];
             };
         }
@@ -47,6 +49,7 @@ namespace PryingEyes.Proc
         /// larghi 55 cm, alti 45, uno ogni 1,3 m) sopra. Il Guscio ha il collider di mesh: i merli fermano i colpi come il muro.</summary>
         static void OpenCrown(MeshBuilder mb, Style st, Room r, bool alongX, float line, float a, float b)
         {
+            if (cathedralStone && r.kind == RoomKind.Sagrato) { CathedralCrown(mb, r, alongX, line, a, b); return; }       // the churchyard of the desert cathedral (FloorBuilder.Gothic.cs)
             Material stone = st.trim != null ? st.trim : st.outer;
             Vector3 P(float s, float y) => alongX ? new Vector3(s, y, line) : new Vector3(line, y, s);
             // il cordolo: largo quanto il muro piu' un risalto

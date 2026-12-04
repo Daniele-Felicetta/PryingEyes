@@ -52,11 +52,11 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    Since 0.9.1 the desert can also be played **in co-op, up to four**: *Ospita una partita* opens the same choice (*Che partita ospiti?*), the host picks, and the guests start where
    the host plays (they do not choose). It can also be played in **split screen**, two to four players on one PC over one or several monitors: after *Chi gioca?* the same choice comes
    (*Che partita giocate?*) and holds for every seat (see *Split screen* below).
-2. You wake on the churchyard (*il sagrato*) of the cathedral, at **07:00**. The cathedral stands on a plinth of the same stone as the church facades
-   (a darker base under a cornice, a lighter course at the foot); from a 14 m gap in the churchyard's parapet a wide stair of twelve steps goes down to the sand
+2. You wake on the churchyard (*il sagrato*) of the cathedral, at **07:00**. The cathedral is built of dressed limestone, laid stone by stone ([the front of it](flying-island.md#what-it-looks-like)), and stands on a plinth of the same stone
+   (a darker base under a cornice, a lighter course at the foot); from a 14 m gap in the churchyard's wall a wide stair of twelve steps goes down to the sand
    (a stone riser and a lighter slab with a nosing for each step, a sloping wall with a coping on each side and a pier at the foot). The lowest tread and its collider sit 2 cm above the flat sand so the two surfaces cannot flicker against each other. A brazier burns on
-   each side at the top (a wide shallow bowl of cast iron on a tripod held by a ring, with the coals inside): flames, a hot core, smoke and embers. The wall that closes the churchyard has a turret at
-   each of its four corners (a box of the same stone with a cornice, a pyramid roof of slate and a slit window on its outward faces; they are solid) and from the sand the cathedral has the outline of a castle. Two banners of crimson cloth with the
+   each side at the top (a wide shallow bowl of cast iron on a tripod held by a ring, with the coals inside): flames, a hot core, smoke and embers. The wall that closes the churchyard carries gabled merlons and has a turret at
+   each of its four corners (masonry with blind lancets, a corbelled cornice and parapet, four pinnacles and a spire of slate; they are solid) and from the sand the cathedral has the outline of a castle. Two banners of crimson cloth with the
    golden eye of the game hang from iron poles beside the stair and the wind moves them. The square shares Standard's forked paving around the well, the eye relief above
    the portal, the iron lanterns and the market's striped awnings and counter cloths. Nothing attacks in the cathedral: the walkers have no navmesh there (they stay at the foot of
    the stair) and whatever flies over the cathedral disappears.
@@ -396,9 +396,9 @@ rebuilt identical every time you come back.
   face of the walls and has a bottom, so it is seen from below), a cornice, a pyramid roof of slate 2.6 to 3.6 m high and, in the near shell only, an iron finial; each of its two outward faces has a dark slit window
   (three in ten are lit at night). A corner is outward when no room stands in front of it nor beside either of the two walls that meet there (three points a decimetre outside are looked at: `Covered`),
   and a room narrower than 6 m has none. The sizes and the slits come from the room and the corner, so two towers do not have the same turrets. The check asks that the tallest facade of the tower stands more
-  than 5 m above the roof (the battlements are 1.7 m); the photo `13d_torre_torretta` is the view from the foot. The churchyard of the cathedral has the same four
-  (`DesertCathedral.Build` calls `FloorBuilder.Turrets` for the churchyard, standing on its floor, with a fixed side of 2.6 m so that they do not touch the stalls, which stand 3.2 m from the wall, and with hidden box
-  colliders that the function hands back): before them, from the sand, the cathedral was a low enclosure with battlements and nothing above it (`02b_cattedrale_dalla_sabbia`, before and after).
+  than 5 m above the roof (the battlements are 1.7 m); the photo `13d_torre_torretta` is the view from the foot. The churchyard of the cathedral has four turrets of its own,
+  dressed like its walls (`DesertCathedral` calls `FloorBuilder.CathedralTurrets`; they stand on the churchyard's floor, 2.6 m on a side so that they do not touch the stalls, which stand 3.2 m from the wall, with hidden box
+  colliders that the function hands back): before the first turrets, from the sand, the cathedral was a low enclosure with battlements and nothing above it (`02b_cattedrale_dalla_sabbia`, before and after).
 - **Things on the sand** (`DesertScatterGen`, `DesertScatter`, `PropMeshes*.cs`, `DesertProp.shader`). Every 64 m square (the sand's own grid) has its
   props, computed from the square's coordinates and its region only, on a worker thread: tufts, pebbles, rocks of four tints, boulders, standing slabs,
   cacti, bushes, dead trees, bones, columns, steles, cairns, tents, fires, crates, wells, obelisks, windmills and wagons; none on a place's footprint
@@ -570,7 +570,7 @@ the first way for a player to cross the sand without the long walk. It exists on
   gravity is the player's own (17.5) and a ground snap that grows with speed (`0.30 + 0.012 v` m) keeps the wheels on a downhill. The turbo's top speed eases in and out (5 and 9 m/s each second).
 - **The sand is not outrun**: if the ground ahead of the bike has no collider yet (`DesertTerrain.Ready` on a point 0.9 s of travel plus 8 m ahead), the speed is brought down to 7 m/s (14 m/s²) until it has, so the bike never rides out onto sand that is not there (the 150 m round the player
   are always made with colliders, and at 31 m/s that is five seconds ahead).
-- **The look is made by code** (`DesertBikeMesh.cs`, with the lathe of `DesertLathe`): frame, engine with its fins, exhaust, tank, seat, fork on the inclined steering axis, handlebar with grips, wheels with spokes, the lens of the headlight and the tail light, a
+- **The look is made by code** (`DesertBikeMesh.cs`, with the lathe of `DesertLathe`): frame, engine with its fins, exhaust, tank, seat, fork on the inclined steering axis, handlebar with grips, wheels with spokes, the domed glass of the headlight (`Headlight.shader`, dark until it is lit) and the tail light, a
   number plate; the steering group is turned as a whole on the fork's axis; the rider's arms hold the bars and are seen only by the one who rides (and not in a split screen): leather gloves that turn with the fork and, for each side, a forearm (khaki canvas) that is a tube of length one that
   `DesertBikeMesh.Rig.PoseArms` stretches every frame between an elbow fixed in the body of the bike (below the lower edge of the screen) and the fist on the grip, so that the arm bends towards the grip when steering instead of turning with the fork. The pitch comes from two rays, one for each wheel,
   the roll from the steering and the speed, and the wheels turn with the distance. Everything is shared (one set of meshes and materials) among the bikes of a game; the paint is a dark red.
@@ -734,6 +734,7 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 | `Deserto/DesertTracks.cs`, `Resources/Shaders/DesertTrack.shader` | The tyre tracks of the bikes: a ribbon of quads for each wheel in one mesh, the groove, the tread and their light made by the shader. |
 | `Deserto/DesertSound.cs`, `Deserto/SoundDeserto.cs` | The hiss of the sand, the crickets, the vultures' caws, the howl and the crackle of the fires: what plays when, and the generators of the five sounds (`SoundGen`, `SoundBank`). |
 | `Deserto/SiteFacade.cs`, `Proc/FloorBuilder.Facade.cs`, `Proc/FacadeKit.cs` | The outside of the places (roofs, cornices, windows, ruins, the corner turrets of the towers) and their far skins. |
+| `Proc/FloorBuilder.Gothic.cs`, `Proc/FloorBuilder.Masonry.cs`, `Rules/Desert/Ashlar.cs` | The outside of the cathedral of the desert, dressed stone by stone ([the flying island](flying-island.md#what-it-looks-like)). |
 | `Deserto/Enemy.Desert.cs` | The enemy of the desert: rests, wakes, gives up. |
 | `Deserto/DesertSky.cs`, `Resources/Shaders/DesertSand.shader`, `DesertSky.shader` | The sun and moon light, fog, exposure and the sky dome (stars, clouds, the sun's disc); the sand with its grain and ripples. |
 | `Rules/Desert/DesertGrade.cs` | The colour grade of the open desert by sky and weather (pure, also in the lab); `DesertSky` applies it and gives the room's look back indoors. |

@@ -77,6 +77,8 @@ namespace PryingEyes.Proc
         {
             catacombStyle = plan.catacombe;
             exteriorBuild = Deserto.DesertMode.Active;           // nel deserto i muri hanno un esterno vero (FloorBuilder.Facade.cs)
+            cathedralStone = exteriorBuild && plan.hub && !LegacyWalls;       // and the cathedral there is built stone by stone (FloorBuilder.Gothic.cs)
+            cathedralSolids.Clear();
             var fi = new FloorInstance { plan = plan };
             fi.root = new GameObject(plan.name);
             if (parent != null) fi.root.transform.SetParent(parent, false);
@@ -97,6 +99,14 @@ namespace PryingEyes.Proc
                 FacadeBuild(plan, 0f, FacadePalette, FacadeRoofs, FacadeCrown, false, true, dress, null, 0, int.MaxValue, FacadeTurrets, roofPhysics);
                 long t1 = swBuild.ElapsedMilliseconds;
                 Flush(fi.root, "Facciata", dress, false, null);
+                foreach (var (centre, size) in cathedralSolids)
+                {
+                    // the piers and the jambs of the churchyard stand on its floor: a walker does not cross them
+                    var solid = new GameObject("Cathedral pier");
+                    solid.transform.SetParent(fi.root.transform, false);
+                    solid.transform.localPosition = centre;
+                    solid.AddComponent<BoxCollider>().size = size;
+                }
                 if (roofPhysics != null && !roofPhysics.Empty)
                 {
                     var roof = new GameObject("Walkable roof");
@@ -114,6 +124,7 @@ namespace PryingEyes.Proc
             var b = new Bounds(new Vector3(M(wx0 + wx1) * 0.5f, tall ? 7f : 6f, M(wz0 + wz1) * 0.5f),
                                new Vector3(M(wx1 - wx0) + 8f, tall ? 28f : 16f, M(wz1 - wz0) + 8f));
             fi.bounds = b;
+            cathedralStone = false;
             return fi;
         }
 
@@ -258,6 +269,13 @@ namespace PryingEyes.Proc
             s.outer = r.church ? Mat("mur_pietra") : theme == Theme.Sanatorio ? Mat("mur_intonaco_freddo") : theme == Theme.Teatro ? Mat("mur_intonaco_nero")
                 : theme == Theme.Guardaroba ? Mat("mur_pietra") : Mat("mur_intonaco");
             if (exteriorBuild && theme != Theme.Guardaroba) s.outer = FacadeKit.For(theme, r.church, FacadePalette).wall;      // la pelle esterna del deserto, tinta per luogo
+            if (cathedralStone)
+            {
+                // the cathedral of the desert: outside, and all round its churchyard, the walls are the mortar its stones are laid on (FloorBuilder.Gothic.cs)
+                var cs = FacadeKit.Cathedral();
+                s.outer = cs.wall;
+                if (r.kind == RoomKind.Sagrato) { s.wall = cs.wall; s.trim = cs.trim; }
+            }
             return s;
         }
 
@@ -308,7 +326,8 @@ namespace PryingEyes.Proc
                 if (o.style == OpenStyle.Lancetta) LancetFrame(archTrim, r, o, st.trim);
                 if (r.church && o.b >= 0 && plan.rooms[o.b].church && o.Pointed)
                 {
-                    StoneArch(archTrim, r, o, st.trim);
+                    // the side of the portal that faces the churchyard has its own orders of stone (FloorBuilder.Gothic.cs)
+                    StoneArch(archTrim, r, o, st.trim, cathedralStone && r.id == HubPlan.Sagrato ? -1 : 0);
                     if (r.kind == RoomKind.Nartece && plan.rooms[o.b].kind == RoomKind.Navata)
                         OpenChurchDoor(doors, fi, go.transform, r, o);
                 }
@@ -906,8 +925,8 @@ namespace PryingEyes.Proc
             }
         }
 
-        /// <summary>Conci separati e cornice a due risalti sopra il muro, fuori dalla luce utile del passaggio.</summary>
-        static void StoneArch(MeshBuilder mesh, Room room, Opening opening, Material stone)
+        /// <summary>Conci separati e cornice a due risalti sopra il muro, fuori dalla luce utile del passaggio. 'skipSide' (-1 o 1) lascia nuda quella faccia.</summary>
+        static void StoneArch(MeshBuilder mesh, Room room, Opening opening, Material stone, int skipSide = 0)
         {
             if (stone == null) return;
             bool alongX = opening.alongX;
@@ -923,6 +942,7 @@ namespace PryingEyes.Proc
 
             foreach (int side in new[] { -1, 1 })
             {
+                if (side == skipSide) continue;
                 Vector3 facing = outward * side;
                 Vector3 wall = origin + facing * TH;
                 Vector3 Point(float t, float offset, float depth)

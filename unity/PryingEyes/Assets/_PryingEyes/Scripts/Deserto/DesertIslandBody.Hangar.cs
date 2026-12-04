@@ -7,18 +7,24 @@ namespace PryingEyes.Deserto
 {
     /// <summary>The hangar and the runway of the flying island: where the bikes and the planes of the players are kept now that the garage is up here (on the sand, with <c>-noisola</c> and in co-op over the
     /// network, it is still DesertGarageSite). A tin roof on steel posts, east of the cathedral, with the bikes side by side under it, noses to the open front (one shelter for every row, that is for every
-    /// seat of a split screen; the places are <see cref="DesertIslandYard"/>), the same name boards and night lamps as the old garage, and the strip along the east edge from which the planes take off.
+    /// seat of a split screen; the places are <see cref="DesertIslandYard"/>), a strip of translucent sheet in every span that lets the day in, the same name boards and night lamps as the old garage, and
+    /// the strip along the east edge from which the planes take off.
     ///
     /// Everything is a child of the island, so it goes where the island goes; the bikes parked in the bays are carried the same way (<see cref="DesertBike.Reattach"/>).</summary>
     public sealed partial class DesertIslandBody
     {
         static readonly Color HangarSteel = new Color(0.11f, 0.11f, 0.12f), HangarRust = new Color(0.34f, 0.17f, 0.10f),
-            HangarBoard = new Color(0.07f, 0.06f, 0.055f), HangarTin = new Color(0.30f, 0.29f, 0.275f), HangarTinUnder = new Color(0.20f, 0.19f, 0.18f),
-            SignGold = new Color(0.95f, 0.78f, 0.38f);
+            HangarBoard = new Color(0.07f, 0.06f, 0.055f), HangarTin = new Color(0.30f, 0.29f, 0.275f), HangarTinUnder = new Color(0.33f, 0.31f, 0.28f),
+            SignGold = new Color(0.95f, 0.78f, 0.38f), SkylightTop = new Color(0.52f, 0.50f, 0.41f), SkylightGlow = new Color(1f, 0.93f, 0.77f);
+        /// <summary>The light that comes down from a strip of translucent sheet at noon (a spot with no shadows).</summary>
+        const float SkylightFill = 4.2f;
 
         Transform hangarRoot;
         readonly List<Text> hangarNames = new List<Text>();
         readonly List<Light> hangarLamps = new List<Light>();
+        readonly List<Light> hangarSkylights = new List<Light>();
+        Material skylightMaterial;
+        float skylightDay;
         readonly List<Mesh> hangarMeshes = new List<Mesh>();
         Material bulbMaterial;
         int hangarRows;
@@ -56,6 +62,12 @@ namespace PryingEyes.Deserto
             bulbMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             bulbMaterial.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.55f) * 0.15f);
             hangarLamps.Clear();
+            hangarSkylights.Clear();
+            skylightMaterial = HangarMaterial(new Color(0.50f, 0.47f, 0.38f), 0f, 0.35f);
+            skylightMaterial.SetTexture("_BaseMap", SkylightSheet());
+            skylightMaterial.EnableKeyword("_EMISSION");
+            skylightMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            skylightMaterial.SetTexture("_EmissionMap", SkylightSheet());
             hangarPostXs.Clear();
             var postBoxes = new List<(Vector3 centre, Vector3 size)>();
             for (int r = 0; r < hangarRows; r++) BuildShelter(r, steel, postBoxes);
@@ -73,6 +85,8 @@ namespace PryingEyes.Deserto
             BuildRecall();
             hangarLit = false;
             hangarT = 0f;
+            skylightDay = -1f;
+            LightSkylights();
             DesertGarage.Bought -= OnHangarBought;
             DesertGarage.Bought += OnHangarBought;
             RefreshHangarNames();
@@ -124,7 +138,16 @@ namespace PryingEyes.Deserto
             for (int k = 0; k <= DesertIslandYard.Bays; k += 2) Along(LineX(k), -0.12f, 0.1f, 0.12f, HangarRust * 0.8f);
             foreach (float pz in new[] { z0 + 0.12f, bz, z1 - 0.12f })
                 m.Box(new Vector3(cx, ShelterUnderside(row, pz) - 0.085f, pz), new Vector3(w + 0.5f, 0.07f, 0.08f), HangarRust * 0.7f);
+            // ---- a strip of translucent corrugated sheet in every span between two rafters: pale from above, and from below the day coming through it
             m.surf = IslandMesh.Smooth;
+            float za = z0 + 0.35f, zb = z1 - 0.45f;
+            float RoofAt(float z) => Mathf.Lerp(roofS.y, roofN.y, Mathf.InverseLerp(roofS.z, roofN.z, z));
+            for (int k = 0; k + 2 <= DesertIslandYard.Bays; k += 2)
+            {
+                float sx = (LineX(k) + LineX(k + 2)) * 0.5f;
+                m.Beam(new Vector3(sx, RoofAt(za) + 0.072f, za), new Vector3(sx, RoofAt(zb) + 0.072f, zb), 0.86f, 0.012f, SkylightTop);
+                Skylight(new Vector3(sx, RoofAt(za) - 0.074f, za), new Vector3(sx, RoofAt(zb) - 0.074f, zb), 0.84f);
+            }
             m.Box(new Vector3(cx, top + ShelterFrontHigh - 0.2f, z0 - 0.5f), new Vector3(w + 0.9f, 0.52f, 0.1f), HangarBoard);
             var body = m.ToMesh("Isola: hangar, fila " + (row + 1));
             hangarMeshes.Add(body);
@@ -148,6 +171,64 @@ namespace PryingEyes.Deserto
                 hangarLamps.Add(l);
                 bulb.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        /// <summary>One strip of translucent sheet seen from below, from 'a' to 'b' along the slope of the roof, and the light that comes down from it by day.</summary>
+        void Skylight(Vector3 a, Vector3 b, float wide)
+        {
+            var half = new Vector3(wide * 0.5f, 0f, 0f);
+            float laps = (b - a).magnitude / 1.15f;
+            var mesh = new Mesh { name = "Isola: lucernario" };
+            mesh.SetVertices(new List<Vector3> { a - half, a + half, b + half, b - half });
+            mesh.SetUVs(0, new List<Vector2> { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, laps), new Vector2(0f, laps) });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);          // facing down
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            hangarMeshes.Add(mesh);
+            Show(hangarRoot, "Lucernario", mesh, skylightMaterial, ShadowCastingMode.Off);
+            var lg = new GameObject("Luce del lucernario").transform;
+            lg.SetParent(hangarRoot, false);
+            lg.localPosition = (a + b) * 0.5f + new Vector3(0f, -0.16f, 0f);
+            lg.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var l = lg.gameObject.AddComponent<Light>();
+            l.type = LightType.Spot; l.spotAngle = 152f; l.innerSpotAngle = 70f; l.range = 8f; l.color = new Color(1f, 0.94f, 0.83f); l.shadows = LightShadows.None; l.enabled = false;
+            Stealth.SetLightLayers(l, 3u);
+            hangarSkylights.Add(l);
+        }
+
+        static Texture2D skylightSheet;
+
+        /// <summary>The translucent sheet: eight corrugations across, yellowed unevenly, with the grime of years in the troughs and the dark lap where one length lies over the next.</summary>
+        static Texture2D SkylightSheet()
+        {
+            if (skylightSheet != null) return skylightSheet;
+            const int W = 128, H = 128;
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float wave = 0.5f + 0.5f * Mathf.Cos(x / (float)W * 16f * Mathf.PI);
+                    float stain = Mathf.PerlinNoise(x * 0.045f + 3.1f, y * 0.032f + 7.7f) * 0.65f + Mathf.PerlinNoise(x * 0.23f, y * 0.17f) * 0.35f;
+                    float k = Mathf.Lerp(0.66f, 1f, wave) * Mathf.Lerp(0.62f, 1.08f, stain);
+                    if (y < 4) k *= 0.45f;
+                    k = Mathf.Clamp01(k);
+                    px[y * W + x] = new Color(k, k * Mathf.Lerp(0.88f, 0.98f, stain), k * Mathf.Lerp(0.66f, 0.90f, stain));
+                }
+            skylightSheet = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "Isola: lastra traslucida", wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+            skylightSheet.SetPixels(px);
+            skylightSheet.Apply(true, true);
+            return skylightSheet;
+        }
+
+        /// <summary>The strips glow, and light what is under them, as much as the day outside: the sun high or low, a storm of sand, nothing at night.</summary>
+        void LightSkylights()
+        {
+            var sky = DesertSky.I;
+            float day = sky != null ? Mathf.Clamp01(sky.State.daylight * sky.Weather.sunMul * (1f - sky.Night)) : 1f;
+            if (Mathf.Abs(day - skylightDay) < 0.01f) return;
+            skylightDay = day;
+            foreach (var l in hangarSkylights) if (l != null) { l.intensity = SkylightFill * day; l.enabled = day > 0.02f; }
+            if (skylightMaterial != null) skylightMaterial.SetColor("_EmissionColor", SkylightGlow * (0.02f + 1.05f * day));
         }
 
         /// <summary>The name board of every bay of the first row, hung from the sheet on two thin rods over the nose of its bike, facing south: one reads it from where one comes up to the bikes.</summary>
@@ -293,6 +374,7 @@ namespace PryingEyes.Deserto
             recallPost = null;
             hangarNames.Clear();
             hangarLamps.Clear();
+            hangarSkylights.Clear();
             foreach (var mesh in hangarMeshes) if (mesh != null) Destroy(mesh);
             hangarMeshes.Clear();
             foreach (var mat in hangarMaterials) if (mat != null) Destroy(mat);
@@ -323,6 +405,7 @@ namespace PryingEyes.Deserto
             hangarT -= dt;
             if (hangarT > 0f) return;
             hangarT = 0.5f;
+            LightSkylights();
             var sky = DesertSky.I;
             bool dark = sky != null && sky.Night > 0.28f;
             if (dark == hangarLit) return;

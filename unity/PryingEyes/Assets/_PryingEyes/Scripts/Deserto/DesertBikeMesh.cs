@@ -106,6 +106,17 @@ namespace PryingEyes.Deserto
             return m;
         }
 
+        /// <summary>The glass of a headlamp (Resources/Shaders/Headlight.shader): a lens over a reflector, dark until DesertBike lights it. Without the shader, a glossy grey Lit material.</summary>
+        static Material Lens()
+        {
+            var shader = Shader.Find("PryingEyes/Headlight");
+            if (shader != null && shader.isSupported) return new Material(shader) { name = "Moto_Faro" };
+            var m = Lit("Faro", new Color(0.30f, 0.32f, 0.35f), 0.2f, 0.93f);
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", Color.black);
+            return m;
+        }
+
         static Material Glow(string name, Color c, float k)
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Moto_" + name };
@@ -288,7 +299,8 @@ namespace PryingEyes.Deserto
             bars.AddRange(ToSteer(barsBike, inv));
             var plateBike = new List<(Mesh mesh, Matrix4x4 at)> { (Cube("targa", new Vector3(0.20f, 0.17f, 0.012f)), At(new Vector3(0f, 0.895f, 0.605f), k.steerRot)) };
             plate.AddRange(ToSteer(plateBike, inv));
-            var lensBike = new List<(Mesh mesh, Matrix4x4 at)> { (DesertLathe.Turn("lente", new[] { new Vector2(0.066f, 0f), new Vector2(0f, 0f) }, 16), At(new Vector3(0f, 1.02f, 0.625f), Lay)) };
+            // the lens is a shallow dome that stands a little proud of its brass ring: flat, it was one even oval of light
+            var lensBike = new List<(Mesh mesh, Matrix4x4 at)> { (DesertLathe.Turn("lente", new[] { new Vector2(0.066f, 0f), new Vector2(0.062f, 0.0045f), new Vector2(0.052f, 0.011f), new Vector2(0.037f, 0.0165f), new Vector2(0.019f, 0.020f), new Vector2(0f, 0.021f) }, 24), At(new Vector3(0f, 1.02f, 0.622f), Lay)) };
             lens.AddRange(ToSteer(lensBike, inv));
             var frontFender = Smooth(Arc(Vector3.zero, 0.395f, 18f, 132f, 7), 3);
             var fenderBike = new List<(Mesh mesh, Matrix4x4 at)>
@@ -472,7 +484,8 @@ namespace PryingEyes.Deserto
             Part(rig.steer, "Targa", kit.plate, kit.mPlate);
             Part(rig.steer, "Ottone sterzo", kit.trimSteer, kit.mBrass);
             Part(rig.steer, "Vetri", kit.glass, kit.mGlass, false);
-            rig.lensMat = Glow("Faro", new Color(1f, 0.93f, 0.78f), 0.9f);
+            rig.lensMat = Lens();
+            rig.ownedMats.Add(rig.lensMat);
             Part(rig.steer, "Lente", kit.lens, rig.lensMat, false);
             rig.frontPivot = Wheel(rig.steer, "Ruota davanti", kit.steerM.inverse.MultiplyPoint3x4(AxleFront), true);
 
@@ -490,7 +503,7 @@ namespace PryingEyes.Deserto
             // il faro: un cono di luce davanti, spento di giorno (DesertBike lo accende al buio)
             var lg = new GameObject("Luce del faro");
             lg.transform.SetParent(rig.body, false);
-            lg.transform.localPosition = new Vector3(0f, 1.02f, 0.64f);
+            lg.transform.localPosition = new Vector3(0f, 1.02f, 0.66f);          // just in front of the lens: inside it, it would light the glass from a centimetre away
             lg.transform.localRotation = Quaternion.Euler(3f, 0f, 0f);
             var l = lg.AddComponent<Light>();
             l.type = LightType.Spot;

@@ -15,14 +15,15 @@ namespace PryingEyes.Deserto
         const float Run = 0.4f, Rise = 0.2f, Landing = 1.0f;
         const float SandClearance = 0.02f;
 
-        /// <summary>Basamento e scalinata, figli della cattedrale (spariscono e si rifanno con lei). Il disegno e' una mesh sola con la pietra della facciata della chiesa
-        /// (FacadeKit: zoccolo scuro, cornicione e lastre dei gradini piu' chiari, UV in metri); la fisica e' di scatole nascoste, identiche a quelle di sempre.</summary>
+        /// <summary>Basamento e scalinata, figli della cattedrale (spariscono e si rifanno con lei). Il disegno e' una mesh sola con la pietra della facciata della cattedrale
+        /// (FacadeKit.Cathedral: zoccolo, cornicione e lastre dei gradini piu' chiari, UV in metri); la fisica e' di scatole nascoste, identiche a quelle di sempre.</summary>
         public static void Build(FloorInstance fi)
         {
             ShrineKit.Mats();
             var root = new GameObject("Basamento e scalinata").transform;
             root.SetParent(fi.root.transform, false);
-            var st = FacadeKit.For(fi.plan.theme, true, 0);
+            var st = FacadeKit.Cathedral();
+            var block = st.stones[0];       // the dressed stone of the risers, the cheeks and the pillars
             var mb = new MeshBuilder();
             float bottom = DesertWorld.GroundY - 1.0f, top = -0.04f;
             // sotto ogni stanza (e un po' oltre i muri): una scarpata di pietra. Il pavimento della chiesa sta a y = 0, la sabbia piu' in basso.
@@ -40,7 +41,7 @@ namespace PryingEyes.Deserto
             // le torrette d'angolo del sagrato: dalla sabbia la cattedrale era un recinto basso con i merli e nessuna sagoma (le torri del deserto hanno le loro, FloorBuilder.Turrets). Una per angolo
             // in fuori del recinto di 36 x 18 m, di 2,6 m di lato (piu' strette di quelle delle torri: i banchi del mercato stanno a 3,2 m dal muro), di pietra piena: ci si sbatte contro
             var turrets = new List<(Vector3 centre, Vector3 size)>();
-            FloorBuilder.Turrets(fi.plan, fi.plan.rooms[HubPlan.Sagrato], 0f, st, mb, true, 2.6f, turrets);
+            FloorBuilder.CathedralTurrets(fi.plan, mb, turrets);
             foreach (var tt in turrets) Solid(root, "Torretta", tt.centre, tt.size);
             // la scalinata: pianerottolo davanti al parapetto, poi dodici gradini da 20 cm di alzata e 40 di pedata, con le guance di pietra ai lati
             float xa = HubPlan.StairX0, xb = HubPlan.StairX1, cx = (xa + xb) * 0.5f, w = xb - xa;
@@ -52,7 +53,7 @@ namespace PryingEyes.Deserto
                 var c = new Vector3(cx, (topY + floorBot) * 0.5f, (z0 + z1) * 0.5f);
                 Solid(root, name, c, new Vector3(w, topY - floorBot, z1 - z0));
                 float bodyTop = topY - Slab;
-                mb.Box(st.wall, new Vector3(cx, (bodyTop + floorBot) * 0.5f, c.z), new Vector3(w, bodyTop - floorBot, z1 - z0), 0f, false, false);
+                mb.Box(block, new Vector3(cx, (bodyTop + floorBot) * 0.5f, c.z), new Vector3(w, bodyTop - floorBot, z1 - z0), 0f, false, false);
                 float n = nose ? Nose : 0f;
                 mb.Box(st.trim, new Vector3(cx, topY - Slab * 0.5f, c.z - n * 0.5f), new Vector3(w, Slab, z1 - z0 + n), 0f, true, true);
             }
@@ -80,10 +81,10 @@ namespace PryingEyes.Deserto
                 foreach (float fx in new[] { xo, xi })
                 {
                     var face = new Vector3(fx < xc ? -1f : 1f, 0f, 0f);
-                    mb.QuadW(st.wall, new Vector3(fx, floorBot, 0f), new Vector3(fx, floorBot, -Landing), new Vector3(fx, 1.0f, -Landing), new Vector3(fx, 1.0f, 0f), face);
-                    mb.QuadW(st.wall, new Vector3(fx, floorBot, -Landing), new Vector3(fx, floorBot, zEnd), new Vector3(fx, Ltop(zEnd), zEnd), new Vector3(fx, 1.0f, -Landing), face);
+                    mb.QuadW(block, new Vector3(fx, floorBot, 0f), new Vector3(fx, floorBot, -Landing), new Vector3(fx, 1.0f, -Landing), new Vector3(fx, 1.0f, 0f), face);
+                    mb.QuadW(block, new Vector3(fx, floorBot, -Landing), new Vector3(fx, floorBot, zEnd), new Vector3(fx, Ltop(zEnd), zEnd), new Vector3(fx, 1.0f, -Landing), face);
                 }
-                mb.QuadW(st.wall, new Vector3(xo, floorBot, zEnd), new Vector3(xi, floorBot, zEnd), new Vector3(xi, Ltop(zEnd), zEnd), new Vector3(xo, Ltop(zEnd), zEnd), Vector3.back);
+                mb.QuadW(block, new Vector3(xo, floorBot, zEnd), new Vector3(xi, floorBot, zEnd), new Vector3(xi, Ltop(zEnd), zEnd), new Vector3(xo, Ltop(zEnd), zEnd), Vector3.back);
                 // il copertino: una trave piana sul pianerottolo e una a spiovente sui gradini (si sovrappongono un poco al gomito)
                 var up = Vector3.up;
                 mb.Beam(st.trim, new Vector3(xc, 1.05f, 0f), new Vector3(xc, 1.05f, -Landing - 0.12f), 0.42f, 0.10f, up);
@@ -92,7 +93,7 @@ namespace PryingEyes.Deserto
                 float pz = zEnd - 0.2f;
                 var pc = new Vector3(xc, (floorBot + Ltop(zEnd) + 0.2f) * 0.5f, pz);
                 Solid(root, "Pilastro", pc, new Vector3(0.5f, Ltop(zEnd) + 0.2f - floorBot, 0.5f));
-                mb.Box(st.wall, pc, new Vector3(0.5f, Ltop(zEnd) + 0.2f - floorBot, 0.5f), 0f, false, false);
+                mb.Box(block, pc, new Vector3(0.5f, Ltop(zEnd) + 0.2f - floorBot, 0.5f), 0f, false, false);
                 mb.Box(st.trim, new Vector3(xc, Ltop(zEnd) + 0.24f, pz), new Vector3(0.62f, 0.08f, 0.62f), 0f, true, true);
             }
             var mesh = mb.ToMesh("Basamento e scalinata", out var mats);
@@ -110,10 +111,9 @@ namespace PryingEyes.Deserto
             ShrineKit.Mats();
             var root = new GameObject("Torrette, bracieri e stendardi").transform;
             root.SetParent(fi.root.transform, false);
-            var st = FacadeKit.For(fi.plan.theme, true, 0);
             var mb = new MeshBuilder();
             var turrets = new List<(Vector3 centre, Vector3 size)>();
-            FloorBuilder.Turrets(fi.plan, fi.plan.rooms[HubPlan.Sagrato], 0f, st, mb, true, 2.6f, turrets);
+            FloorBuilder.CathedralTurrets(fi.plan, mb, turrets);
             foreach (var tt in turrets) Solid(root, "Torretta", tt.centre, tt.size);
             var mesh = mb.ToMesh("Torrette", out var mats);
             var g = new GameObject("Pietra");
