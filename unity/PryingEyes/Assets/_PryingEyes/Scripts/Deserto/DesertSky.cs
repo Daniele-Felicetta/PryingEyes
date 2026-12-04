@@ -52,6 +52,10 @@ namespace PryingEyes.Deserto
         /// del tramonto o della notte il loro colore pieno e' bianco.</summary>
         public float LightLevel { get; private set; } = 1f;
         public bool Frozen;                 // le prove fermano il tempo e fanno vedere un'ora precisa
+        /// <summary>Amount of outdoor split toning retained in full daylight, away from twilight.</summary>
+        public float DaySplitToning { get; set; } = 1f;
+        /// <summary>Additional neutral light reflected from the surroundings when the sun is low.</summary>
+        public float LowSunBounce { get; set; }
         float stormOverride = -1f;          // le prove: una tempesta a comando (negativo = quella vera)
 
         /// <summary>Per le prove: una tempesta di quella forza (0..1) finche' non si richiama con un valore negativo.</summary>
@@ -154,6 +158,10 @@ namespace PryingEyes.Deserto
         UniversalAdditionalCameraData primaryData;
         CameraOverrideOption savedColorOption;
         bool savedFog; FogMode savedFogMode; float savedDensity; Color savedFogColor; AmbientMode savedAmbient;
+        DefaultReflectionMode savedReflectionMode;
+        Texture savedReflection;
+        Cubemap outdoorReflection;
+        float savedReflectionIntensity;
 
         public static DesertSky Create(Camera camera)
         {
@@ -185,6 +193,10 @@ namespace PryingEyes.Deserto
             I = this;
             savedFog = RenderSettings.fog; savedFogMode = RenderSettings.fogMode; savedDensity = RenderSettings.fogDensity; savedFogColor = RenderSettings.fogColor;
             savedAmbient = RenderSettings.ambientMode;
+            savedReflectionMode = RenderSettings.defaultReflectionMode;
+            savedReflection = RenderSettings.customReflectionTexture;
+            savedReflectionIntensity = RenderSettings.reflectionIntensity;
+            outdoorReflection = Resources.Load<Cubemap>("Deserto/OutdoorReflections");
             // il sole
             var lg = new GameObject("Sole e luna");
             lg.transform.SetParent(transform, false);
@@ -226,6 +238,12 @@ namespace PryingEyes.Deserto
             extras.Clear();
             RenderSettings.fog = savedFog; RenderSettings.fogMode = savedFogMode; RenderSettings.fogDensity = savedDensity; RenderSettings.fogColor = savedFogColor;
             RenderSettings.ambientMode = savedAmbient;
+            if (outdoorReflection != null)
+            {
+                RenderSettings.defaultReflectionMode = savedReflectionMode;
+                RenderSettings.customReflectionTexture = savedReflection;
+                RenderSettings.reflectionIntensity = savedReflectionIntensity;
+            }
             if (RenderSettings.sun == sun) RenderSettings.sun = null;
             if (skyMat != null) Destroy(skyMat);
             GameSettings.SetShadowRange(1f);
@@ -361,9 +379,25 @@ namespace PryingEyes.Deserto
             if (cam != null) fog = TintFog(fogBase, cam.transform.forward);
             RenderSettings.fogColor = fog;
             RenderSettings.fogDensity = Mathf.Lerp(s.fogDensity * wx.fogMul * FogScale, InFogDensity, k);
-            RenderSettings.ambientSkyColor = Color.Lerp(ToColor(s.ambientSky) * dayLight, InSky, k);
-            RenderSettings.ambientEquatorColor = Color.Lerp(ToColor(s.ambientEquator) * dayLight, InEquator, k);
-            RenderSettings.ambientGroundColor = Color.Lerp(ToColor(s.ambientGround) * dayLight, InGround, k);
+            Color equatorLight = ToColor(s.ambientEquator) * dayLight;
+            float lowSun = s.daylight * (1f - Stealth.Smooth(0.20f, 0.65f, s.sunHeight));
+            float bounce = equatorLight.grayscale * LowSunBounce * lowSun;
+            Color bouncedLight = new Color(bounce, bounce, bounce, 0f);
+            RenderSettings.ambientSkyColor = Color.Lerp(ToColor(s.ambientSky) * dayLight + bouncedLight * 0.35f, InSky, k);
+            RenderSettings.ambientEquatorColor = Color.Lerp(equatorLight + bouncedLight, InEquator, k);
+            RenderSettings.ambientGroundColor = Color.Lerp(ToColor(s.ambientGround) * dayLight + bouncedLight * 0.65f, InGround, k);
+            if (outdoorReflection != null)
+            {
+                // The outdoor sky is a mesh, so Unity would otherwise keep reflecting the Tower's indoor cubemap.
+                // Fade the reflection through the doorway before switching back to the room's environment.
+                bool outside = k < 0.5f;
+                Texture reflection = outside ? outdoorReflection : savedReflection;
+                DefaultReflectionMode mode = outside ? DefaultReflectionMode.Custom : savedReflectionMode;
+                if (RenderSettings.customReflectionTexture != reflection) RenderSettings.customReflectionTexture = reflection;
+                if (RenderSettings.defaultReflectionMode != mode) RenderSettings.defaultReflectionMode = mode;
+                float daylight = Mathf.Lerp(0.06f, 0.83f, s.daylight) * Mathf.Lerp(0.65f, 1f, wx.sunMul);
+                RenderSettings.reflectionIntensity = outside ? daylight * (1f - 2f * k) : savedReflectionIntensity * (2f * k - 1f);
+            }
             LightLevel = Mathf.Clamp01(RenderSettings.ambientEquatorColor.grayscale * 1.7f + (sun.enabled ? sun.intensity : 0f) * 0.3f);
             if (cam != null) cam.backgroundColor = fog;
             foreach (var e in extras) if (e.cam != null) e.cam.backgroundColor = fog;
@@ -456,7 +490,12 @@ namespace PryingEyes.Deserto
         {
             if (!indoorCaptured) CaptureIndoor();
             if (!indoorCaptured) return;
-            var g = Grade.Lerp(DesertGrade.Outdoors(s, wx), indoorLook, indoorK);
+            var outdoor = DesertGrade.Outdoors(s, wx);
+            float neutral = (1f - DaySplitToning) * s.daylight;
+            var neutralTone = new Rgb(0.5f, 0.5f, 0.5f);
+            outdoor.shadows = Rgb.Lerp(outdoor.shadows, neutralTone, neutral);
+            outdoor.highlights = Rgb.Lerp(outdoor.highlights, neutralTone, neutral * (1f - s.twilight));
+            var g = Grade.Lerp(outdoor, indoorLook, indoorK);
             CurrentGrade = g;
             WriteGrade(g);
         }

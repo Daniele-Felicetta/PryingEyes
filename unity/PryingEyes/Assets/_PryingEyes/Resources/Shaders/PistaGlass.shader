@@ -1,16 +1,12 @@
 Shader "PryingEyes/PistaGlass"
 {
-    // The windscreens of the bikes of the track mode (modelli/moto: the role 'smoke'): smoked glass you see the rider and the road through, with URP's own light on it (the sun's glint, the sky and the
-    // surroundings reflected through the ambient probe, ambient light, fog). It blends PREMULTIPLIED: what is behind is dimmed by (1 - alpha) and the light the glass itself sends back (its reflection)
-    // is added whole, so a glint is as bright on a dark screen as on a clear one. The glass lets through _Opacity of the picture behind it when seen square on, and less and less as the view gets
-    // grazing (a Fresnel rise to _Rim), the way a real screen turns into a mirror at the edge.
+    // Smoked acrylic with URP specular lighting. Premultiplied blending adds
+    // the reflected light to the tinted transmission of the opaque scene.
     // It writes no depth and casts no shadow (a transparent shadow is a dither the size of a postcard); it is drawn after the opaque things, so the bike and the rider show through it.
     Properties
     {
-        _BaseColor ("Tint of the glass", Color) = (0.02, 0.022, 0.026, 1)
-        _Opacity ("How much of the picture behind is cut when seen square on", Range(0, 1)) = 0.45
-        _Rim ("How much of it is cut at a grazing view", Range(0, 1)) = 0.92
-        _Smooth ("Smoothness", Range(0, 1)) = 0.96
+        _Transmission ("Transmission through the acrylic at normal incidence", Range(0, 1)) = 0.80
+        _Smooth ("Smoothness", Range(0, 1)) = 0.90
     }
     SubShader
     {
@@ -34,6 +30,7 @@ Shader "PryingEyes/PistaGlass"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
@@ -43,9 +40,7 @@ Shader "PryingEyes/PistaGlass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor;
-                float _Opacity;
-                float _Rim;
+                float _Transmission;
                 float _Smooth;
             CBUFFER_END
 
@@ -105,15 +100,21 @@ Shader "PryingEyes/PistaGlass"
                 float3 N = normalize(input.normalWS);
                 float3 V = GetWorldSpaceNormalizeViewDir(P);
                 float ndv = saturate(dot(N, V));
-                float rim = pow(1.0 - ndv, 4.0);
-                float cut = saturate(lerp(_Opacity, _Rim, rim));
+                // Snell's law limits the path length inside the acrylic.
+                // Fresnel losses at both interfaces attenuate transmission.
+                const float ior = 1.49;
+                float cosT = sqrt(1.0 - (1.0 - ndv * ndv) / (ior * ior));
+                float rs = (ndv - ior * cosT) / (ndv + ior * cosT);
+                float rp = (ior * ndv - cosT) / (ior * ndv + cosT);
+                float fresnel = 0.5 * (rs * rs + rp * rp);
+                float transmission = pow(_Transmission, rcp(cosT)) * (1.0 - fresnel) / (1.0 + fresnel);
+                float cut = saturate(1.0 - transmission);
 
                 SurfaceData surfaceData = (SurfaceData)0;
-                surfaceData.albedo = _BaseColor.rgb;
                 surfaceData.alpha = 1;
-                surfaceData.metallic = 0;
-                surfaceData.specular = 0;
-                surfaceData.smoothness = _Smooth;
+                float3 dnx = ddx(N), dny = ddy(N);
+                float variance = min(0.10, 0.30 * (dot(dnx, dnx) + dot(dny, dny)));
+                surfaceData.smoothness = 1.0 - sqrt((1.0 - _Smooth) * (1.0 - _Smooth) + variance);
                 surfaceData.occlusion = 1;
                 surfaceData.normalTS = half3(0, 0, 1);
                 surfaceData.emission = 0;
@@ -146,7 +147,7 @@ Shader "PryingEyes/PistaGlass"
             #endif
 
                 half4 lit = UniversalFragmentPBR(inputData, surfaceData);
-                // premultiplied: the reflection and the glint are added whole, the picture behind is dimmed by what the glass cuts; the fog is the colour of the distance, scaled by the same cut
+                // Fog has the same coverage as the acrylic under premultiplied blending.
                 half3 rgb = MixFogColor(lit.rgb, unity_FogColor.rgb * cut, inputData.fogCoord);
                 return half4(rgb, cut);
             }

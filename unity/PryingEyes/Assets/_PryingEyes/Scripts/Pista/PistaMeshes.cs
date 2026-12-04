@@ -229,14 +229,25 @@ namespace PryingEyes.Pista
             return m;
         }
 
-        /// <summary>The smoked glass of a windscreen (PistaGlass.shader): 'opacity' of the picture behind it is cut when seen square on, more at a grazing view. Without the shader (or on a machine that does not
-        /// support it) an opaque dark glass of the Lit shader.</summary>
-        public static Material Smoke(string name, float opacity)
+        /// <summary>Apply a linear, repeating surface scan in object space. Size and relief are in metres.</summary>
+        public static Material Detail(Material material, string texture, float size, float relief)
+        {
+            if (!material.HasProperty("_DetailScale")) return material;
+            var scan = Resources.Load<Texture2D>("Moto/" + texture);
+            if (scan == null) return material;
+            material.SetTexture("_DetailMap", scan);
+            material.SetFloat("_DetailScale", 1f / size);
+            material.SetFloat("_DetailRelief", relief);
+            return material;
+        }
+
+        /// <summary>Acrylic windscreen with the given normal-incidence bulk transmission. Opaque dark glass is the shader fallback.</summary>
+        public static Material Smoke(string name, float transmission)
         {
             var sh = Shader.Find("PryingEyes/PistaGlass");
             if (sh == null || !sh.isSupported) return Lit(name, new Color(0.04f, 0.05f, 0.06f), 0.92f, 0.1f);
             var m = new Material(sh) { name = "Pista_" + name };
-            m.SetFloat("_Opacity", opacity);
+            m.SetFloat("_Transmission", transmission);
             return m;
         }
 

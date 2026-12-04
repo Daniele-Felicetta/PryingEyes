@@ -115,7 +115,7 @@ namespace PryingEyes.Pista
     /// their elbows worked out every frame) and the two lights.</summary>
     public sealed class PistaBikeRig
     {
-        public Transform root, body, steer, frontPivot, rearPivot, swing, hips, torso, head, eye;
+        public Transform root, body, steer, forkLower, frontPivot, rearPivot, swing, hips, torso, head, eye;
         public readonly Transform[] legs = new Transform[2], upper = new Transform[2], fore = new Transform[2], gloves = new Transform[2];
         public readonly Vector3[] shoulder = new Vector3[2], grip = new Vector3[2];
         public Material tailMat, lensMat, paint, paint2, suit, suit2, helmet, plate;
@@ -127,6 +127,35 @@ namespace PryingEyes.Pista
         public readonly List<Renderer> riderParts = new List<Renderer>(), screenParts = new List<Renderer>();
         public float spinF, spinR;
         bool cockpit;
+        static readonly int TyrePlane = Shader.PropertyToID("_TyreContactPlane");
+        static readonly int TyreTravel = Shader.PropertyToID("_TyreContactTravel");
+        static readonly int HoseTravel = Shader.PropertyToID("_BrakeHoseTravel");
+        static readonly int ChainPath = Shader.PropertyToID("_ChainPath");
+        internal static readonly int ChainMotion = Shader.PropertyToID("_ChainMotion");
+        internal static readonly int DashReading = Shader.PropertyToID("_DashReading");
+        readonly MaterialPropertyBlock tyreContact = new MaterialPropertyBlock();
+        MaterialPropertyBlock hosePose;
+        MeshRenderer frontTyre, rearTyre;
+        int frontTyreSlot, rearTyreSlot;
+        MeshRenderer brakeHose;
+        int brakeHoseSlot;
+        MeshRenderer dash;
+        int dashSlot;
+        MaterialPropertyBlock dashState;
+        int dashSpeed, dashGear;
+        Transform tachometer;
+        Quaternion tachometerRest;
+        MeshRenderer chain;
+        Transform pinion;
+        MaterialPropertyBlock chainPose;
+        Quaternion pinionRest;
+        float chainPitch, chainTravel, linksPerRearTurn, pinionRatio, pinionAngle;
+        Transform shockTop, shockRod, shockSpring;
+        Vector3 shockRodRest, shockAxis, springSeat;
+        Quaternion shockTopRest, shockRodRotation, springRest;
+        float springSpan;
+        // The dial is tipped towards the rider by 22 degrees in the Blender model.
+        static readonly Vector3 TachometerAxis = Quaternion.AngleAxis(-22f, Vector3.right) * Vector3.up;
         /// <summary>The rider of the Blender model (PistaRiderModel): its bones and rest joints. Null when the rider is the one drawn by code.</summary>
         public PistaRiderRig riderRig;
         /// <summary>The materials this rig made on top of the main ones (the roles of the model): destroyed with the bike.</summary>
@@ -148,19 +177,145 @@ namespace PryingEyes.Pista
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = on ? ShadowCastingMode.On : ShadowCastingMode.Off;
         }
 
-        /// <summary>Place the bike on the ground and pose every moving part from a view state.</summary>
-        public void Pose(in BikeView v, float dt)
+        internal void BindTyre(MeshRenderer mesh, int slot, bool front)
         {
-            root.SetPositionAndRotation(new Vector3(v.x, v.y, v.z), Quaternion.Euler(0f, v.heading * Mathf.Rad2Deg, 0f));
+            if (front) { frontTyre = mesh; frontTyreSlot = slot; }
+            else { rearTyre = mesh; rearTyreSlot = slot; }
+        }
+
+        internal void BindRearShock(Transform damper, Transform rod, Transform spring)
+        {
+            shockTop = damper;
+            shockRod = rod;
+            shockTopRest = damper.localRotation;
+            shockRodRotation = rod.localRotation;
+            shockRodRest = rod.localPosition - swing.localPosition;
+            Vector3 axis = rod.localPosition - damper.localPosition;
+            shockAxis = axis.normalized;
+            springSeat = spring.localPosition - damper.localPosition;
+            // The lower spring seat is 57 mm above the lower eye in bike.py.
+            springSpan = Vector3.Dot(axis - springSeat, shockAxis) - 0.057f;
+            springRest = Quaternion.FromToRotation(Vector3.up, shockAxis);
+            shockSpring = new GameObject("Corsa molla").transform;
+            shockSpring.SetParent(body, false);
+            shockSpring.localPosition = spring.localPosition;
+            shockSpring.localRotation = springRest;
+            spring.SetParent(shockSpring, true);
+        }
+
+        internal void BindChain(MeshRenderer mesh, Transform sprocket, Texture2D path, Vector3 counts)
+        {
+            chain = mesh;
+            pinion = sprocket;
+            pinionRest = pinion.localRotation;
+            chainPitch = 1f / counts.x;
+            linksPerRearTurn = counts.z;
+            pinionRatio = counts.z / counts.y;
+            chainPose = new MaterialPropertyBlock();
+            chainPose.SetTexture(ChainPath, path);
+        }
+
+        void PoseChain(float rearRotation)
+        {
+            chainTravel = Mathf.Repeat(chainTravel + rearRotation / 360f * linksPerRearTurn * chainPitch, 1f);
+            pinionAngle = Mathf.Repeat(pinionAngle + rearRotation * pinionRatio, 360f);
+            pinion.localRotation = pinionRest * Quaternion.AngleAxis(pinionAngle, Vector3.right);
+            chainPose.SetVector(ChainMotion, new Vector4(chainTravel, chainPitch, 0f, 0f));
+            chain.SetPropertyBlock(chainPose);
+        }
+
+        void PoseRearShock()
+        {
+            Vector3 lower = swing.localPosition + swing.localRotation * shockRodRest;
+            Vector3 axis = lower - shockTop.localPosition;
+            Quaternion tilt = Quaternion.FromToRotation(shockAxis, axis);
+            shockTop.localRotation = tilt * shockTopRest;
+            shockRod.SetLocalPositionAndRotation(lower, tilt * shockRodRotation);
+            shockSpring.SetLocalPositionAndRotation(shockTop.localPosition + tilt * springSeat, tilt * springRest);
+            float span = axis.magnitude - springSeat.magnitude - 0.057f;
+            shockSpring.localScale = new Vector3(1f, span / springSpan, 1f);
+        }
+
+        internal void BindBrakeHose(MeshRenderer mesh, int slot)
+        {
+            brakeHose = mesh;
+            brakeHoseSlot = slot;
+            hosePose = new MaterialPropertyBlock();
+        }
+
+        internal void BindDash(MeshRenderer mesh, int slot)
+        {
+            dash = mesh;
+            dashSlot = slot;
+            dashState = new MaterialPropertyBlock();
+        }
+
+        internal void BindTachometer(Transform needle)
+        {
+            tachometer = needle;
+            tachometerRest = needle.localRotation;
+        }
+
+        void SetDash(in BikeView view)
+        {
+            if (dash == null) return;
+            int speed = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(view.speed) * 3.6f), 0, 999);
+            int gear = Mathf.Clamp(view.gear, 0, 9);
+            if (speed == dashSpeed && gear == dashGear) return;
+            dashSpeed = speed;
+            dashGear = gear;
+            dashState.SetVector(DashReading, new Vector4(speed, gear, 0f, 0f));
+            dash.SetPropertyBlock(dashState, dashSlot);
+        }
+
+        void SetTyreContact(MeshRenderer mesh, int slot, float floor, float travel)
+        {
+            if (mesh == null) return;
+            var t = mesh.transform;
+            var up = t.InverseTransformDirection(Vector3.up);
+            float scale = Mathf.Max(0.001f, t.lossyScale.y);
+            tyreContact.SetVector(TyrePlane, new Vector4(up.x, up.y, up.z, (t.position.y - floor) / scale));
+            tyreContact.SetFloat(TyreTravel, travel);
+            mesh.SetPropertyBlock(tyreContact, slot);
+        }
+
+        /// <summary>Place the bike on the ground and pose every moving part from a view state.</summary>
+        public void Pose(in BikeView v, float dt, PistaWorld road = null)
+        {
+            SetDash(v);
+            if (tachometer != null)
+                tachometer.localRotation = tachometerRest * Quaternion.AngleAxis(240f * Mathf.Clamp01(v.rpm / 16000f), TachometerAxis);
+            float sag = v.crashed || frontTyre == null || rearTyre == null ? 0f : 0.005f;
+            root.SetPositionAndRotation(new Vector3(v.x, v.y - sag * root.lossyScale.y, v.z), Quaternion.Euler(0f, v.heading * Mathf.Rad2Deg, 0f));
             float leanDeg = v.lean * Mathf.Rad2Deg, pitchDeg = v.pitch * Mathf.Rad2Deg;
             body.localRotation = Quaternion.Euler(-pitchDeg, 0f, -leanDeg);
             steer.localRotation = steerRest * Quaternion.Euler(0f, v.steer * Mathf.Rad2Deg, 0f);
             frontPivot.localPosition = frontBase + new Vector3(0f, Mathf.Clamp(v.forkC, -0.05f, 0.18f), 0f);
+            if (forkLower != null) forkLower.localPosition = frontPivot.localPosition;
+            if (brakeHose != null)
+            {
+                Vector3 travel = frontPivot.localPosition - frontBase;
+                Vector3 shift = brakeHose.transform.InverseTransformVector(steer.TransformVector(travel));
+                hosePose.SetVector(HoseTravel, new Vector4(shift.x, shift.y, shift.z, travel.y * 0.32f));
+                brakeHose.SetPropertyBlock(hosePose, brakeHoseSlot);
+            }
             spinF = Mathf.Repeat(spinF + v.spinF * Mathf.Rad2Deg * dt, 360f);
-            spinR = Mathf.Repeat(spinR + v.spinR * Mathf.Rad2Deg * dt, 360f);
+            float rearRotation = v.spinR * Mathf.Rad2Deg * dt;
+            spinR = Mathf.Repeat(spinR + rearRotation, 360f);
+            if (chain != null && rearRotation != 0f) PoseChain(rearRotation);
             frontPivot.localRotation = Quaternion.Euler(spinF, 0f, 0f);
             rearPivot.localRotation = Quaternion.Euler(spinR, 0f, 0f);
             swing.localRotation = Quaternion.Euler(Mathf.Clamp(v.shockC * 28f, -4f, 7f), 0f, 0f);
+            if (shockTop != null) PoseRearShock();
+            if (frontTyre != null && rearTyre != null)
+            {
+                var f = frontTyre.transform.position;
+                var r = rearTyre.transform.position;
+                float floorF = sag > 0f && road != null ? road.GroundY(f.x, f.z) : v.y;
+                float floorR = sag > 0f && road != null ? road.GroundY(r.x, r.z) : v.y;
+                SetTyreContact(frontTyre, frontTyreSlot, floorF, sag > 0f ? 0.009f : 0f);
+                SetTyreContact(rearTyre, rearTyreSlot, floorR, sag > 0f ? 0.009f : 0f);
+            }
             if (hips == null) return;           // the bike alone (Build with withRider false: the desert's store window shows it so): there is no rider to pose
 
             // the rider: shifts to the inside of the corner, folds behind the screen, the inside knee goes out
@@ -211,7 +366,7 @@ namespace PryingEyes.Pista
         public void Lights(bool braking, bool dark)
         {
             if (tailMat != null) tailMat.SetColor("_EmissionColor", new Color(1f, 0.05f, 0.03f) * (braking ? 3.2f : dark ? 1.2f : 0.5f));
-            if (lensMat != null) lensMat.SetColor("_EmissionColor", new Color(1f, 0.95f, 0.8f) * (dark ? 3.0f : 0.8f));
+            if (lensMat != null) lensMat.SetColor("_EmissionColor", new Color(1f, 0.95f, 0.8f) * (dark ? 3.0f : 0.32f));
         }
     }
 
@@ -229,6 +384,7 @@ namespace PryingEyes.Pista
         sealed class Kit
         {
             public Mesh plates, frame, engine, exhaust, paint, paint2, seat, screen, fork, bars, swing, tyreF, tyreR, rimF, rimR, disc, mirrors, lens, lensBody, nose, tail, forkLow, fender;
+            public Mesh frontPlate, frontPlateBacking;
             public Mesh torso, torsoTrim, kneeTrim, helmet, visor, leg, boot, glove, upperUnit, foreUnit;
             public Material mFrame, mMetal, mSteel, mTitan, mRubber, mSeat, mGlass, mSmoke, mGold, mGlove, mBoot, mVisor;
             public Matrix4x4 steerM;
@@ -343,6 +499,17 @@ namespace PryingEyes.Pista
 
         /// <summary>A quad carrying the picture of a number plate, added to the lists: it lies over the face of a part placed at 'at' with 'rot' (the face whose normal is 'face' in the part's own frame), 'lift'
         /// metres out of it so that it does not fight with the part, 'w' wide and 'h' high, the picture reading from left to right when seen from the front.</summary>
+        static Mesh PlateMesh(string name, List<Vector3> vertices, List<Vector2> uv, List<int> triangles)
+        {
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         static void PlateQuad(List<Vector3> v, List<Vector2> uv, List<int> t, Vector3 at, Quaternion rot, Vector3 face, float w, float h, float lift)
         {
             Vector3 n = rot * face, up = rot * Vector3.up;
@@ -389,9 +556,10 @@ namespace PryingEyes.Pista
             return Join("raggi", parts);
         }
 
-        static Kit Ensure(int style)
+        static Kit Ensure(int style, bool model)
         {
-            if (kits.TryGetValue(style, out var have) && have.frame != null && have.mFrame != null) return have;
+            int key = style * 2 + (model ? 1 : 0);
+            if (kits.TryGetValue(key, out var have) && have.frame != null && have.mFrame != null) return have;
             var k = new Kit();
             bool fairing = style < 2;
             float s = style == 1 ? 0.97f : 1f;
@@ -465,27 +633,50 @@ namespace PryingEyes.Pista
             var paint2 = new List<(Mesh mesh, Matrix4x4 at)>();
             if (fairing)
                 paint.Add((Loft("pancia", new[] { new Ring(0.56f, 0.05f, 0.23f, 0.37f, 3f), new Ring(0.40f, 0.13f * s, 0.21f, 0.42f, 3f), new Ring(0.15f, 0.185f * s, 0.21f, 0.44f, 3f), new Ring(-0.10f, 0.175f * s, 0.23f, 0.42f, 3f), new Ring(-0.26f, 0.11f, 0.26f, 0.40f, 3f), new Ring(-0.34f, 0.04f, 0.29f, 0.37f, 3f) }, 20), I));
-            // the number plates: a thin back in the accent colour, and over its face the picture of the plate (a quad with the number on it; one material for the bike, see PistaPlates)
+            // Imported skins carry the curved decals. Physical plates and older meshes still use quads.
             var plV = new List<Vector3>(); var plU = new List<Vector2>(); var plT = new List<int>();
-            Vector3 frontAt = new Vector3(0f, fairing ? 0.80f : 0.99f, fairing ? 0.80f : 0.68f); Quaternion frontQ = Quaternion.Euler(-30f, 0f, 0f);
-            paint2.Add((Cube(new Vector3(0.212f, 0.140f, 0.012f)), At(frontAt, frontQ)));
-            PlateQuad(plV, plU, plT, frontAt, frontQ, Vector3.forward, 0.200f, 0.125f, 0.0066f);
-            // the side plates of the tail: flush with the cowl (it is about 0.10 wide there) and raked like it
-            Vector3 rightAt = new Vector3(0.1135f, 0.89f, -0.64f), leftAt = new Vector3(-0.1135f, 0.89f, -0.64f);
-            Quaternion rightQ = Quaternion.Euler(0f, 0f, -5f), leftQ = Quaternion.Euler(0f, 0f, 5f);
-            paint2.Add((Cube(new Vector3(0.008f, 0.10f, 0.16f)), At(rightAt, rightQ)));
-            paint2.Add((Cube(new Vector3(0.008f, 0.10f, 0.16f)), At(leftAt, leftQ)));
-            PlateQuad(plV, plU, plT, rightAt, rightQ, Vector3.right, 0.150f, 0.094f, 0.0046f);
-            PlateQuad(plV, plU, plT, leftAt, leftQ, Vector3.left, 0.150f, 0.094f, 0.0046f);
+            bool decals = model && PistaBikeModel.HasNumberDecals(style);
+            if (!decals || !fairing)
+            {
+                Vector3 frontAt = new Vector3(0f, fairing ? 0.80f : 0.99f, fairing ? 0.80f : 0.68f);
+                float frontPitch = -30f;
+                if (model)
+                {
+                    frontAt = fairing ? new Vector3(0f, 0.864f, 0.780f) : new Vector3(0f, 1.139f, 0.539f);
+                    frontPitch = fairing ? -64f : -40f;
+                }
+                Quaternion frontQ = Quaternion.Euler(frontPitch, 0f, 0f);
+                var plateBacking = model ? new Vector3(0.156f, 0.080f, 0.005f) : new Vector3(0.212f, 0.140f, 0.012f);
+                var frontBacking = (Cube(plateBacking), At(frontAt, frontQ));
+                PlateQuad(plV, plU, plT, frontAt, frontQ, Vector3.forward, model ? 0.148f : 0.200f, model ? 0.072f : 0.125f, model ? 0.003f : 0.0066f);
+                if (model && !fairing)
+                {
+                    k.frontPlate = PlateMesh("targa anteriore", plV, plU, plT);
+                    k.frontPlateBacking = Tag(Join("supporto targa anteriore", new List<(Mesh mesh, Matrix4x4 at)> { frontBacking }), 1);
+                    plV.Clear(); plU.Clear(); plT.Clear();
+                }
+                else paint2.Add(frontBacking);
+            }
+            if (!decals)
+            {
+                Vector3 rightAt = new Vector3(0.1135f, 0.89f, -0.64f), leftAt = new Vector3(-0.1135f, 0.89f, -0.64f);
+                Quaternion rightQ = model ? Quaternion.Euler(0f, 5f, 0f) : Quaternion.Euler(0f, 0f, -5f);
+                Quaternion leftQ = model ? Quaternion.Euler(0f, -5f, 0f) : Quaternion.Euler(0f, 0f, 5f);
+                if (!model)
+                {
+                    paint2.Add((Cube(new Vector3(0.008f, 0.10f, 0.16f)), At(rightAt, rightQ)));
+                    paint2.Add((Cube(new Vector3(0.008f, 0.10f, 0.16f)), At(leftAt, leftQ)));
+                }
+                PlateQuad(plV, plU, plT, rightAt, rightQ, Vector3.right, 0.150f, 0.094f, 0.0046f);
+                PlateQuad(plV, plU, plT, leftAt, leftQ, Vector3.left, 0.150f, 0.094f, 0.0046f);
+            }
             // and one under the tail light, looking back: it is what the camera behind the bike sees
-            Vector3 rearAt = new Vector3(0f, 0.865f, -0.99f);
-            paint2.Add((Cube(new Vector3(0.200f, 0.128f, 0.008f)), At(rearAt, Quaternion.identity)));
-            PlateQuad(plV, plU, plT, rearAt, Quaternion.identity, Vector3.back, 0.190f, 0.119f, 0.0046f);
-            k.paint2 = Tag(Join("vernice2", paint2), 1);
-            var plateMesh = new Mesh { name = "targhe" };
-            plateMesh.SetVertices(plV); plateMesh.SetUVs(0, plU); plateMesh.SetTriangles(plT, 0);
-            plateMesh.RecalculateNormals(); plateMesh.RecalculateBounds();
-            k.plates = plateMesh;
+            Vector3 rearAt = model ? new Vector3(0f, 0.853f, -1.011f) : new Vector3(0f, 0.865f, -0.99f);
+            Vector3 rearBacking = model ? new Vector3(0.111f, 0.077f, 0.008f) : new Vector3(0.200f, 0.128f, 0.008f);
+            if (!model) paint2.Add((Cube(rearBacking), At(rearAt, Quaternion.identity)));
+            PlateQuad(plV, plU, plT, rearAt, Quaternion.identity, Vector3.back, rearBacking.x - 0.010f, rearBacking.y - 0.009f, 0.0046f);
+            if (paint2.Count != 0) k.paint2 = Tag(Join("vernice2", paint2), 1);
+            k.plates = PlateMesh("targhe", plV, plU, plT);
 
             // ---- seat
             k.seat = Join("sella", new List<(Mesh mesh, Matrix4x4 at)> { (Loft("sella", new[] { new Ring(-0.05f, 0.06f, 0.865f, 0.88f), new Ring(-0.20f, 0.13f, 0.85f, 0.905f), new Ring(-0.45f, 0.12f, 0.85f, 0.915f), new Ring(-0.62f, 0.09f, 0.86f, 0.90f) }, 16), I) });
@@ -575,19 +766,19 @@ namespace PryingEyes.Pista
 
             // ---- shared materials
             // the plain parts are drawn by PistaPaint.shader (part 30) so that the occlusion baked in the model of Blender reaches them; see PistaTex.Plain and the _AO switch in Build
-            k.mFrame = PistaTex.Plain("Telaio", new Color(0.12f, 0.12f, 0.13f), 0.55f, 0.45f);
-            k.mMetal = PistaTex.Plain("Alluminio", new Color(0.46f, 0.47f, 0.49f), 0.55f, 0.6f);
-            k.mSteel = PistaTex.Plain("Acciaio", new Color(0.55f, 0.52f, 0.48f), 0.55f, 0.6f);
-            k.mTitan = PistaTex.Plain("Titanio", new Color(0.55f, 0.55f, 0.58f), 0.72f, 0.9f);
-            k.mRubber = PistaTex.Paint("Gomma", new Color(0.035f, 0.035f, 0.038f), new Color(0.62f, 0.62f, 0.64f), 0, 0f, 0f, 0.20f);
-            k.mSeat = PistaTex.Plain("Sella", new Color(0.06f, 0.06f, 0.065f), 0.18f, 0f);
+            k.mFrame = PistaTex.Detail(PistaTex.Plain("Telaio", new Color(0.12f, 0.12f, 0.13f), 0.55f, 0.45f), "CastAlloy", 0.14f, 0.000115f);
+            k.mMetal = PistaTex.Detail(PistaTex.Plain("Alluminio", new Color(0.46f, 0.47f, 0.49f), 0.55f, 0.6f), "BrushedAlloy", 0.30f, 0.000082f);
+            k.mSteel = PistaTex.Detail(PistaTex.Plain("Acciaio", new Color(0.55f, 0.52f, 0.48f), 0.55f, 0.6f), "BrushedAlloy", 0.24f, 0.000055f);
+            k.mTitan = PistaTex.Detail(PistaTex.Plain("Titanio", new Color(0.55f, 0.52f, 0.47f), 0.66f, 0.82f), "BrushedAlloy", 0.32f, 0.00006f);
+            k.mRubber = PistaTex.Detail(PistaTex.Paint("Gomma", new Color(0.051f, 0.049f, 0.05f), new Color(0.20f, 0.19f, 0.19f), 0, 0f, 0f, 0.20f), "TyreGrain", 0.20f, 0.00035f);
+            k.mSeat = PistaTex.Detail(PistaTex.Plain("Sella", new Color(0.065f, 0.063f, 0.066f), 0.29f), "SeatGrain", 0.19f, 0.00055f);
             k.mGlass = PistaTex.Lit("Vetro", new Color(0.10f, 0.12f, 0.15f), 0.92f, 0.1f);
-            k.mSmoke = PistaTex.Smoke("Parabrezza", 0.45f);
+            k.mSmoke = PistaTex.Smoke("Parabrezza", 0.80f);
             k.mGold = PistaTex.Plain("Oro", new Color(0.78f, 0.60f, 0.16f), 0.65f, 0.7f);
             k.mGlove = PistaTex.Lit("Guanto", new Color(0.07f, 0.07f, 0.08f), 0.25f, 0f);
             k.mBoot = PistaTex.Lit("Stivale", new Color(0.06f, 0.06f, 0.065f), 0.30f, 0f);
             k.mVisor = PistaTex.Lit("Visiera", new Color(0.05f, 0.06f, 0.08f), 0.95f, 0.2f);
-            kits[style] = k;
+            kits[key] = k;
             return k;
         }
 
@@ -704,11 +895,13 @@ namespace PryingEyes.Pista
         /// survivor on it, DesertBikeMesh.BuildPista); the right grip, in the frame of the steering, is in rig.grip for both sides.</summary>
         public static PistaBikeRig Build(Transform parent, int style, Livery liv, bool withRider = true)
         {
-            var k = Ensure(style);
+            bool model = PistaBikeModel.Available(style);
+            var k = Ensure(style, model);
             var rig = new PistaBikeRig { root = parent };
             // the paint, the suit and the helmet are drawn by PistaPaint.shader: a base layer with a clear coat over it, and the livery as a pattern of the accent colour (see the shader for the patterns)
             float coat = liv.matt ? 0f : 1f;
             rig.paint = PistaTex.Paint("Vernice", liv.main, liv.accent, liv.pattern, coat, liv.flake, liv.matt ? 0.30f : 0.50f);
+            if (model && style < 2 && rig.paint.HasProperty("_Fairing")) rig.paint.SetFloat("_Fairing", 1f);
             rig.paint2 = PistaTex.Paint("Vernice2", liv.accent, liv.main, 5, coat, 0f, liv.matt ? 0.30f : 0.50f);
             rig.plateTex = PistaPlates.Picture(liv.number, liv.main);
             rig.plate = PistaTex.Lit("Targa", Color.white, 0.30f, 0f, rig.plateTex);
@@ -717,10 +910,9 @@ namespace PryingEyes.Pista
             // the stripes of the helmet are in the second colour of the suit, or in the accent of the bike when the helmet already has the colour of the suit
             rig.helmet = PistaTex.Paint("Casco", liv.helmet, ColourGap(liv.helmet, liv.suit2) > 0.45f ? liv.suit2 : liv.accent, liv.helmetPattern, 1f, 0.35f, 0.55f);
             rig.tailMat = PistaTex.Glow("Fanale", new Color(0.05f, 0.01f, 0.01f), new Color(1f, 0.05f, 0.03f) * 0.5f);
-            rig.lensMat = PistaTex.Glow("Faro", new Color(0.12f, 0.12f, 0.12f), new Color(1f, 0.95f, 0.8f) * 0.8f);
+            rig.lensMat = PistaTex.Glow("Faro", new Color(0.12f, 0.12f, 0.12f), new Color(1f, 0.95f, 0.8f) * 0.32f);
 
             // the bike of the model drawn in Blender, when the build has it (PistaBikeModel), takes the place of every part drawn by code except the plates and their backs
-            bool model = PistaBikeModel.Available(style);
             // the model of Blender carries the light that reaches each vertex in the green of its colour (_AO = 1); the meshes drawn by code keep the green at 1 when they are tagged (Tag) but the ones that carry
             // colours of their own (a builder's) must not darken anything, so the plain materials of the kit read it only when the bike wears the model
             foreach (var plain in new[] { k.mFrame, k.mMetal, k.mSteel, k.mTitan, k.mRubber, k.mSeat, k.mGold }) plain.SetFloat("_AO", model ? 1f : 0f);
@@ -733,7 +925,7 @@ namespace PryingEyes.Pista
                 Part(rig.body, "Scarico", k.exhaust, k.mTitan);
                 Part(rig.body, "Vernice", k.paint, rig.paint);
             }
-            Part(rig.body, "Vernice2", k.paint2, rig.paint2);
+            if (k.paint2 != null) Part(rig.body, "Vernice2", k.paint2, rig.paint2);
             Part(rig.body, "Targhe", k.plates, rig.plate);
             if (!model)
             {
@@ -766,6 +958,14 @@ namespace PryingEyes.Pista
             rig.steer.SetParent(rig.body, false);
             rig.steer.localPosition = Head;
             rig.steer.localRotation = rig.steerRest = k.steerRot;
+            if (k.frontPlate != null)
+            {
+                var plateGroup = new GameObject("Targa anteriore").transform;
+                plateGroup.SetParent(rig.body, false);
+                Part(plateGroup, "Targa", k.frontPlate, rig.plate, rig.screenParts);
+                Part(plateGroup, "Supporto targa", k.frontPlateBacking, rig.paint2, rig.screenParts);
+                plateGroup.SetParent(rig.steer, true);
+            }
             if (!model)
             {
                 Part(rig.steer, "Forcella", k.fork, k.mGold);
@@ -786,8 +986,12 @@ namespace PryingEyes.Pista
             }
             if (model)
             {
+                rig.forkLower = new GameObject("Piedini forcella").transform;
+                rig.forkLower.SetParent(rig.steer, false);
+                rig.forkLower.localPosition = rig.frontBase;
                 // the rims, the spokes and the hubs wear the finish of the livery (this bike's own material, destroyed with it)
-                var rimMat = PistaTex.Plain("Cerchio", liv.rim, 0.42f, 0.85f);
+                var rimMat = PistaTex.Detail(PistaTex.Plain("Cerchio", liv.rim, 0.38f, 0.76f),
+                    "ForgedAlloy", 0.11f, 0.00007f);
                 rimMat.SetFloat("_AO", 1f);
                 rig.extraMats.Add(rimMat);
                 PistaBikeModel.TryAttach(rig, style, role =>

@@ -333,7 +333,16 @@ namespace PryingEyes.Pista
                     {
                         byMaterial = true;
                         int part = Mathf.RoundToInt(pm.GetFloat("_Part"));
-                        if (part != 0 && part != 1 && part != 8 && part != 9 && part != 30 && part != 31 && (part < 20 || part > 27)) bad.Append(" " + r.name + " ha una parte " + part + " che la vernice non conosce");
+                        if (part != 0 && part != 1 && part != 8 && part != 9 && (part < 30 || part > 35) && (part < 20 || part > 27))
+                            bad.Append(" " + r.name + " ha una parte " + part + " che la vernice non conosce");
+                        if (part == 32 && pm.GetTexture("_DetailMap")?.name != "TitaniumTemper")
+                            bad.Append(" il collettore non usa la mappa di ossidazione");
+                        if ((part == 33 || part == 34) && pm.GetTexture("_DetailMap")?.name != "CarbonTwill")
+                            bad.Append(" il carbonio non usa la trama twill");
+                        if (part == 35 && (pm.GetTexture("_DetailMap")?.name != "TyreGrain"
+                            || pm.GetTexture("_SidewallGrain")?.name != "SidewallGrain"
+                            || pm.GetTexture("_SidewallMarks")?.name != "SidewallMarks"))
+                            bad.Append(" mancano la trama del battistrada, quella del fianco o le marcature");
                     }
                 }
                 // the body of the bike drawn in Blender carries the light that reaches each vertex in its colour (the green channel): a file that lost it on the way in (no colours at all) would draw the bike without occlusion
@@ -423,6 +432,71 @@ namespace PryingEyes.Pista
             int pink = MagentaPixels(stage.Picture);
             Check("la vernice, la tuta e il casco usano lo shader della vernice, ogni parte e' marcata col suo numero e la vetrina non ha pixel rosa (lo shader che non compila)", paintBad.Length == 0 && pink == 0,
                 (paintBad.Length == 0 ? "tutto a posto" : paintBad) + ", pixel rosa " + pink);
+            if (PistaBikeModel.Available(Bikes.Get(stage.Bike).meshStyle))
+            {
+                var rig = stage.Rig;
+                var p = stage.transform.position;
+                float spin0 = rig.spinF;
+                rig.Pose(new BikeView { x = p.x, y = p.y, z = p.z, heading = stage.Spin * Mathf.Deg2Rad,
+                    forkC = 0.09f, spinF = 12f }, 0.1f);
+                bool follows = rig.forkLower != null && rig.forkLower.Find("forklow") != null
+                    && Vector3.Distance(rig.forkLower.localPosition, rig.frontPivot.localPosition) < 0.0001f
+                    && Vector3.Distance(rig.frontPivot.localPosition, rig.frontBase + Vector3.up * 0.09f) < 0.0001f
+                    && Quaternion.Angle(rig.forkLower.localRotation, Quaternion.identity) < 0.1f
+                    && Mathf.Abs(Mathf.DeltaAngle(spin0, rig.spinF)) > 30f;
+                Check("pinze e parafango seguono la corsa della forcella senza girare con la ruota", follows);
+                var damper = rig.body.Find("shock_top");
+                var rod = rig.body.Find("shock_rod");
+                var spring = rig.body.Find("Corsa molla");
+                bool shockFollows = damper != null && rod != null && spring != null && spring.Find("shock_spring") != null;
+                if (shockFollows)
+                {
+                    Vector3 top = damper.localPosition;
+                    Vector3 lower = rod.localPosition - rig.swing.localPosition;
+                    float extension = Vector3.Distance(top, rod.localPosition);
+                    rig.Pose(new BikeView { x = p.x, y = p.y, z = p.z, heading = stage.Spin * Mathf.Deg2Rad,
+                        forkC = 0.09f, shockC = 0.25f }, 0f);
+                    shockFollows = Vector3.Distance(top, damper.localPosition) < 0.0001f
+                        && Vector3.Distance(rod.localPosition, rig.swing.localPosition + rig.swing.localRotation * lower) < 0.0001f
+                        && Vector3.Distance(top, rod.localPosition) < extension - 0.004f
+                        && spring.localScale.y > 0.9f && spring.localScale.y < 0.99f;
+                }
+                Check("l'ammortizzatore resta sui perni del telaio e del forcellone e la molla si comprime", shockFollows);
+                var chain = rig.swing.Find("drive_chain")?.GetComponent<MeshRenderer>();
+                var pinion = rig.swing.Find("drive_pin");
+                bool chainFollows = chain != null && pinion != null;
+                if (chainFollows)
+                {
+                    var driveBlock = new MaterialPropertyBlock();
+                    var pinionRest = pinion.localRotation;
+                    var chainTestPose = new BikeView { x = p.x, y = p.y, z = p.z,
+                        heading = stage.Spin * Mathf.Deg2Rad, forkC = 0.09f, spinR = 4f };
+                    rig.Pose(chainTestPose, 0.08f);
+                    chain.GetPropertyBlock(driveBlock);
+                    Vector4 motion = driveBlock.GetVector(PistaBikeRig.ChainMotion);
+                    chainFollows = driveBlock.GetTexture("_ChainPath") != null && motion.y > 0f
+                        && Mathf.Abs(motion.x / motion.y - 0.32f * 34f / (2f * Mathf.PI)) < 0.0001f
+                        && Mathf.Abs(Quaternion.Angle(pinionRest, pinion.localRotation) - 0.32f * Mathf.Rad2Deg * 34f / 16f) < 0.05f;
+                    chainTestPose.spinR = -4f;
+                    rig.Pose(chainTestPose, 0.08f);
+                    chain.GetPropertyBlock(driveBlock);
+                    float returnedTravel = driveBlock.GetVector(PistaBikeRig.ChainMotion).x;
+                    chainFollows &= Mathf.Min(returnedTravel, 1f - returnedTravel) < 0.0001f
+                        && Quaternion.Angle(pinionRest, pinion.localRotation) < 0.05f;
+                }
+                Check("catena e pignone seguono la rotazione della ruota in entrambe le direzioni", chainFollows);
+                var steering = rig.steer.Find("steer")?.GetComponent<MeshRenderer>();
+                int hose = steering == null ? -1 : Array.FindIndex(steering.sharedMaterials,
+                    mat => mat != null && mat.HasProperty("_DetailMap") && mat.GetTexture("_DetailMap")?.name == "BrakeBraid");
+                var hoseBlock = new MaterialPropertyBlock();
+                if (hose >= 0) steering.GetPropertyBlock(hoseBlock, hose);
+                Vector4 shift = hoseBlock.GetVector("_BrakeHoseTravel");
+                bool moves = hose >= 0 && Vector3.Distance(steering.transform.TransformVector((Vector3)shift),
+                    rig.steer.TransformVector(Vector3.up * 0.09f)) < 0.0001f && shift.w > 0f;
+                Check("i tubi del freno seguono i raccordi durante la compressione e caricano la trama intrecciata", moves);
+                rig.spinF = spin0;
+                stage.SetSpin(stage.Spin);
+            }
             var seenPattern = new bool[6]; bool liveriesOk = true; int matts = 0;
             for (int i = 0; i < Livery.Count; i++)
             {
@@ -924,6 +998,58 @@ namespace PryingEyes.Pista
                     var tex = stage.Snapshot(v.spin, v.dist, v.camY, v.aim, v.fov, 1280, 800);
                     File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_" + v.name + ".png", tex.EncodeToPNG());
                     Destroy(tex);
+                }
+                stage.Show(PistaMode.Bike, -1, rider: false);
+                yield return new WaitForEndOfFrame();
+                var solo = stage.Snapshot(50f, 5.1f, 1.1f, 0.57f, 26f, 1280, 800);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_solo.png", solo.EncodeToPNG());
+                Destroy(solo);
+                var mechanical = stage.Snapshot(124f, 3.4f, 0.75f, 0.53f, 21f, 1280, 800);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_blocco.png", mechanical.EncodeToPNG());
+                Destroy(mechanical);
+                var cockpit = stage.Snapshot(156f, 0.92f, 1.58f, 0.18f, 26f, 1280, 800, stage.Rig.steer);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_strumenti.png", cockpit.EncodeToPNG());
+                Destroy(cockpit);
+                var revs = stage.Snapshot(156f, 0.92f, 1.58f, 0.18f, 26f, 1280, 800, stage.Rig.steer,
+                                          new BikeView { rpm = 8000f, speed = 120f / 3.6f, gear = 3 });
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_contagiri.png", revs.EncodeToPNG());
+                Destroy(revs);
+                var tank = stage.Snapshot(124f, 0.55f, 2.2f, 1.02f, 18f, 1280, 800);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_serbatoio.png", tank.EncodeToPNG());
+                Destroy(tank);
+                var brakePedal = stage.Snapshot(248f, 1.76f, 0.56f, 0.42f, 18f, 1280, 800);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_pedana.png", brakePedal.EncodeToPNG());
+                Destroy(brakePedal);
+                var exhaust = stage.Snapshot(218f, 1.68f, 0.53f, 0.13f, 21f, 1280, 800, stage.Rig.rearPivot);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_scarico.png", exhaust.EncodeToPNG());
+                Destroy(exhaust);
+                var shockMount = stage.Rig.body.Find("shock_top");
+                if (shockMount != null)
+                {
+                    var shock = stage.Snapshot(253f, 1.48f, 0.68f, -0.17f, 21f, 1280, 800, shockMount);
+                    File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_mono.png", shock.EncodeToPNG());
+                    Destroy(shock);
+                    var bump = stage.Snapshot(253f, 1.48f, 0.68f, -0.17f, 21f, 1280, 800, shockMount,
+                                              new BikeView { shockC = 0.25f });
+                    File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_mono_compresso.png", bump.EncodeToPNG());
+                    Destroy(bump);
+                }
+                var wheel = stage.Snapshot(65f, 1.65f, 0.66f, 0.08f, 29f, 1280, 800, stage.Rig.frontPivot);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_freno.png", wheel.EncodeToPNG());
+                Destroy(wheel);
+                var sidewall = stage.Snapshot(90f, 1.52f, 0.39f, 0.02f, 24f, 1280, 800, stage.Rig.rearPivot);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_fianco_gomma.png", sidewall.EncodeToPNG());
+                Destroy(sidewall);
+                var contact = stage.Snapshot(240f, 0.88f, 0.22f, -0.22f, 30f, 1280, 800, stage.Rig.rearPivot);
+                File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_appoggio.png", contact.EncodeToPNG());
+                Destroy(contact);
+                if (stage.Rig.swing.Find("drive_chain") != null)
+                {
+                    Vector3 origin = stage.transform.position;
+                    stage.Rig.Pose(new BikeView { x = origin.x, y = origin.y, z = origin.z, spinR = 1f }, 0.09f);
+                    var movingChain = stage.Snapshot(90f, 1.52f, 0.39f, 0.02f, 24f, 1280, 800, stage.Rig.rearPivot);
+                    File.WriteAllBytes(dir + "/bici_" + PistaMode.Bike + "_catena_in_marcia.png", movingChain.EncodeToPNG());
+                    Destroy(movingChain);
                 }
                 Debug.Log("[PryingEyes] pistamenutest foto della moto " + PistaMode.Bike + " in " + dir);
             }
