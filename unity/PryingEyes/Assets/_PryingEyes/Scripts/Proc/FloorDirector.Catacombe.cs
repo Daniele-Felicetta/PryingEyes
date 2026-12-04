@@ -223,7 +223,7 @@ namespace PryingEyes.Proc
             bool party = OperaCompiuta.Consentita;
             if (party) Seats.ForHuds(h => h.SetFadeTint(OperaCompiuta.Velo));          // un velo d'oro: sta per sorgere qualcosa, non e' il gioco che si spegne
             for (float k = 0f; k < 1f; k += Time.deltaTime / 0.5f) { FadeAll(k); yield return null; }
-            yield return GoToHub(null, false, at, yaw, opera.nome, opera.effetto, null, opera);
+            yield return GoToHub(null, false, at, yaw, opera.nome, opera.Effetto(DesertMode.Active), null, opera);
             if (party) Seats.ForHuds(h => h.SetFadeTint(Color.black));
             hubRebuilding = false;
             var again = hubAgain;

@@ -304,6 +304,79 @@ namespace PryingEyes.Cattedrale
             Check("anche la tempra e il progetto seguito sono nel salvataggio", Fabbrica.GradoTempra(Tempre.Lame) == 1 && Fabbrica.Seguita == "vetrata_cardinale", $"lame {Fabbrica.GradoTempra(Tempre.Lame)}, progetto '{Fabbrica.Seguita}'");
             Check("il cancello del Teatro si puo' costruire con le reliquie", Fabbrica.Albero.Unlocked("cancello_teatro"));
             Shot("05_ritorno");
+
+            yield return AllWorks();
+        }
+
+        /// <summary>Tutte le opere in piedi: le vetrate dei boss, il rosone e il cleristorio est si vedono dalla navata (prima li copriva la parete interna), ogni festa guarda da un posto libero e, con
+        /// -cattedraleshots, si fotografa a meta'.</summary>
+        IEnumerator AllWorks()
+        {
+            var fd = Fd;
+            var plenty = new List<(string, int)>();
+            foreach (var r in Risorse.Tutte) plenty.Add((r.id, 999));
+            Fabbrica.Banca.Deposit(Bundle.Of(plenty.ToArray()));
+            for (bool more = true; more;)
+            {
+                more = false;
+                foreach (var o in Opere.Elenco) if (!Fabbrica.InPiedi(o.id) && Fabbrica.Costruisci(o.id) == WorkTree.Check.Ok) more = true;
+            }
+            fd.HubBuilt(Opere.Of("rosone"));
+            yield return WaitHub(60f);
+            yield return new WaitForSeconds(0.5f);
+            Physics.SyncTransforms();
+            string covered = VetriCoperti(fd.cur);
+            Check("con tutte le opere le vetrate dei boss, il rosone e il cleristorio si vedono dalla navata", Find<CantiereOpera>(_ => true) == null && covered.Length == 0, covered);
+            string blocked = VeduteOccupate(fd.cur);
+            Check("ogni festa guarda da un posto libero, senza niente davanti agli occhi", blocked.Length == 0, blocked);
+            if (!Photos) yield break;
+            foreach (var o in Opere.Elenco)
+            {
+                var party = OperaCompiuta.Avvia(fd.cur, o);
+                if (party == null) continue;
+                yield return new WaitForSeconds(2.8f);
+                System.IO.Directory.CreateDirectory(TestPaths.Out("cattedrale/feste"));
+                ShotCeremony("feste/" + o.id);
+                if (party != null) Destroy(party.gameObject);
+                yield return null;
+                yield return null;
+            }
+        }
+
+        /// <summary>Le finestre alte della cattedrale (le vetrate dei boss, il cleristorio est, il rosone): guardandole dalla navata si arriva al vetro, a meta' dello spessore del muro, e non alla parete.
+        /// Vuoto se si vedono tutte.</summary>
+        public static string VetriCoperti(FloorInstance floor)
+        {
+            var bad = new System.Text.StringBuilder();
+            var frame = floor != null && floor.frame != null ? floor.frame.position : Vector3.zero;
+            void Look(string what, Vector3 from, Vector3 glass, int axis)
+            {
+                Vector3 a = from + frame, d = glass + frame - a;
+                if (!Physics.Raycast(a, d.normalized, out var hit, d.magnitude + 0.5f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{what}: niente]");
+                else if (Mathf.Abs((hit.point - frame)[axis] - glass[axis]) > 0.08f) bad.Append($" [{what}: {hit.collider.name} a {(hit.point - frame)[axis]:F2} invece di {glass[axis]:F2}]");
+            }
+            foreach (int dm in HubPlan.VetrateZ)
+            {
+                float z = dm * 0.1f;
+                Look($"vetrata ovest a {z:F1}", new Vector3(18f, 5f, z), new Vector3(12f, 9.6f, z), 0);
+                Look($"finestra est a {z:F1}", new Vector3(18f, 5f, z), new Vector3(24f, 9.6f, z), 0);
+            }
+            Look("rosone", new Vector3(18f, 5f, 30f), new Vector3(18f, 9.8f, 24f), 2);
+            return bad.ToString();
+        }
+
+        /// <summary>Le vedute delle feste con l'occhio dentro qualcosa o con qualcosa a un palmo, all'inizio, a meta' e alla fine del percorso. Vuoto se sono tutte libere.</summary>
+        public static string VeduteOccupate(FloorInstance floor)
+        {
+            var bad = new System.Text.StringBuilder();
+            foreach (var o in Opere.Elenco)
+                foreach (float k in new[] { 0f, 0.5f, 1f })
+                {
+                    OperaCompiuta.Veduta(floor, o.id, k, out var eye, out var look);
+                    if (Physics.CheckSphere(eye, 0.15f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: l'occhio e' dentro qualcosa]");
+                    else if (Physics.Linecast(eye, Vector3.Lerp(eye, look, 0.3f), out var hit, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: {hit.collider.name} a {hit.distance:F1} m dagli occhi]");
+                }
+            return bad.ToString();
         }
 
         /// <summary>La festa delle volte nella cattedrale ferma (le sonde dei riflessi si fotografano intanto): c'e', nasconde l'HUD, finisce da sola e ridà il gioco.</summary>

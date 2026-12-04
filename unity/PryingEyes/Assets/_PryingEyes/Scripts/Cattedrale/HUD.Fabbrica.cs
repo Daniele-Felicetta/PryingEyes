@@ -60,6 +60,7 @@ namespace PryingEyes
                 fabToastT = 0f; fabToast.text = ""; fabLaidFor = Vector2.zero;
                 if (fabSeat == null || fabSeat.keyboard) fabKeyboard = this;
                 Seats.SetOverlay(fabSeat, true);
+                if (promptText != null) promptText.enabled = false;          // il cartello del mondo (il leggio, il banco) attraverserebbe la finestra
                 fabRoot.gameObject.SetActive(true);
                 fabRoot.SetAsLastSibling();
                 fabGroup.alpha = 0f;
@@ -94,6 +95,7 @@ namespace PryingEyes
             fabOpen = false;
             if (fabPages != null && fabPage < fabPages.Count) fabPages[fabPage].OnHide(this);
             fabRoot.gameObject.SetActive(false);
+            if (promptText != null) promptText.enabled = true;
             if (fabKeyboard == this) fabKeyboard = null;
             EscSpeso();
             Seats.SetOverlay(fabSeat, false);

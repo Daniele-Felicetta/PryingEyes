@@ -431,7 +431,7 @@
       "args": ["-batchmode", "-nographics", "-autotest", "-cattedraletest", "-nowaves", "-seed", "1000"],
       "mode": "cathedral",
       "timeout": 420,
-      "checks": 92,
+      "checks": 94,
       "needs": ["runtime"],
       "hazards": [],
       "photos": {"args": ["-cattedraleshots"], "needs": ["gpu"], "folder": "hotel_build/cattedrale"},

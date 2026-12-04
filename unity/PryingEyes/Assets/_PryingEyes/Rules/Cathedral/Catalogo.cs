@@ -142,8 +142,11 @@ namespace PryingEyes.Cattedrale
     public sealed class OperaDef
     {
         public string id, nome, luogo, effetto;
+        /// <summary>Che cosa da' nel deserto, quando e' diverso (i rami delle catacombe li' si raggiungono dai dungeon sulla sabbia).</summary>
+        public string deserto;
         public Bundle costo;
         public string[] richiede = new string[0];
+        public string Effetto(bool nelDeserto) => nelDeserto && !string.IsNullOrEmpty(deserto) ? deserto : effetto;
     }
 
     /// <summary>Le venti opere. Ognuna ha un posto nella cattedrale (un cantiere finche' non c'e'), un costo e un effetto sulle spedizioni.</summary>
@@ -175,11 +178,14 @@ namespace PryingEyes.Cattedrale
                 effetto = "I punti che riporti valgono di più: un obolo ogni 6 punti invece che ogni 10." },
             // i rami: ognuno chiede il trofeo del boss di quello prima
             new OperaDef { id = "cancello_teatro", nome = "Il Cancello del Teatro", luogo = "Cripta", costo = B((Risorse.Acciaio, 30), (Risorse.Ossa, 30), (Risorse.Reliquie, 1)),
-                effetto = "Apre il secondo ramo delle catacombe: il Teatro sepolto e il suo Direttore." },
+                effetto = "Apre il secondo ramo delle catacombe: il Teatro sepolto e il suo Direttore.",
+                deserto = "Nel deserto il Teatro si raggiunge dai dungeon sulla sabbia: qui apre solo il cantiere del cancello dopo." },
             new OperaDef { id = "cancello_sanatorio", nome = "Il Cancello del Sanatorio", luogo = "Cripta", costo = B((Risorse.Acciaio, 45), (Risorse.Legno, 30), (Risorse.Brace, 3), (Risorse.Oscurita, 1)), richiede = new[] { "cancello_teatro" },
-                effetto = "Apre il terzo ramo: il Sanatorio e il suo Primario." },
+                effetto = "Apre il terzo ramo: il Sanatorio e il suo Primario.",
+                deserto = "Nel deserto il Sanatorio si raggiunge dai dungeon sulla sabbia: qui apre solo il cantiere del cancello dopo." },
             new OperaDef { id = "cancello_conte", nome = "Il Cancello del Conte", luogo = "Cripta", costo = B((Risorse.Acciaio, 60), (Risorse.Sangue, 5), (Risorse.Fede, 1)), richiede = new[] { "cancello_sanatorio" },
-                effetto = "Apre il quarto ramo: il Guardaroba del Conte." },
+                effetto = "Apre il quarto ramo: il Guardaroba del Conte.",
+                deserto = "Nel deserto il Guardaroba si raggiunge dai dungeon sulla sabbia: questo cancello non cambia niente." },
             new OperaDef { id = "campanile", nome = "Il Campanile", luogo = "Campanile", costo = B((Risorse.Acciaio, 40), (Risorse.Legno, 30), (Risorse.Brace, 5), (Risorse.Reliquie, 1)), richiede = new[] { "volte" },
                 effetto = "La campanella del ritorno: una volta per spedizione, dal menu di pausa, torni alla cattedrale con tutto il bottino." },
             new OperaDef { id = "cappella_pietra", nome = "La Cappella della Pietra", luogo = "Navata", costo = B((Risorse.Ossa, 40), (Risorse.Cuori, 4), (Risorse.Reliquie, 2)), richiede = new[] { "altare" },
@@ -198,7 +204,8 @@ namespace PryingEyes.Cattedrale
             new OperaDef { id = "rosone", nome = "Il Rosone", luogo = "Facciata",
                 costo = B((Risorse.Reliquie, 3), (Risorse.Oscurita, 3), (Risorse.Fede, 3), (Risorse.Gemme, 3), (Risorse.Ossa, 100), (Risorse.Legno, 100), (Risorse.Acciaio, 100)),
                 richiede = new[] { "vetrata_cardinale", "vetrata_direttore", "vetrata_primario", "vetrata_conte" },
-                effetto = "La cattedrale è consacrata. Sotto la cripta si apre l'Abisso: le catacombe senza fondo." },
+                effetto = "La cattedrale è consacrata. Sotto la cripta si apre l'Abisso: le catacombe senza fondo.",
+                deserto = "La cattedrale è consacrata. Nel deserto l'Abisso resta chiuso." },
         };
 
         /// <summary>Le due opere del deserto (la modalita' "il deserto"): in giro per la sabbia non si trovano ne' i libri dei perk ne' la consacrazione
@@ -246,7 +253,13 @@ namespace PryingEyes.Cattedrale
     }
 
     // ---------------------------------------------------------------- benedizioni dell'altare
-    public sealed class BenedizioneDef { public string id, nome, effetto; }
+    public sealed class BenedizioneDef
+    {
+        public string id, nome, effetto;
+        /// <summary>Come si dice il suo cero: "il cero della Furia", "del Raccolto", "delle Porte d'oro".</summary>
+        public string di = "della";
+        public string Cero => "il cero " + di + " " + nome;
+    }
 
     public static class Benedizioni
     {
@@ -254,10 +267,10 @@ namespace PryingEyes.Cattedrale
         {
             new BenedizioneDef { id = "furia", nome = "Furia", effetto = "+20% di danno" },
             new BenedizioneDef { id = "grazia", nome = "Grazia", effetto = "+30 di vita massima" },
-            new BenedizioneDef { id = "raccolto", nome = "Raccolto", effetto = "il bottino dei nemici vale una volta e mezza" },
+            new BenedizioneDef { id = "raccolto", nome = "Raccolto", di = "del", effetto = "il bottino dei nemici vale una volta e mezza" },
             new BenedizioneDef { id = "provvidenza", nome = "Provvidenza", effetto = "i potenziamenti cadono il doppio" },
             new BenedizioneDef { id = "decima", nome = "Decima", effetto = "+25% di punti dalle uccisioni" },
-            new BenedizioneDef { id = "porte", nome = "Porte d'oro", effetto = "le porte costano il 30% in meno" },
+            new BenedizioneDef { id = "porte", nome = "Porte d'oro", di = "delle", effetto = "le porte costano il 30% in meno" },
         };
         public static BenedizioneDef Of(string id) { foreach (var b in Tutte) if (b.id == id) return b; return null; }
 

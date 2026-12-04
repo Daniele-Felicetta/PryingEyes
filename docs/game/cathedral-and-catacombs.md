@@ -177,10 +177,12 @@ first blow cancels; after it, the job ends with the blows struck.
 ## When a work is done
 
 The cathedral is rebuilt behind a veil of gold and, before it is given back to you, the camera looks at the new work for 5.6 seconds
-from the best place for it: a column of light where it rose, golden dust, two tolls of the bell, its name and effect, the sites it
-opens (or what the store can already build) and how many works stand. Any key or button skips it after 0.8 s; you are safe while you
-watch. In split screen there is no ceremony (the stone is shared by seats that keep playing), and automated runs skip it unless they
-ask for it.
+from the best place for it: a column of light where it rose, a warm light on what you are looking at (in the cathedral at night the
+new work would otherwise be lost in the dark), golden dust, two tolls of the bell, its name and effect, the sites it opens (the first
+by name, the others counted) or what the store can already build, and how many works stand. Any key or button skips it after 0.8 s;
+you are safe while you watch. In the desert, where the crypt has no branch gates, the ceremony of a gate looks at the façade from the
+churchyard. In split screen there is no ceremony (the stone is shared by seats that keep playing), and automated runs skip it unless
+they ask for it.
 
 ## The works
 
@@ -216,6 +218,10 @@ glass windows of the bosses and the rose window exist as windows (with their col
 pews lie overturned until the altar brings the congregation back, then stand in rows under two chandeliers. The **register** on the
 lectern in the narthex opens the [Fabbrica](#the-fabbrica).
 
+Until 4 December 2026 the windows above the arcades could not be seen from inside: the nave's wall was drawn over them, the boss
+windows, the rose window over the entrance arch and the clear windows of the east side alike, because a column of a wall could have
+only one opening. In the cathedral `MeshBuilder.WallFace` now cuts both (`stacked`, set from `Plan.hub`).
+
 **Blessings** (the altar): three of six candles are offered after every return; the one lit lasts the next expedition (in the desert,
 until dawn). *Furia* +20% damage, *Grazia* +30 maximum health, *Raccolto* resources ×1.5, *Provvidenza* power-ups drop twice as often,
 *Decima* +25% points from kills, *Porte d'oro* doors cost 30% less.
@@ -230,7 +236,10 @@ The expedition in the [desert](the-desert.md) lasts the whole game, so nothing w
   of credit becomes 500 points, the votive candle the Rinascita when you do not have it;
 - **at every dawn** the market starts a new round, the lit candle goes out and three new ones stand on the altar, the font refills and
   whatever supplies waited in the store come to you;
-- each merchant has the **offertory**: 500 points become 33 oboli (the desert has no way back up to turn points into coins).
+- each merchant has the **offertory**: 500 points become 33 oboli (the desert has no way back up to turn points into coins);
+- the crypt has no branch gates (the branches are the dungeons on the sand, by distance): the three *Cancelli* and the *Rosone* can
+  still be built, and their cards and ceremonies say what they really do there (the Teatro and Sanatorio gates only open the next
+  gate's site, the Conte's changes nothing, the rose window consecrates the cathedral but the Abyss stays shut).
 
 Until 4 December 2026 the candles did nothing in the desert, bought supplies were never used, the market never restocked, a work built
 during a game only counted in the next one, and buying at a stall showed the oboli in place of the points. And **building made the screen
@@ -283,12 +292,13 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
 
 ## Verification
 
-- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 90 checks, every
+- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 92 checks, every
   guarantee of the package (atomic payments, overflow, cycles, stock, deterministic loot within 2% of the expected mean over 200,000
   rolls, extraction and loss policy), the catalog (every cost in known materials, every material obtainable, boss resources only from
   bosses, each branch gated by the previous boss, no market arbitrage, the death policy, the balance simulation above) and, since
   4 December 2026, the jobs of the workshop (never dearer than buying, nothing earned from nothing), the tempers, the master's blow,
-  the rounds of the market, the followed project and the surplus. Passed on 4 December 2026.
+  the rounds of the market, the followed project and the surplus, the names of the candles and the honest texts of the gates in the
+  desert. Passed on 5 December 2026.
 - `PryingEyes.exe -batchmode -autotest -cattedraletest -nowaves -seed 1000 [-cattedraleshots]` (`Cattedrale/CattedraleTest.cs`):
   49 checks with the real controller and interactions on a test profile, passed on 17 November 2026 on a fresh build, with and without
   graphics. It starts in the cathedral (plan valid, ten rooms, square, roofless nave, 18 market offers, 5 gates, the sites, the register,
@@ -320,10 +330,15 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
   boss's gate, which takes 1.65 s to rise); the test now waits for the gate to be open. The new `-desertotest -desertonly cantiere`
   (`Deserto/DesertTest.Cantiere.cs`, `python tools/studio.py test desertcantiere`) 53 of 53 in 35 s: the font built with the island
   900 m from the first day's stairs leaves the screen blind for 2.0 s (on the code before the fix the same step was blind for 26.9 s).
-  The desert phases `cattedrale,opere,menu,cheats` 99 of 99, `-splitdesertotest` with three seats 84 of 84, the online scenario of the
-  cathedral (`coop-r-cattedrale`) 10 of 10 on the host and 12 of 12 on the guest.
+  The desert phases `cattedrale,opere,menu,cheats` (with `-noisola`) 99 of 99, `-splitdesertotest` with three seats 84 of 84, the online
+  scenario of the cathedral (`coop-r-cattedrale`) 10 of 10 on the host and 12 of 12 on the guest.
+- The second pass (5 December 2026: the windows above the arcades, the views and the light of the ceremonies, the texts of the desert
+  and the pages of the window; a scripts build of that night): with a graphics card, `-cattedraletest -cattedraleshots` 94 of 94 and
+  `-desertonly cantiere -desertshots` 54 of 54, and the photographs of the ceremonies of every work (`hotel_build/cattedrale/feste/`,
+  `hotel_build/deserto/feste/`) and of the pages of the window were looked at. Without a window, on the same build: the desert phases
+  `cattedrale,opere,menu,cheats` (with `-noisola`) 99 of 99, `-splitdesertotest` with three seats 84 of 84 and `coop-r-cattedrale`
+  10 of 10 on the host and 12 of 12 on the guest.
 
 Not verified: a human playthrough (pace, prices, the balance of jobs, tempers and the market), the cathedral and the Fabbrica with a
-physical controller, how the new panels and the ceremony views look (no graphics run: no photograph of this change has been looked at),
-the LayoutDemo consumer (`EconomyDemo.cs` and its five checks in `DistrictDemo.cs` were written but that project was not opened), and
-co-op and split screen with the catacombs (the code paths are shared with the waves and were not run).
+physical controller, the LayoutDemo consumer (`EconomyDemo.cs` and its five checks in `DistrictDemo.cs` were written but that project
+was not opened), and co-op and split screen with the catacombs (the code paths are shared with the waves and were not run).

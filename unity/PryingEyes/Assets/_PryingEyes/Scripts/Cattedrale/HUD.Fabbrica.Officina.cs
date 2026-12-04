@@ -169,7 +169,7 @@ namespace PryingEyes
                 return true;
             }
 
-            static string Maestro(string banco) => banco == "speziale" ? "della speziale" : banco == "armaiolo" ? "dell'armaiolo" : banco == "ossaio" ? "dell'ossaio" : "del cerusico";
+            internal static string Maestro(string banco) => banco == "speziale" ? "della speziale" : banco == "armaiolo" ? "dell'armaiolo" : banco == "ossaio" ? "dell'ossaio" : "del cerusico";
 
             static string Adesso(string tempra, int g) => tempra == Tempre.Lame ? "+" + 5 * g + "% di danno" : tempra == Tempre.Cuoio ? "+" + 10 * g + " di vita" : "+" + 10 * g + "% di risorse";
 

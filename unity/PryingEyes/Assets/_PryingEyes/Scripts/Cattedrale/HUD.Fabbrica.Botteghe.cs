@@ -57,7 +57,7 @@ namespace PryingEyes
             /// <summary>Per le prove: il mercante aperto e la cosa scelta (l'id di un'offerta, di una commissione, "avanzo" o "offertorio").</summary>
             public string Bench => Listino.Banchi[bench].id;
             public string Selected => sel >= 0 && sel < things.Count ? things[sel].id : null;
-            public override string Hint => "Su / giù: scegli · Sinistra / destra: mercante · Invio / A: compra, vendi, consegna · Q E / LB RB: pagina · Esc / B: chiudi";
+            public override string Hint => "Su / giù: scegli · Sinistra / destra: mercante · Invio / A: compra o vendi · Q E / LB RB: pagina · Esc / B: chiudi";
 
             public override void Build(HUD h, RectTransform parent)
             {
@@ -165,7 +165,7 @@ namespace PryingEyes
                     int n = o.Goods[goods], cost = o.Price[Risorse.Oboli], listed = Listato(id);
                     bool supply = Rifornimenti.Is(goods), useless = desert && goods == Rifornimenti.Mappa, cheap = id == deal && listed > cost;
                     var def = Risorse.Of(goods);
-                    string stockText = useless ? "nel deserto non serve" : left == 0 ? "esaurito: torna al prossimo giro" : left > 0 ? "ne restano " + left : "sempre sul banco";
+                    string stockText = useless ? "nel deserto non serve" : left == 0 ? "esaurito: torna al prossimo giro" : left == 1 ? "ne resta 1" : left > 0 ? "ne restano " + left : "sempre sul banco";
                     string mineText = bank.Get(goods) > 0 || !supply ? "  ·  ne hai " + HubNum(bank.Get(goods)) : "";
                     things.Add(new Cosa
                     {
@@ -174,7 +174,7 @@ namespace PryingEyes
                         old = cheap ? listed.ToString() : null,
                         button = left == 0 ? "ESAURITO" : "COMPRA", can = !useless && left != 0 && bank.Has(o.Price),
                         why = useless ? "Nel deserto la mappa è sempre con te." : left == 0 ? "Esaurito: il banco si rifornisce al prossimo giro." : "Mancano " + Mucchio(bank.Missing(o.Price)) + ".",
-                        info = supply ? Maiuscola(def.descrizione) + (desert ? ". Nel deserto lo trovi subito addosso." : ". Si usa alla prossima discesa.") : def.descrizione
+                        info = supply ? Maiuscola(def.descrizione) + (desert ? ". Nel deserto finisce subito addosso." : ". Si usa alla prossima discesa.") : def.descrizione
                     });
                 }
                 if (buys)
@@ -227,7 +227,7 @@ namespace PryingEyes
                 title.text = banco.nome;
                 round.text = $"Giro {Fabbrica.NumeroGiro + 1}  ·  il mercato cambia " + (DesertMode.Active ? "a ogni alba" : "quando torni dalle catacombe") + ": scorte piene, altri affari, altre commissioni";
                 var order = things[0];
-                orderHead.text = "LA COMMISSIONE DI " + banco.mercante.ToUpperInvariant();
+                orderHead.text = "LA COMMISSIONE " + FabOfficinaPage.Maestro(banco.id).ToUpperInvariant();
                 orderText.text = order.name;
                 orderPay.text = order.detail;
                 orderBack.color = sel == 0 ? HubCardHi : HubCard;

@@ -167,11 +167,12 @@ namespace PryingEyes.Proc
         // ---------------------------------------------------------------- muri
         /// <summary>Faccia di muro tra yMin e top(x), con aperture. Parte da 'origin' lungo 'u' (orizzontale, unitario) per
         /// 'len' metri; guarda verso 'facing'. Le aperture sono fette verticali: sopra e sotto di ognuna resta il muro,
-        /// la testa puo' essere un arco acuto. 'breaks' sono ascisse in cui 'top' cambia pendenza.</summary>
+        /// la testa puo' essere un arco acuto. 'breaks' sono ascisse in cui 'top' cambia pendenza. Su una stessa fetta conta la
+        /// prima apertura della lista; con 'stacked' anche quella che le sta tutta sopra (nella cattedrale le vetrate sopra le arcate).</summary>
         public const float ClimbCourse = 0.54f;
 
         public void WallFace(Material m, Vector3 origin, Vector3 u, Vector3 facing, float len, float yMin, Func<float, float> top,
-                             List<Hole> holes, float uOff = 0f, float[] breaks = null, Func<float, float> bottom = null, float[] bottomBreaks = null, bool grooves = false)
+                             List<Hole> holes, float uOff = 0f, float[] breaks = null, Func<float, float> bottom = null, float[] bottomBreaks = null, bool grooves = false, bool stacked = false)
         {
             var xs = new List<float> { 0f, len };
             if (breaks != null) foreach (var b in breaks) if (b > 0.001f && b < len - 0.001f) xs.Add(b);
@@ -201,14 +202,28 @@ namespace PryingEyes.Proc
                     foreach (var h in holes) if (mid > h.c - h.hw && mid < h.c + h.hw) { hit = h; break; }
                 if (hit == null) { Slab(m, origin, u, facing, xa, xb, lowA, lowB, ta, tb, uOff, grooves); continue; }
                 var hl = hit.Value;
+                Hole? over = null;
+                if (stacked)
+                {
+                    foreach (var h in holes) if (mid > h.c - h.hw && mid < h.c + h.hw && h.o.sill < hl.o.sill) hl = h;
+                    foreach (var h in holes) if (mid > h.c - h.hw && mid < h.c + h.hw && h.o.sill >= hl.o.top - 1e-3f) { over = h; break; }
+                }
                 float sill = hl.o.sill;
                 float ha = hl.o.Head(xa - hl.c, hl.hw), hb = hl.o.Head(xb - hl.c, hl.hw);
                 // sotto la soglia
                 float la = Mathf.Min(sill, ta), lb = Mathf.Min(sill, tb);
                 if (la > lowA + 1e-4f || lb > lowB + 1e-4f) Slab(m, origin, u, facing, xa, xb, lowA, lowB, Mathf.Max(la, lowA), Mathf.Max(lb, lowB), uOff, grooves);
                 // sopra la testa (un varco senza architrave, Opening.Gap, non ha il muro sopra)
+                if (hl.o.Gap) continue;
                 float ua2 = Mathf.Max(ha, lowA), ub2 = Mathf.Max(hb, lowB);
-                if (!hl.o.Gap && (ta > ua2 + 1e-4f || tb > ub2 + 1e-4f)) Slab(m, origin, u, facing, xa, xb, ua2, ub2, ta, tb, uOff, grooves);
+                if (over is Hole up)
+                {
+                    // il muro tra l'apertura e quella che le sta sopra, poi si riparte dalla testa di questa
+                    float ma = Mathf.Max(Mathf.Min(up.o.sill, ta), ua2), mb = Mathf.Max(Mathf.Min(up.o.sill, tb), ub2);
+                    if (ma > ua2 + 1e-4f || mb > ub2 + 1e-4f) Slab(m, origin, u, facing, xa, xb, ua2, ub2, ma, mb, uOff, grooves);
+                    ua2 = Mathf.Max(up.o.Head(xa - up.c, up.hw), ma); ub2 = Mathf.Max(up.o.Head(xb - up.c, up.hw), mb);
+                }
+                if (ta > ua2 + 1e-4f || tb > ub2 + 1e-4f) Slab(m, origin, u, facing, xa, xb, ua2, ub2, ta, tb, uOff, grooves);
             }
         }
 

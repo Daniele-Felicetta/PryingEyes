@@ -60,9 +60,9 @@ namespace PryingEyes.Cattedrale
                         foreach (var r in d.richiede) if (!Fabbrica.InPiedi(r)) serve.Add(Opere.Of(r).nome);
                         return $"{nome} — prima: {string.Join(", ", serve)}";
                     case WorkTree.Check.Ok:
-                        return $"COSTRUISCI {nome} — {Costo(d.costo)}\n{d.effetto}";
+                        return $"COSTRUISCI {nome} — {Costo(d.costo)}\n{d.Effetto(Deserto.DesertMode.Active)}";
                     default:
-                        return $"{nome} — {Costo(d.costo)}\n{d.effetto}";
+                        return $"{nome} — {Costo(d.costo)}\n{d.Effetto(Deserto.DesertMode.Active)}";
                 }
             }
         }
@@ -128,8 +128,8 @@ namespace PryingEyes.Cattedrale
                 var b = Benedizioni.Of(benedizione);
                 if (b == null) return null;
                 bool acceso = Fabbrica.D.benedizione == benedizione;
-                return acceso ? $"IL CERO DELLA {b.nome.ToUpperInvariant()} È ACCESO — {b.effetto}, " + (Deserto.DesertMode.Active ? "fino all'alba" : "per la prossima discesa")
-                              : $"ACCENDI IL CERO DELLA {b.nome.ToUpperInvariant()} — {b.effetto}";
+                return acceso ? $"{b.Cero.ToUpperInvariant()} È ACCESO — {b.effetto}, " + (Deserto.DesertMode.Active ? "fino all'alba" : "per la prossima discesa")
+                              : $"ACCENDI {b.Cero.ToUpperInvariant()} — {b.effetto}";
             }
         }
 

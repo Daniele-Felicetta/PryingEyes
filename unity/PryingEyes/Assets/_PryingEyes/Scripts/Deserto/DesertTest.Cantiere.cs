@@ -2,7 +2,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Production.Economy;
 using PryingEyes.Cattedrale;
 using PryingEyes.Proc;
@@ -274,15 +273,9 @@ namespace PryingEyes.Deserto
             yield return new WaitForSeconds(0.5f);
             Check("cantiere: con tutte le opere la cattedrale si rifa' senza piu' cantieri", up == all && FindOne<CantiereOpera>(_ => true) == null, $"{up} di {all} opere");
             Physics.SyncTransforms();
-            var bad = new StringBuilder();
-            foreach (var o in Opere.Elenco)
-                foreach (float k in new[] { 0f, 0.5f, 1f })
-                {
-                    OperaCompiuta.Veduta(fd.cur, o.id, k, out var eye, out var look);
-                    if (Physics.CheckSphere(eye, 0.15f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: l'occhio e' dentro qualcosa]");
-                    else if (Physics.Linecast(eye, Vector3.Lerp(eye, look, 0.3f), out var hit, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: {hit.collider.name} a {hit.distance:F1} m dagli occhi]");
-                }
-            Check("cantiere: ogni festa guarda da un posto libero, senza niente davanti agli occhi", bad.Length == 0, bad.ToString());
+            string covered = CattedraleTest.VetriCoperti(fd.cur), blocked = CattedraleTest.VeduteOccupate(fd.cur);
+            Check("cantiere: le vetrate dei boss, il rosone e il cleristorio si vedono dalla navata", covered.Length == 0, covered);
+            Check("cantiere: ogni festa guarda da un posto libero, senza niente davanti agli occhi", blocked.Length == 0, blocked);
             if (!shots) yield break;
             foreach (var o in Opere.Elenco)
             {

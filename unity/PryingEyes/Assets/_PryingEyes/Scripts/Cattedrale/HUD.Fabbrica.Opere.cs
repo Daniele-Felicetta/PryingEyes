@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Production.Economy;
 using PryingEyes.Cattedrale;
+using PryingEyes.Deserto;
 using PryingEyes.Proc;
 using UnityEngine;
 using UnityEngine.UI;
@@ -70,7 +71,7 @@ namespace PryingEyes
                 // le stanze della cattedrale, prese dalla pianta vera (l'armeria del deserto resta fuori: non ha opere)
                 var rooms = HubPlan.Build(_ => true, false).rooms;
                 string[] names = { "IL SAGRATO", "BATTISTERO", "NARTECE", "CAMPANILE", "NAVATELLA", "NAVATA", "NAVATELLA", "CRIPTA", "PRESBITERIO", "SACRESTIA" };
-                Vector2[] labelAt = { new Vector2(9f, 18f), new Vector2(7.2f, 21f), new Vector2(22.9f, 21f), new Vector2(29f, 21f), new Vector2(9f, 48f), new Vector2(20.5f, 49f), new Vector2(27f, 51f), new Vector2(6f, 58f), new Vector2(22.9f, 60f), new Vector2(29f, 59f) };
+                Vector2[] labelAt = { new Vector2(25.5f, 9f), new Vector2(7.2f, 21f), new Vector2(22.9f, 21f), new Vector2(29f, 21f), new Vector2(9f, 48f), new Vector2(20.5f, 49f), new Vector2(27f, 51f), new Vector2(6f, 58f), new Vector2(22.9f, 60f), new Vector2(29f, 59f) };
                 foreach (var r in rooms)
                 {
                     var a = On(r.x0 * 0.1f, r.z0 * 0.1f);
@@ -98,15 +99,10 @@ namespace PryingEyes
                     HubText(plan, "BancoNome", rect.x, rect.y, rect.width, rect.height, 11, TextAnchor.MiddleCenter, HubInkC, FontStyle.Bold).text = nome;
                     stalls.Add((banco, rect, back));
                 }
-                // la legenda
+                // la legenda: i sigilli in piccolo, con gli stessi segni di quelli sulla pianta
                 var legend = On(12.6f, 1.2f);
                 var circle = CircleSprite();
-                (string, Color)[] keys = { ("in piedi", new Color(0.86f, 0.69f, 0.34f)), ("si può costruire", new Color(1f, 0.86f, 0.42f)), ("servono materiali", new Color(0.52f, 0.40f, 0.24f)), ("prima altre opere", new Color(0.30f, 0.28f, 0.26f)) };
-                for (int i = 0; i < keys.Length; i++)
-                {
-                    Img(plan, "Chiave", new Vector2(legend.x, -(legend.y + i * 19f + 3f)), new Vector2(11f, 11f), keys[i].Item2, circle);
-                    HubText(plan, "ChiaveNome", legend.x + 17f, legend.y + i * 19f - 1f, 130f, 18f, 11, TextAnchor.MiddleLeft, HubDimC, FontStyle.Normal).text = keys[i].Item1;
-                }
+                Legend(plan, legend.x, legend.y, circle);
                 for (int i = 0; i < 6; i++) lines.Add(HubRect(plan, "Filo", 0f, 0f, 1f, 2f, HubBrassC));
                 select = Img(plan, "Scelta", Vector2.zero, new Vector2(SealD + 12f, SealD + 12f), new Color(1f, 0.93f, 0.68f, 0.9f), circle);
                 foreach (var (id, x, z) in Posti)
@@ -166,6 +162,33 @@ namespace PryingEyes
                 dialog.gameObject.SetActive(false);
             }
 
+            /// <summary>I quattro stati di un sigillo, ciascuno disegnato come sulla pianta: la croce, il "!", l'anello che si riempie, il lucchetto.</summary>
+            static void Legend(Transform parent, float x, float y, Sprite circle)
+            {
+                string[] names = { "in piedi", "si può costruire", "servono materiali", "prima altre opere" };
+                Color[] ring = { new Color(0.86f, 0.69f, 0.34f), new Color(1f, 0.86f, 0.42f), new Color(0.34f, 0.26f, 0.16f), new Color(0.36f, 0.33f, 0.30f) };
+                var grey = new Color(0.72f, 0.68f, 0.62f, 0.95f);
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var k = Box(parent, "Chiave", new Vector2(x, -(y + i * 19f)), new Vector2(15f, 15f));
+                    Img(k, "Anello", Vector2.zero, new Vector2(15f, 15f), ring[i], circle);
+                    if (i == 0) { HubRect(k, "Asta", 6.5f, 3f, 2f, 9f, HubBoard); HubRect(k, "Braccio", 4f, 5f, 7f, 2f, HubBoard); }
+                    else if (i == 1) { HubRect(k, "Asta", 6.3f, 3f, 2.4f, 6f, HubBoard); HubRect(k, "Punto", 6.3f, 10.2f, 2.4f, 2.2f, HubBoard); }      // il "!" disegnato: scritto, cosi' piccolo era un "|"
+                    else if (i == 2)
+                    {
+                        var fill = Img(k, "Materiale", Vector2.zero, new Vector2(15f, 15f), new Color(0.80f, 0.60f, 0.28f), circle);
+                        fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Radial360; fill.fillOrigin = (int)Image.Origin360.Top; fill.fillClockwise = true; fill.fillAmount = 0.65f;
+                        Img(k, "Disco", new Vector2(3f, -3f), new Vector2(9f, 9f), HubBoard, circle);
+                    }
+                    else
+                    {
+                        HubRect(k, "Lucchetto", 4.5f, 7f, 6f, 4.5f, grey); HubRect(k, "Arco", 5.5f, 3.5f, 4f, 1.2f, grey);
+                        HubRect(k, "ArcoSinistro", 5.5f, 3.5f, 1.2f, 4f, grey); HubRect(k, "ArcoDestro", 8.3f, 3.5f, 1.2f, 4f, grey);
+                    }
+                    HubText(parent, "ChiaveNome", x + 21f, y + i * 19f - 1.5f, 130f, 18f, 11, TextAnchor.MiddleLeft, HubDimC, FontStyle.Normal).text = names[i];
+                }
+            }
+
             public override void OnShow(HUD h)
             {
                 asking = false;
@@ -200,7 +223,7 @@ namespace PryingEyes
                 askTitle.text = "Costruire " + Article(d.nome) + "?";
                 var parts = new List<string>();
                 foreach (var r in Risorse.Tutte) if (d.costo[r.id] > 0) parts.Add(d.costo[r.id] + " " + r.nome.ToLowerInvariant());
-                askBody.text = "Dal magazzino: " + string.Join(", ", parts) + ".\n\n" + Oro(d.effetto);
+                askBody.text = "Dal magazzino: " + string.Join(", ", parts) + ".\n\n" + Oro(d.Effetto(DesertMode.Active));
                 dialog.gameObject.SetActive(true);
                 dialog.SetAsLastSibling();
                 RefreshAnswers();
@@ -408,7 +431,7 @@ namespace PryingEyes
                 bool followed = Fabbrica.Seguita == selected;
                 title.text = d.nome;
                 state.text = d.luogo.ToUpperInvariant() + "  ·  " + (standing ? Verde("in piedi") : check == WorkTree.Check.Ok ? Oro("si può costruire adesso") : check == WorkTree.Check.Locked ? Rosso("prima servono altre opere") : "servono materiali") + (followed ? "  ·  <color=#4dccd1>il tuo progetto</color>" : "");
-                effect.text = d.effetto;
+                effect.text = d.Effetto(DesertMode.Active);
                 int row = 0;
                 foreach (var r in Risorse.Tutte)
                 {
