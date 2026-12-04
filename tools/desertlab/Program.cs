@@ -34,6 +34,7 @@ static class Program
         int probe = Array.IndexOf(args, "--probe");
         if (probe >= 0) return Probe(args, probe);
         bool quick = Array.IndexOf(args, "--quick") >= 0;
+        if (Array.IndexOf(args, "--ashlar") >= 0) { subject = "ashlar"; Masonry(); Console.WriteLine(ok ? "ALL PASS" : "FAILED"); return ok ? 0 : 1; }
         if (Array.IndexOf(args, "--lift") >= 0) { subject = "island"; IslandLiftSlideChecks(4, 20f); Console.WriteLine(ok ? "ALL PASS" : "FAILED"); return ok ? 0 : 1; }
         int report = Array.IndexOf(args, "--report");
         if (report >= 0 && report + 1 >= args.Length) { Console.Error.WriteLine("--report needs a file name"); return 2; }
@@ -52,6 +53,7 @@ static class Program
         subject = "scatter"; Scatter(quick ? 14 : 30);
         subject = "yards"; Yards(quick ? 10 : 20);
         subject = "hub"; Hub();
+        subject = "ashlar"; Masonry();
         subject = "weather"; Weather();
         subject = "grading"; Grading();
         subject = "traversal"; Grapple();
@@ -2227,6 +2229,107 @@ static class Program
               exitStrays == 0 && exits == 2 ? $"the churchyard's door onto the stairs is as wide as the stairs, glassless, level with the floor and a lintel-less gap at the parapet ({Opening.ParapetTop:F2} m): no soffit, no reveals above the wall" : $"{exitStrays} of {exits} exits are wrong, first: {exitFirst}");
         Check("OPEN_ROOMS_OPEN_ONTO_THE_VOID_UNDER_THE_PARAPET", openVoid > 0 && openTall == 0,
               openTall == 0 ? $"{openVoid} openings of open-air rooms onto the void (the cathedral, buildings, towers) and none is higher than the parapet" : $"{openTall} of {openVoid} are higher than the parapet, first: {openFirst}");
+    }
+
+    /// <summary>The stone-by-stone masonry of the cathedral (Rules/Desert/Ashlar.cs) on a west front: a wall under a gable, with the pointed portal and an oculus in it and a corner at either end. The stones cover the
+    /// wall and nothing else, none covers another, none straddles a climbing course, the joints of one course fall away from those of the course below, the corner stones alternate and the wall is laid the same way twice.</summary>
+    static void Masonry()
+    {
+        const float hw = 1.6f, spring = 2.52f, rise = 2.08f, eyeY = 9.4f, eyeR = 0.55f;
+        float Ring(float u) => (float)Math.Sqrt(Math.Max(0f, eyeR * eyeR - (u - 6f) * (u - 6f)));
+        Ashlar.Face Front(int seed, bool primary)
+        {
+            var f = new Ashlar.Face { u0 = 0f, u1 = 12f, bottom = u => 0f, top = u => 8.7f + 2.7f * Math.Max(0f, 1f - Math.Abs(u - 6f) / 6f), breaks = new[] { 6f }, seed = seed, primary = primary, quoinStart = true, quoinEnd = true };
+            f.holes.Add(new Ashlar.Hole { u0 = 6f - hw, u1 = 6f + hw, lo = u => 0f, hi = u => Ashlar.ArchHead(u - 6f, hw, spring, rise) });
+            f.holes.Add(new Ashlar.Hole { u0 = 6f - eyeR, u1 = 6f + eyeR, lo = u => eyeY - Ring(u), hi = u => eyeY + Ring(u) });
+            return f;
+        }
+        int Covering(List<Ashlar.Stone> list, float u, float y)
+        {
+            int n = 0;
+            foreach (var s in list)
+                for (int i = 0; i + 1 < s.columns.Count; i++)
+                {
+                    var a = s.columns[i]; var b = s.columns[i + 1];
+                    if (u < a.u || u >= b.u) continue;
+                    float t = (u - a.u) / (b.u - a.u);
+                    if (y > a.lo + (b.lo - a.lo) * t + 0.001f && y < a.hi + (b.hi - a.hi) * t - 0.001f) { n++; break; }
+                }
+            return n;
+        }
+
+        var wall = Front(7, true);
+        var stones = new List<Ashlar.Stone>();
+        Ashlar.Lay(wall, 1717, stones);
+        int inside = 0, covered = 0, twice = 0, inHole = 0, above = 0;
+        for (float u = 0.013f; u < 12f; u += 0.037f)
+            for (float y = 0.011f; y < 11.45f; y += 0.031f)
+            {
+                int n = Covering(stones, u, y);
+                if (n > 1) twice++;
+                bool near = false, deep = false;
+                foreach (var h in wall.holes)
+                {
+                    float c = Math.Max(h.u0, Math.Min(h.u1, u));
+                    if (u > h.u0 - 0.02f && u < h.u1 + 0.02f && y > h.lo(c) - 0.02f && y < h.hi(c) + 0.02f) near = true;
+                    if (u > h.u0 + 0.02f && u < h.u1 - 0.02f && y > h.lo(u) + 0.02f && y < h.hi(u) - 0.02f) deep = true;
+                }
+                if (deep && n > 0) inHole++;
+                if (y > wall.top(u) + 0.01f && n > 0) above++;
+                if (!near && y < wall.top(u) - 0.03f) { inside++; if (n > 0) covered++; }
+            }
+        Check("ASHLAR_COVERS_THE_WALL_AND_ONLY_THE_WALL", stones.Count > 300 && covered > inside * 0.99 && twice == 0 && inHole == 0 && above == 0,
+              $"{stones.Count} stones cover {100f * covered / Math.Max(1, inside):F2}% of the wall; {twice} points under two stones, {inHole} in the portal or the oculus, {above} over the gable");
+
+        int straddle = 0;
+        foreach (var s in stones)
+            foreach (var c in s.columns)
+            {
+                float k = (float)Math.Floor(c.lo / Ashlar.Course + 0.01f) + 1f;
+                if (c.hi > k * Ashlar.Course + 0.003f) straddle++;
+            }
+        Check("ASHLAR_HAS_A_JOINT_ON_EVERY_CLIMBING_COURSE", straddle == 0, straddle == 0 ? $"no stone straddles a multiple of {Ashlar.Course} m" : $"{straddle} columns of stones straddle one");
+
+        var joints = new SortedDictionary<int, List<float>>();
+        foreach (var s in stones)
+        {
+            if (s.U1 > 11.9f) continue;
+            if (wall.holes.Any(h => Math.Abs(s.U1 - h.u0) < 0.03f || Math.Abs(s.U1 - h.u1) < 0.03f)) continue;
+            if (!joints.TryGetValue(s.course, out var l)) joints[s.course] = l = new List<float>();
+            l.Add(s.U1);
+        }
+        int counted = 0, stacked = 0;
+        foreach (var kv in joints)
+            if (joints.TryGetValue(kv.Key - 1, out var under))
+                foreach (var u in kv.Value) { counted++; if (under.Any(v => Math.Abs(u - v) < 0.07f)) stacked++; }
+        Check("ASHLAR_JOINTS_ARE_STAGGERED", counted > 100 && stacked < counted * 0.08f, $"{stacked} of {counted} vertical joints sit over one of the course below");
+
+        var other = new List<Ashlar.Stone>();
+        Ashlar.Lay(Front(7, false), 1717, other);
+        int courses = 0, wrong = 0;
+        foreach (var list in new[] { stones, other })
+        {
+            bool primary = ReferenceEquals(list, stones);
+            // the courses above the corners belong to the gable alone
+            foreach (var g in list.GroupBy(s => s.course).Where(g => g.Min(s => s.columns.Min(c => c.lo)) < 8.65f))
+            {
+                var first = g.OrderBy(s => s.U0).First();
+                bool longHere = (g.Key % 2 == 0) == primary;
+                courses++;
+                if (longHere ? !(first.arrisStart && Math.Abs(first.U0 + Ashlar.QuoinDepth) < 0.002f) : !(!first.arrisStart && first.gapStart == 0f && Math.Abs(first.U0) < 0.002f)) wrong++;
+            }
+        }
+        Check("ASHLAR_CORNER_STONES_ALTERNATE", courses > 40 && wrong == 0, $"{wrong} of {courses} courses have the wrong corner stone on one of the two faces");
+
+        string Print(List<Ashlar.Stone> list) => string.Join(";", list.Select(s => string.Join(",", s.columns.Select(c => $"{c.u:F3}/{c.lo:F3}/{c.hi:F3}")) + $":{s.tone}:{s.depth:F4}"));
+        var again = new List<Ashlar.Stone>(); Ashlar.Lay(Front(7, true), 1717, again);
+        var elsewhere = new List<Ashlar.Stone>(); Ashlar.Lay(Front(8, true), 1717, elsewhere);
+        Check("ASHLAR_IS_REPEATABLE", Print(again) == Print(stones) && Print(elsewhere) != Print(stones), "the same wall is laid the same way twice, another wall differently");
+
+        float x, y2;
+        Ashlar.ArchPoint(hw, spring, rise, 0.4f, Ashlar.ArchAngle(hw, rise, 0.4f), 1, out x, out y2);
+        Check("ASHLAR_ARCH_TWIN_MEETS_ON_THE_AXIS", Math.Abs(x) < 0.001f && Math.Abs(y2 - Ashlar.ArchHead(0f, hw, spring, rise, 0.4f)) < 0.001f
+              && Math.Abs(Ashlar.ArchHead(0f, hw, spring, rise) - (spring + rise)) < 0.001f, $"the grown arch meets itself at {x:F4}, {y2:F3} m");
     }
 
     // ------------------------------------------------------------------ the sand by the walls

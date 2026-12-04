@@ -12,6 +12,8 @@ namespace PryingEyes.Proc
         public Material wall, trim, plinth, roofFlat, roofPitch, parapet, shutter, glass, glassLit, metal, rubble;
         public bool shutters, pilasters, buttresses, blind;
         public float plinthH = 0.55f;
+        /// <summary>Only the cathedral's: the stone cut block by block, one material per tone (Ashlar.Tones); 'wall' is then the mortar between them.</summary>
+        public Material[] stones;
     }
 
     public static class FacadeKit
@@ -134,6 +136,78 @@ namespace PryingEyes.Proc
             return st;
         }
 
+        static FacadeStyle cathedral;
+        /// <summary>The tones of the cathedral's stone (Ashlar: wall, pale, honey, grey, weathered): a pale limestone, cooler than the sun that lights it. The kit's stone times the old gain of the desert
+        /// churches (2.05, warm) reached the screen as a saturated yellow, like a toy castle.</summary>
+        static readonly Color[] Limestone =
+        {
+            new Color(1.50f, 1.53f, 1.62f), new Color(1.68f, 1.74f, 1.88f), new Color(1.62f, 1.55f, 1.52f), new Color(1.32f, 1.40f, 1.56f), new Color(1.12f, 1.15f, 1.24f),
+        };
+
+        /// <summary>The stone of the desert cathedral, which is built block by block (FloorBuilder.Masonry): five tones of dressed limestone, the lime mortar behind them, the pale stone of the
+        /// mouldings, grey slate for the spires, lead for the flat roofs and leaded glass.</summary>
+        public static FacadeStyle Cathedral()
+        {
+            if (cathedral != null) return cathedral;
+            var st = new FacadeStyle { name = "cattedrale" };
+            st.stones = new Material[Deserto.Ashlar.Tones];
+            for (int i = 0; i < st.stones.Length; i++) st.stones[i] = Tinted("cornice_pietra", Limestone[i], "concio" + i);
+            // the mortar: the plaster of the kit lifted to lime; its name keeps "pietra" so that shots and steps on it sound like stone (Surfaces)
+            st.wall = Tinted("mur_intonaco", new Color(1.62f, 1.56f, 1.46f), "malta");
+            st.wall.name = "pietra_malta_cattedrale";
+            st.trim = Tinted("cornice_pietra", new Color(1.70f, 1.74f, 1.86f), "cattedrale");
+            st.parapet = st.trim;
+            st.plinth = Tinted("cornice_pietra", new Color(1.20f, 1.22f, 1.30f), "zoccolo_cattedrale");
+            st.rubble = st.stones[4];
+            st.roofPitch = Slate(new Color(0.27f, 0.30f, 0.34f), 1);
+            st.roofFlat = LeadRoof();
+            st.shutter = Shutter(3);
+            st.glass = LeadedGlass();
+            st.glassLit = LitGlass();
+            st.metal = Plain("metallo_pietra_cattedrale", new Color(0.12f, 0.11f, 0.10f), 0.42f, 0.75f);
+            st.shutters = false; st.pilasters = false; st.buttresses = true; st.blind = true;
+            st.plinthH = 0.8f;
+            return cathedral = st;
+        }
+
+        /// <summary>The sheets of lead of the cathedral's flat roofs and vaults: grey-blue, patched, streaked by the water and whitened by the oxide.</summary>
+        static Material LeadRoof()
+        {
+            var tex = Gen(256, (u, v) =>
+            {
+                int col = Mathf.FloorToInt(u * 3f), row = Mathf.FloorToInt(v * 2f + col * 0.37f);
+                float sheet = 0.88f + 0.22f * Hash(col, row, 71);
+                float patch = Mathf.PerlinNoise(u * 7f + 3f, v * 7f + 1f);
+                float streak = Mathf.PerlinNoise(u * 46f, v * 3.5f + 5f);
+                float oxide = Mathf.Clamp01((Mathf.PerlinNoise(u * 4f + 9f, v * 4f + 2f) - 0.55f) * 3f);
+                float g = 0.42f * sheet * (0.86f + 0.24f * patch) * (0.90f + 0.18f * streak);
+                var lead = new Color(g * 0.93f, g * 0.97f, g * 1.04f, 1f);
+                return Color.Lerp(lead, new Color(0.60f, 0.62f, 0.60f, 1f), oxide * 0.5f);
+            });
+            var m = Textured("PiomboCattedrale", tex, Color.white, 0.36f);
+            m.SetFloat("_Metallic", 0.35f);
+            return m;
+        }
+
+        /// <summary>Diamond panes in their lead cames: dark, with a faint tint that changes from pane to pane (the windows of the cathedral that are not stained glass, and the blind ones).</summary>
+        static Material LeadedGlass()
+        {
+            var tex = Gen(128, (u, v) =>
+            {
+                float a = (u * 8f + v * 8f) % 1f, b = (u * 8f - v * 8f + 8f) % 1f;
+                bool came = a < 0.085f || b < 0.085f;
+                if (came) return new Color(0.16f, 0.15f, 0.14f, 1f);
+                float h = Hash(Mathf.FloorToInt(u * 8f + v * 8f), Mathf.FloorToInt(u * 8f - v * 8f + 8f), 53);
+                var cold = new Color(0.07f, 0.09f, 0.11f, 1f); var warm = new Color(0.12f, 0.09f, 0.06f, 1f);
+                var c = Color.Lerp(cold, warm, h * h);
+                return c * (0.8f + 0.45f * Hash(Mathf.FloorToInt(u * 8f + v * 8f), Mathf.FloorToInt(u * 8f - v * 8f + 8f), 59));
+            });
+            var m = Textured("VetroPiombato", tex, Color.white, 0.86f);
+            m.SetFloat("_Metallic", 0.05f);
+            m.mainTextureScale = new Vector2(0.9f, 0.9f);
+            return m;
+        }
+
         static Material sandMat;
 
         /// <summary>La sabbia accumulata contro i muri (FloorBuilder.Drift): lo shader della sabbia del terreno (stessi colori, stesse increspature, stessa ombra delle nuvole), con la tinta della regione
@@ -160,6 +234,7 @@ namespace PryingEyes.Proc
         public static void Clear()
         {
             cache.Clear();
+            cathedral = null;
             litGlass = null;
             foreach (var o in owned) if (o != null) Object.Destroy(o);
             owned.Clear();

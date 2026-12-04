@@ -31,10 +31,18 @@ namespace PryingEyes.Deserto
             var rig = new Rig
             {
                 root = parent, body = pr.body, steer = pr.steer, steerRest = pr.steerRest, frontPivot = pr.frontPivot, rearPivot = pr.rearPivot,
-                tailMat = pr.tailMat, lensMat = pr.lensMat, eye = def.eye,
+                tailMat = pr.tailMat, lensMat = Lens(), eye = def.eye,
             };
+            // the headlamps of the desert are glass that DesertBike lights (the track keeps its own lamps, always a little lit)
+            foreach (var r in holder.GetComponentsInChildren<Renderer>(true))
+            {
+                var ms = r.sharedMaterials; bool swapped = false;
+                for (int i = 0; i < ms.Length; i++) if (ms[i] == pr.lensMat) { ms[i] = rig.lensMat; swapped = true; }
+                if (swapped) r.sharedMaterials = ms;
+            }
+            Object.Destroy(pr.lensMat);
             foreach (var r in pr.screenParts) if (r != null) rig.screens.Add(r);
-            foreach (var m in new[] { pr.paint, pr.paint2, pr.plate, pr.suit, pr.suit2, pr.helmet, pr.tailMat, pr.lensMat }) if (m != null) rig.ownedMats.Add(m);
+            foreach (var m in new[] { pr.paint, pr.paint2, pr.plate, pr.suit, pr.suit2, pr.helmet, pr.tailMat, rig.lensMat }) if (m != null) rig.ownedMats.Add(m);
             rig.ownedMats.AddRange(pr.extraMats);
 
             // le braccia in prima persona: i guanti seguono lo sterzo, gli avambracci vanno dal gomito (fermo nel corpo, sotto il bordo dello schermo) al pugno (Rig.PoseArms)

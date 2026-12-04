@@ -279,17 +279,25 @@ namespace PryingEyes.Proc
             if (!volte)
             {
                 // senza tetto: il coronamento spezzato dei muri, macerie della volta caduta, l'impalcatura in mezzo
-                foreach (var (a, b, alongX, line) in new[] { (c.ix0, c.ix1, true, c.iz0), (c.ix0, c.ix1, true, c.iz1), (c.iz0, c.iz1, false, c.ix0), (c.iz0, c.iz1, false, c.ix1) })
+                // nel deserto la cattedrale e' fatta di conci veri: il coronamento e' di pietre sciolte e non di cubi lisci (FloorBuilder.Gothic.cs); i pezzi e le altezze restano quelli
+                var crest = Deserto.DesertMode.Active && !FloorBuilder.LegacyWalls ? new MeshBuilder() : null;
+                foreach (var (a, b, alongX, line, into) in new[] { (c.ix0, c.ix1, true, c.iz0, Vector3.forward), (c.ix0, c.ix1, true, c.iz1, Vector3.back), (c.iz0, c.iz1, false, c.ix0, Vector3.right), (c.iz0, c.iz1, false, c.ix1, Vector3.left) })
                 {
                     int n = Mathf.CeilToInt((b - a) / 1.5f);
                     for (int i = 0; i < n; i++)
                     {
                         float s0 = a + (b - a) * i / n, s1 = a + (b - a) * (i + 1) / n, h = c.rng.Range(0.1f, 0.55f);
+                        if (crest != null)
+                        {
+                            FloorBuilder.CathedralCrestPiece(crest, alongX ? new Vector3(s0, 0f, line) : new Vector3(line, 0f, s0), alongX ? Vector3.right : Vector3.forward, into, s1 - s0, c.r.wallH, h);
+                            continue;
+                        }
                         Vector3 p = alongX ? new Vector3((s0 + s1) * 0.5f, c.r.wallH + h * 0.5f, line) : new Vector3(line, c.r.wallH + h * 0.5f, (s0 + s1) * 0.5f);
                         Vector3 s = alongX ? new Vector3(s1 - s0 + 0.02f, h, 0.62f) : new Vector3(0.62f, h, s1 - s0 + 0.02f);
                         ShrineKit.Prim(c.props, PrimitiveType.Cube, "Coronamento", ShrineKit.Stone, p, s);
                     }
                 }
+                if (crest != null) FloorBuilder.CathedralCrest(c.props, crest);
                 HubRubble(c, new Vector3(c.Center.x - 3f, 0f, c.Center.z + 6f), 2.2f, 10);
                 HubRubble(c, new Vector3(c.Center.x + 3.4f, 0f, c.Center.z - 5f), 1.8f, 8);
                 HubSite(c, "volte", c.Center + new Vector3(0f, 0f, -2f), Vector3.back, 3.2f);

@@ -197,7 +197,7 @@ namespace PryingEyes.Proc
             {
                 var r = plan.rooms[ri];
                 if (r.Open || r.IsLift) continue;
-                var st = FacadeKit.For(plan.theme, r.church, palette);
+                var st = cathedralStone && plan.hub ? FacadeKit.Cathedral() : FacadeKit.For(plan.theme, r.church, palette);
                 bool roofed = roofs && HasRoof(r);
                 bool crumble = r.crumble && r.ruined;
                 foreach (var s in Sides)
@@ -220,6 +220,7 @@ namespace PryingEyes.Proc
                     if (roofPhysics != null) AddRoof(plan, r, y0, st, crown, false, roofPhysics, turrets);
                 }
             }
+            if (cathedralStone && plan.hub) CathedralSagrato(plan, dress);
         }
 
         static void ExteriorRun(Plan plan, Room r, Side s, Seg seg, in Run w, FacadeStyle st, bool roofed, bool crown, bool crumble, bool farSkin, bool detail,
@@ -260,6 +261,7 @@ namespace PryingEyes.Proc
                 }
             }
             if (!detail && !roofed) return;
+            if (st.stones != null) { CathedralRun(plan, r, s, seg, w, st, roofed, crumble, dress); return; }        // the cathedral of the desert: FloorBuilder.Gothic.cs
 
             // lo zoccolo (non davanti alle porte) e la cornice
             if (detail)
@@ -475,6 +477,12 @@ namespace PryingEyes.Proc
                 dress.WallFace(st.wall, w.o, w.u, w.n, w.len, yMin, w.top, holes, w.sa, w.breaks, low, lowBreaks);
                 foreach (var h in holes) Flat(dress, st.glass, w, h.c - h.hw, h.c + h.hw, h.o.sill, Mathf.Min(h.o.top, w.top(h.c)), -0.06f);
             }
+            if (st.stones != null)
+            {
+                // the cathedral of the desert: courses, windows, strips and cornice on that mortar (the churchyard's own front draws its cornices: CathedralSagrato)
+                if (!faceDrawnByNeighbour) CathedralStep(plan, r, s, seg, w, st, holes, low, lowBreaks, yMin, dress);
+                return;
+            }
             if (detail && w.breaks == null && Mathf.Abs(w.top(0f) - w.top(w.len)) < 0.01f && HasRoof(r))
                 Blk(dress, st.trim, w, -0.12f, w.len + 0.12f, w.top(0f) - 0.26f, w.top(0f) + 0.05f, 0f, 0.22f, false);
         }
@@ -483,6 +491,7 @@ namespace PryingEyes.Proc
         static void AddRoof(Plan plan, Room r, float y0, FacadeStyle st, bool crown, bool detail, MeshBuilder mb, bool turrets = false)
         {
             float x0 = M(r.x0), x1 = M(r.x1), z0 = M(r.z0), z1 = M(r.z1);
+            if (st.stones != null) { CathedralRoof(r, y0, st, detail, mb); return; }
             if (r.kind == RoomKind.Campanile) { Spire(mb, st, r, y0, detail); return; }
             switch (r.ceil)
             {

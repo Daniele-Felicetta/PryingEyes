@@ -15,6 +15,8 @@ Fifth request, 2 December 2026: go on with improvements, bug fixes and refactori
 
 Sixth request, 3 December 2026: make the island better, it looks very fake; and the bikes are parked one in front of the other. What that round found and changed is in [the sixth round](#the-sixth-round-3-december-2026).
 
+On 4 December 2026 what still looked made up in the photographs was taken up: the front of the cathedral, the headlights of the bikes and the inside of the hangar; see [the front, the headlights and the hangar](#the-front-the-headlights-and-the-hangar-4-december-2026).
+
 This page says how it plays, what is decided, the code and how to check it. Everything the requests did not say (how many men, what they cost, how fast the island goes, what the island looks like,
 what happens to the garage and to the dungeons, how the lift and the slide work) was left to the developer: the list of decisions is below, so that each one can be changed.
 
@@ -124,6 +126,10 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 
 ## What it looks like
 
+- **The cathedral is dressed stone** (4 December; before, its walls were flat blocks with a photograph on them, its turrets square boxes under smooth pyramids, its merlons all alike and the eye over the portal a flat drawing). Every face is laid stone by stone in courses of limestone 54 cm high (the courses a climber holds on to), in five tones, with mortar in the joints and long and short corner stones
+  that alternate; a moulded plinth at the foot. The windows have dressed jambs, voussoirs under a hood mould, a sill and, the wide ones, stone tracery; the buttresses step back in two stages with a weathered set-off and a little gable; between them blind lancets of dark leaded glass; on top a cornice on corbels and a parapet, the coping of a gable with a pinnacle, or, where a wall is ruined, loose stones of different heights.
+  The vaults are covered in lead with its rolls every 62 cm and the tower has an eight-sided spire of slate between four pinnacles. **The churchyard** wall is coursed inside and out, with a pointed coping, gabled merlons of different sizes (a few broken) and piers; at its corners stand square turrets of masonry with blind lancets, a corbelled cornice, a parapet, four pinnacles and a slate spire.
+  **The front** rises over the lower roofs with blind lancets and little arcades on colonnettes, string courses and corbels, buttresses in three stages beside the portal; **the portal** has four orders of stones stepping out round the arch, two colonnettes on each side, and a steep gable with crockets, a finial and two pinnacled piers, in whose face the **great eye** is carved in high relief: a stepped almond frame, a swelling ball, a grooved iris of verdigris in a ring of bronze round a hollow pupil, heavy lids and five bronze rays. The piers and the jambs of the portal are solid.
 - **The rock** is built from the seed of the world (`DesertIslandGen`): a flat deck with the outline of a rounded rectangle (115 x 138 m), a broken lip under its edge and an underside like **a mountain turned upside down**: thin near the edge, with a few great masses
   hanging from it down to a tip 46 m under the deck, broken into the ledges of its layers and hung with spurs and teeth. It is the same mesh that is seen and walked on; its normals are smooth where the rock bends and sharp where it breaks (over 30 degrees).
   Its colour is baked in the vertices (sandstone under the lip, terracotta in the middle, a dark grey-brown towards the tip, thick layers with thin ones inside, olive moss under the edge of the deck) with the hollows shaded darker, since the light under it comes
@@ -150,7 +156,8 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
   Every point of a rope is as wide as the eye that is nearest to that point can still make out (0.32% of the distance, about three pixels, never under 5 cm and never over 1.1 m): a rope of 5 cm beside the rider and half a metre across 150 m below, both a thread to the eye.
   The men's twelve are old dark hemp, finer than that far away (nobody has to find them), and hang in a belly of up to 7.5 m, each a little differently, breathing with the pull: straight and light, they were lines drawn with a ruler on the sky.
 - **On the rope** the winch of the harness (the grapple's, smaller) is clamped on it at the belt with a thin strap, out of the way until one looks down; taken from afar with the grapple's key, the strap is the cable that pulls the rider over.
-- **The hangar** is a roof of old corrugated tin (its ridges seen from below too) on rafters and purlins over rusty posts, high at the open front and falling to the back, on the old flagstones, with the bays marked by iron strips let into them and a name board hung over the nose of each bike (on posts at the height of the eye they were a fence in front of the bikes; the posts of the roof stand between the bays, never in front of a nose); its lamps are lit at night. **The recall bell** is a big brass counter bell on a stone post, with RICHIAMA I MEZZI on two faces. **The runway** is earth trodden hard, 7.2 m wide, marked with whitewashed stones down both sides and across its north end, with a windsock.
+- **The headlights of the bikes** (4 December; before, white ovals even parked at noon) are glass over a reflector (`Resources/Shaders/Headlight.shader`): the glass shows the sky and the sand, more towards its edge, the concave reflector behind it shows them upside down and darker, with the fine flutes of an old lamp, and the lamp itself is lit only when the bike is ridden at night or under a roof. The lens of the home bike is a shallow dome. The bikes of the track mode and the window of the store keep the lamps they had.
+- **The hangar** is a roof of old corrugated tin (its ridges seen from below too, with a strip of yellowed translucent sheet in every span that lets the day in: it glows and lights what is under it as much as the sun outside, less in a storm of sand, not at all at night) on rafters and purlins over rusty posts, high at the open front and falling to the back, on the old flagstones, with the bays marked by iron strips let into them and a name board hung over the nose of each bike (on posts at the height of the eye they were a fence in front of the bikes; the posts of the roof stand between the bays, never in front of a nose); its lamps are lit at night. **The recall bell** is a big brass counter bell on a stone post, with RICHIAMA I MEZZI on two faces. **The runway** is earth trodden hard, 7.2 m wide, marked with whitewashed stones down both sides and across its north end, with a windsock.
 - **The lift** is a platform of old planks held by iron straps, with rails and faded hazard kick plates, hanging from four cables from a gantry with a trolley, a lantern and a red light that can be seen from the sand; the iron of it is rusted (the matter `IslandMesh.Rust` of `DesertProp.shader`: patches of rust and streaks of it running down). At each end of the deck, on the south rail, a console with a lever and the word ASCENSORE. The apron it docks at is old paving, and whitewashed stones mark the lane that leads to it from the runway. At night lamps light the deck and the head of the lane.
 - **The slide** is a deck of rusted iron with a worn dashed centre line, a hazard line along each wall and hazard stripes on the wall tops, lamps every 6 m, girders and cross-beams under it; at its mouth an arch of stone with the name SCIVOLO on both faces and two lamps, and a striped barrier arm; while it comes out or goes back a bar with two red lamps runs ahead of the pieces, with the sound of its winches.
 - The photographs of the phases (`-desertonly isola -desertshots`, and the same with `corda`, `hangar`, `ascensore` and `scivolo`, in `hotel_build/deserto/`) are the way to look at it: the jetty and the rope, the island from far by day and at sunset, from under it, the rope seen from its foot by day and at night,
@@ -175,6 +182,9 @@ All of it is made by code, like the other sounds of the game (`SoundIsola.cs`); 
 | `Scripts/Deserto/DesertIslandBody.Scenery.cs`, `Resources/Shaders/IslandGround.shader`, `IslandSandFall.shader`, `IslandShadow.hlsl` | The things on the deck (merged by squares), the loose rocks, the falling sand and the far shadow of the island; the shader of the ground reads the map. |
 | `Rules/Desert/DesertIsland.cs`, `DesertIslandGen.cs` | The pure rules, checked by `tools/desertlab`: the numbers above, the path (and the braking when the lift or the slide holds the island), the cost, the places of the ropes and of the men, the rope (length, sway, the speed of the ride: `LineSpeed`, the grapple's reel, `GrappleReel.cs`), what the island carries and where it is a sanctuary; the shape of the rock (the deck, the lip and the long tapering body) as plain arrays. |
 | `Rules/Desert/DesertIslandYard.cs` | The hangar (bays and roof), the runway, and the rule that stops a bike at the edge (`LimitAtEdge`: it can still stop before the margin, with the open places of the lift and the slide left out). |
+| `Rules/Desert/Ashlar.cs` | The dressed stone of the cathedral as numbers: the courses and blocks of a face of any shape, round the holes of its openings, with the corner stones; checked by `tools/desertlab`. |
+| `Scripts/Proc/FloorBuilder.Masonry.cs`, `FloorBuilder.Gothic.cs`, `FacadeKit.cs` (`Cathedral`) | The cathedral of the desert: the stones as meshes and the mouldings, then the walls, the roofs, the churchyard, the front, the portal, the eye, the turrets and the crown of the wall. |
+| `Resources/Shaders/Headlight.shader` | The glass of the headlights of the bikes of the desert. |
 | `Rules/Desert/DesertLift.cs` | The lift as numbers: the dock and the rail, the deck (what a bike may do on it: `LimitOnDeck`), the ride (`Advance`: gentle, at most 11 m/s and 2.4 m/s2, stopping on the mark), and where it can land and how long the ramp is (`Ground`). |
 | `Rules/Desert/DesertSlide.cs` | The slide as numbers: the shape (`Drop`: apron, crest, straight), the choice of a direction and a length from the ground (`Choose`, `Try`), the cross-sections (`Sections`), the funnel and the speed limit (`LimitAlong`). |
 | `Scripts/Deserto/DesertIslandBody.cs` | The root that moves (a kinematic body with the colliders of the rock, the jetty and, once docked, the whole cathedral), the carrying of every player on it, docking the cathedral, hiring, the edge of the plateau for a bike (`RideEdgeLimited`). |
@@ -400,6 +410,31 @@ On the build of the branch, seed 1000:
 | Split screen on one PC, two players in the desert (without graphics) | `run_split.ps1 -Players 2 -Desert` | 79 of 79 |
 | The three men made in Blender and imported into the game | `modelli/personaggi/`, `SurvivorImport.RunAndShot` | three prefabs, about 38,000 to 40,000 triangles each |
 
+### The front, the headlights and the hangar (4 December 2026)
+
+Asked: what still looked like a toy in the photographs of the island, seen from where a player stands. What made it read that way, and what was done:
+
+- **The front of the cathedral was flat blocks with a photograph on them**, with square towers under smooth pyramids, merlons all alike and a great eye drawn flat over the portal. It is built stone by stone now ([what it looks like](#what-it-looks-like)). The walls a player walks on and climbs are the ones the plan builds, as before; the new piers and the jambs of the portal have colliders of their own.
+- **The headlights of the bikes were white ovals**: the lens glowed even when a bike was parked at noon. It is glass over a reflector, dark until the bike is ridden in the dark.
+- **Under the roof of the hangar it was too dark to see the bikes**: the roof has no collider, so under it the eye keeps the exposure of the day, and the shade of the tin was a black cave. A strip of translucent sheet in every span lets the day in, with the light that comes down from it, and the tin seen from below is lighter.
+- **A triangle of wall was missing to the right of the portal**, found when the sky showed through the joints of the new stones: a rounding error in the profile of the walls of the open rooms (`FloorBuilder.OpenTop`) gave the slice of wall before a step the height of the next one, so its top ran down in a diagonal and one saw into the tower. It is closed.
+  At the corners of the buttresses and piers the sky also showed, a pixel at a time, through the joints: the mortar behind the corner stones is closed on all its sides now, and almost flush with their faces.
+
+**What changes outside the island**: the same dressed cathedral stands on the sand with `-noisola` and in co-op over the network (its plinth and stairs in the same limestone). The closed triangle of wall is in the cathedral of the normal game too, whose churchyard had the same hole (the same profile builds the walls of the open terraces of the Guardaroba floors). The towers, the houses and the other places of the desert, the facades of the normal game and the lamps of the track mode are as they were.
+
+On the build of the branch, seed 1000:
+
+| What | How | Result |
+| --- | --- | --- |
+| The photographs from the player's places, looked at: the front, the hangar and the headlights compared with the ones taken before the change | `-desertonly vedute -desertshots` | 11 of 11 |
+| The island, with the graphics card | `-desertonly isola -desertshots` | 112 of 112 |
+| The hangar | `-desertonly hangar` | 42 of 42 |
+| What a frame costs from the player's places, 1920x1080 on the developer's PC: 5.4 to 10.2 ms (the limit is 33) | `-desertonly isolacosti` | 20 of 20 |
+| Everything written before the island, with the new cathedral on the sand | `-desertotest -noisola` | 172 of 172 |
+| The mantle in the desert (the cathedral on the sand) | `desertmantletest` | 23 of 23 |
+| The cathedral of the normal game, and the photograph of its churchyard: where the older photographs have the slanted top of the wall there is a step | `-cattedraletest -cattedraleshots -nowaves` | 72 of 72 |
+| The rules, no Unity: 239 checks, six new ones for the courses of stone | `python tools/studio.py test desert` | all pass |
+
 ### Not verified
 
 - **The men in motion.** Their walk, their heaves on the call, their rest, gestures and waves were checked by the test with numbers and in stills; nobody has watched them move on a monitor, and nobody has judged by hand whether the tempo of the crew feels alive.
@@ -414,8 +449,10 @@ On the build of the branch, seed 1000:
 - **Co-op over the network** has no island (it keeps the cathedral on the sand), and so does `-noisola`: see the decisions above.
 - **The wiki** (`wiki/`, opened from the menu) still describes the cathedral standing on the sand, with the bike at the foot of its stair: it was not updated.
 - **The flagstones' new cracks** are also on the floors of the cathedral and of the hotel in the other modes, which were not photographed there. Co-op was not run again in the sixth round (it has no island, and in the bike's and the garage's code only the sizes of the boxes of the bays and a comment changed).
-- **What still looks made up**, seen in the photographs and left as it was: the front of the cathedral, the white ovals of the bikes' headlights, the dim inside of the hangar, the lines painted on the slide, the smooth trunks of the dead trees; and from straight below the outline of the island is still the rounded rectangle of its deck, which the
-  buildings and the runway need.
+- **What still looks made up**, seen in the photographs and left as it was: the well on the churchyard before the portal (plain dark blocks with a bare frame and a black ball over them), the lines painted on the slide, the smooth trunks of the dead trees; and from straight below the outline of the island is still the rounded
+  rectangle of its deck, which the buildings and the runway need.
+- **The dressed stone, the headlights and the light of the hangar** (4 December) were looked at only in stills, from the player's places: nobody climbed the new front by hand (its courses are the ones the climber holds on to, and the walls of the plan did not change), the glass of the headlights was not seen sliding past the eye,
+  and co-op over the network, where the new cathedral stands on the sand, was not run.
 - The photographs (the rope, the hangar and the runway on 30 November; the board, the lift and the slide on 1 December; the views of the fourth round on 2 December) were looked at as stills: the sway of the rope, the dust motes over the deck, the cables of the lift, the chute coming out, the men hauling and the lanterns
   under the rock were not watched in motion.
 - **The plane's way back** was flown by the test only on the last stretch (put in the air south of the runway, pointing at it): flying the whole way round and lining up by hand was not tried.
