@@ -77,10 +77,23 @@ static partial class Program
 
         Check("CATALOG_POINTS_TO_COINS", Listino.OboliDaPunti(3000, 10) == 300 && Listino.OboliDaPunti(3000, 6) == 500 && Listino.OboliDaPunti(-5, 10) == 0 && Listino.OboliDaPunti(100, 0) == 0,
             $"{Listino.OboliDaPunti(3000, 10)} / {Listino.OboliDaPunti(3000, 6)}", "300 at 1/10, 500 at 1/6, nothing for nothing");
+        Check("CATALOG_EXPEDITION_COUNTS_AFTER_A_WAVE", !Listino.SpedizioneConta(false, false) && Listino.SpedizioneConta(false, true) && Listino.SpedizioneConta(true, false),
+            $"{Listino.SpedizioneConta(false, false)} / {Listino.SpedizioneConta(false, true)} / {Listino.SpedizioneConta(true, false)}", "from the cathedral only after a wave, with direct loot always");
+        int fromCathedral = Listino.ElemosinaMancano(Listino.Elemosina, 750, false), short380 = Listino.ElemosinaMancano(120, 750, false);
+        int startOnly = Listino.ElemosinaMancano(750, 750, true), oneShort = Listino.ElemosinaMancano(750 + Listino.Elemosina - 1, 750, true), enough = Listino.ElemosinaMancano(750 + Listino.Elemosina, 750, true);
+        Check("CATALOG_ALMS_LEAVE_THE_STARTING_POINTS", fromCathedral == 0 && short380 == 380 && startOnly == Listino.Elemosina && oneShort == 1 && enough == 0,
+            $"{fromCathedral} {short380} {startOnly} {oneShort} {enough}", "0, 380, 500, 1, 0: with direct loot (the desert) the starting points never go in the box");
         Check("CATALOG_DEATH_POLICY", Risorse.Tenuta(Risorse.Ossa, false) == 0.5 && Risorse.Tenuta(Risorse.Brace, false) == 0 && Risorse.Tenuta(Risorse.Ossa, true) == 1 &&
             Risorse.Tenuta(Risorse.Cuori, true) == 0.5, "commons 1/2, rares 0 (ossuary 1 and 1/2)", "the documented policy");
         var three = Benedizioni.TreA(new Random(5).NextDouble);
         Check("CATALOG_BLESSINGS", three.Distinct().Count() == 3 && three.All(id => Benedizioni.Of(id) != null), string.Join(",", three), "three different known blessings");
+        string raccolto = Benedizioni.Of("raccolto").Cero, porte = Benedizioni.Of("porte").Cero, furia = Benedizioni.Of("furia").Cero;
+        Check("CATALOG_CANDLE_GRAMMAR", raccolto == "il cero del Raccolto" && porte == "il cero delle Porte d'oro" && furia == "il cero della Furia", $"{furia} | {raccolto} | {porte}",
+            "each candle is named with the article of its blessing");
+        var inTheSand = new[] { "cancello_teatro", "cancello_sanatorio", "cancello_conte", "rosone" };
+        var other = Opere.Tutte.Where(o => o.Effetto(true) != o.effetto).Select(o => o.id).ToList();
+        Check("CATALOG_DESERT_EFFECTS", other.OrderBy(i => i).SequenceEqual(inTheSand.OrderBy(i => i)) && Opere.Tutte.All(o => o.Effetto(false) == o.effetto), string.Join(",", other),
+            "only the three branch gates and the rose window promise something else in the desert");
 
         // ---- the balance: how many expeditions a methodical player needs to finish the cathedral
         var rng = new Random(2026);

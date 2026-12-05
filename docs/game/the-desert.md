@@ -137,7 +137,8 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    other two close, and 45 seconds later, with you away from the lecterns, it offers three new ones (`DesertDirector.LibraryRenewDelay`; the
    other floors have a library each, the desert has one, so it renews). The Altar consecrates the weapon in your hand for 3000 points, once per
    weapon. The store, the market and the other works are the usual ones, and everything you pick up goes **directly to the store** (as in
-   direct play): there is no satchel to bring home.
+   direct play): there is no satchel to bring home. Works, tempers, candles and supplies take effect on the spot, the market starts a new
+   round at every dawn and the merchants turn points into oboli ([cathedral-and-catacombs.md](cathedral-and-catacombs.md#in-the-desert)).
 8. **Enemies.** Monks mostly, and the farther from the cathedral the tougher and the more varied (abbots, eyes, flagellants, plague bearers,
    statues, and from 150 m on the **people with guns**: raiders and soldiers among the guards and in patrols on the sand, snipers on some towers,
    [gunmen.md](gunmen.md); theatres and sanatoria have their own): their health and speed grow with the distance (`DesertMode.Danger`: 1 at the cathedral,

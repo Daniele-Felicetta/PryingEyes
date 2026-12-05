@@ -56,6 +56,7 @@ namespace PryingEyes.Proc
                 state = RunSave.CaptureKit(gm.player),
             };
             run.state.Set("areas", CaptureAreas());
+            RunSave.SetWaveCleared(run, Fabbrica.OndataFatta);
             if (!Roster.SaveRun(owner, run)) { problem = "Non riesco a scrivere il file (controlla il disco)."; return false; }
             Fabbrica.Sospendi();
             Debug.Log($"[PryingEyes] spedizioni: {owner.name} sospesa nel ramo {run.branch} al livello {floor}, {run.score} punti, zaino [{Fabbrica.Spedizione.Carried.Snapshot()}]");
@@ -88,7 +89,7 @@ namespace PryingEyes.Proc
             FadeAll(1f);
             Fabbrica.Carica();
             var owner = Fabbrica.Proprietario;
-            Fabbrica.Riprendi(run.branch, RunSave.ToBundle(run.carried), run.bellUsed);
+            Fabbrica.Riprendi(run.branch, RunSave.ToBundle(run.carried), run.bellUsed, RunSave.WaveCleared(run));
             runSeed = run.seed != 0 ? run.seed : Random.Range(1, 1 << 28);
             ResetForExpedition(Bundle.Empty);                      // la base di ogni spedizione: prezzi delle opere, perk delle cappelle, vita, scudo
             RunSave.ApplyKit(gm.player, run.state);                // ...e sopra quello che si aveva

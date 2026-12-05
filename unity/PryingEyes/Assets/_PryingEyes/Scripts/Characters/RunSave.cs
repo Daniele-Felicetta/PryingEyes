@@ -36,13 +36,20 @@ namespace PryingEyes.Characters
             catch (OverflowException) { return Bundle.Empty; }
         }
 
+        /// <summary>La chiave di RunRecord.state che dice che nessuna ondata era ancora superata. Si scrive il contrario di quello che si e' fatto, cosi' una
+        /// spedizione salvata prima che la chiave esistesse (senza) vale come una che aveva combattuto, e non le si toglie niente.</summary>
+        const string NoWaveYet = "noWaveYet";
+
+        public static void SetWaveCleared(RunRecord run, bool cleared) => run.state.Set(NoWaveYet, !cleared);
+        public static bool WaveCleared(RunRecord run) => !run.state.Bool(NoWaveYet);
+
         /// <summary>Una spedizione sospesa che non si riprende ("Ricomincia dalla cattedrale"): si perde come una abbandonata, cioe' lo zaino conta come
         /// una morte (in parte salvo, il resto nelle spoglie del ramo). Il file va in runs/consumed (Roster.ClearRun).</summary>
         public static void Discard(CharacterRecord owner, RunRecord run)
         {
             if (owner == null || run == null) return;
             Cattedrale.Fabbrica.Seleziona(owner);
-            Cattedrale.Fabbrica.Riprendi(run.branch, ToBundle(run.carried), run.bellUsed);
+            Cattedrale.Fabbrica.Riprendi(run.branch, ToBundle(run.carried), run.bellUsed, WaveCleared(run));
             Cattedrale.Fabbrica.Fallisce(run.score);
             Roster.ClearRun(owner);
         }

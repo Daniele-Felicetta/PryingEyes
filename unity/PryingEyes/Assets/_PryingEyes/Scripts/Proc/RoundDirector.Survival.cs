@@ -285,6 +285,7 @@ namespace PryingEyes.Proc
                 bool inno = Cattedrale.Catacombe.Attive && Cattedrale.Fabbrica.Inno;
                 Seats.EachOrOnce(_ => { gm.AddPoints(points); gm.player.shield = inno ? 100 : 50; if (inno) gm.player.Heal(9999f); gm.player.weapon.AddAmmoFraction(0.25f); });
                 floorWaves++; MusicDirector.WaveCleared();
+                if (Cattedrale.Catacombe.Attive) Seats.EachOrOnce(_ => Cattedrale.Fabbrica.OndataSuperata());       // da adesso la spedizione conta (risalita, cassetta)
             }
             bool wasBoss = branchBossWave;
             branchBossWave = false; branchBossPending = false;

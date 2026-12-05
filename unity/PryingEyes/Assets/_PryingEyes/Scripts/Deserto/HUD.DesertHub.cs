@@ -64,11 +64,12 @@ namespace PryingEyes
         int hubPage, hubFaults;
         bool hubOpen, hubDead, hubDisposed;
         float hubOpenT, hubLastHp, hubReopenAt, hubToastT;
-        Vector3 hubLastMouse;
         Seat hubSeat;
         Vector2 hubLaidFor;
-        int hubHeldX, hubHeldY;
-        float hubRepX, hubRepY;
+        MenuRepeat hubRepeat;
+
+        /// <summary>La ripetizione della navigazione e il mouse di un menu a pagine: il menu di Select e la finestra della Fabbrica (Cattedrale/HUD.Fabbrica.cs).</summary>
+        struct MenuRepeat { public int heldX, heldY; public float repX, repY; public Vector3 lastMouse; }
 
         // ---- per le prove
         public bool HubIsOpen => hubOpen;
@@ -131,13 +132,13 @@ namespace PryingEyes
             if (hubDead || hubOpen) return false;
             EnsureHub();
             hubOpen = true; hubOpenT = 0f; hubSeat = Seats.Current;
-            hubHeldX = hubHeldY = 0; hubToastT = 0f; hubToast.text = "";
+            hubRepeat = default; hubToastT = 0f; hubToast.text = "";
             hubLaidFor = Vector2.zero;
             Seats.SetOverlay(hubSeat, true);
             hubRoot.gameObject.SetActive(true);
             hubRoot.SetAsLastSibling();
             hubGroup.alpha = 0f;
-            hubLastMouse = Input.mousePosition;
+            hubRepeat.lastMouse = Input.mousePosition;
             var gm = GameManager.I;
             hubLastHp = gm != null && gm.player != null ? gm.player.hp : 0f;
             SelectHubPage(page >= 0 ? page : hubPage, true);
@@ -219,7 +220,6 @@ namespace PryingEyes
                 var c = hubToast.color; c.a = Mathf.Clamp01(hubToastT / 0.6f); hubToast.color = c;
                 if (hubToastT <= 0f) hubToast.text = "";
             }
-            hubLastMouse = Input.mousePosition;
         }
 
         float hubFit = 1f;
@@ -241,7 +241,10 @@ namespace PryingEyes
             return 0;
         }
 
-        HubInput ReadHubInput(float dt)
+        HubInput ReadHubInput(float dt) => ReadMenuInput(dt, hubPanel, hubPages.Count, ref hubRepeat);
+
+        /// <summary>I comandi di un menu a pagine in questo fotogramma, uguali per tastiera, mouse e controller. 'panel' e' il pannello centrato (HubW x HubH) a cui il mouse si riferisce.</summary>
+        HubInput ReadMenuInput(float dt, RectTransform panel, int pages, ref MenuRepeat rep)
         {
             var inp = new HubInput();
             var pad = PadControls.Mine.mapper;
@@ -252,23 +255,24 @@ namespace PryingEyes
             else if (SeatInput.GetKey(KeyCode.DownArrow) || SeatInput.GetKey(KeyCode.S)) hy = -1;
             if (hx == 0) hx = pad.NavX;
             if (hy == 0) hy = pad.NavY;
-            inp.nx = HubStep(ref hubHeldX, ref hubRepX, hx, dt);
-            inp.ny = HubStep(ref hubHeldY, ref hubRepY, hy, dt);
+            inp.nx = HubStep(ref rep.heldX, ref rep.repX, hx, dt);
+            inp.ny = HubStep(ref rep.heldY, ref rep.repY, hy, dt);
             inp.confirm = SeatInput.GetKeyDown(KeyCode.Return) || SeatInput.GetKeyDown(KeyCode.KeypadEnter) || SeatInput.GetKeyDown(KeyCode.Space) || pad.Confirm;
             inp.back = SeatInput.GetKeyDown(KeyCode.Escape) || HubKeyboardToggle || SeatInput.GetKeyDown(KeyCode.Backspace) || SeatInput.GetMouseButtonDown(1)
                 || pad.Cancel || pad.Back;
             inp.prev = SeatInput.GetKeyDown(KeyCode.Q) || SeatInput.GetKeyDown(KeyCode.PageUp) || SeatInput.GetKeyDown(KeyCode.LeftBracket) || pad.Prev;
             inp.next = SeatInput.GetKeyDown(KeyCode.E) || SeatInput.GetKeyDown(KeyCode.PageDown) || SeatInput.GetKeyDown(KeyCode.RightBracket) || pad.Next;
-            for (int i = 0; i < hubPages.Count; i++) if (SeatInput.GetKeyDown(KeyCode.Alpha1 + i)) inp.digit = i + 1;
+            for (int i = 0; i < pages; i++) if (SeatInput.GetKeyDown(KeyCode.Alpha1 + i)) inp.digit = i + 1;
             if (Seats.Keyboard)
             {
                 Vector3 mouse = Input.mousePosition;
-                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(hubPanel, mouse, null, out Vector2 lp))
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(panel, mouse, null, out Vector2 lp))
                 {
                     inp.pointer = new Vector2(lp.x + HubW * 0.5f, HubH * 0.5f - lp.y);
                     inp.pointerIn = inp.pointer.x >= 0f && inp.pointer.y >= 0f && inp.pointer.x <= HubW && inp.pointer.y <= HubH;
                 }
-                inp.moved = (mouse - hubLastMouse).sqrMagnitude > 4f;
+                inp.moved = (mouse - rep.lastMouse).sqrMagnitude > 4f;
+                rep.lastMouse = mouse;
                 inp.click = SeatInput.GetMouseButtonDown(0);
                 inp.held = SeatInput.GetMouseButton(0);
                 inp.wheel = SeatInput.GetAxis("Mouse ScrollWheel");

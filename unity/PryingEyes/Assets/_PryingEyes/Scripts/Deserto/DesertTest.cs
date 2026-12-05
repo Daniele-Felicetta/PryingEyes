@@ -312,6 +312,7 @@ namespace PryingEyes.Deserto
             if (Wants("catacomba")) yield return Phase("catacomba", Catacomb());
             if (Explicit("dungeon")) yield return Phase("dungeon", DungeonPhase());
             if (Explicit("isola")) yield return Phase("isola volante", Island());
+            if (Explicit("cantiere")) yield return Phase("cantiere con l'isola lontana", FarBuild());
             if (Explicit("corda")) yield return Phase("corda", RopeView());
             if (Explicit("hangar")) yield return Phase("hangar e pista", HangarCheck());
             if (Explicit("ascensore")) yield return Phase("ascensore", LiftCheck());
@@ -636,7 +637,7 @@ namespace PryingEyes.Deserto
             var site = FindOne<CantiereOpera>(s => s.opera == id);
             Check($"il cantiere di {id} dice che si puo' costruire", site != null && site.Prompt != null && site.Prompt.StartsWith("COSTRUISCI"), site == null ? "nessun cantiere" : site.Prompt ?? "senza scritta");
             if (site == null) yield break;
-            yield return UseWithF(site, "cantiere di " + id);
+            yield return BuildWithF(site, "cantiere di " + id);
             yield return WaitHub();
             Check($"{id} e' costruita e la cattedrale si e' rifatta senza il suo cantiere", Fabbrica.Costruita(id) && FindOne<CantiereOpera>(s => s.opera == id) == null);
         }

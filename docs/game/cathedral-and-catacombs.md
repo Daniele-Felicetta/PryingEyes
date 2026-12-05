@@ -6,6 +6,11 @@ any more) but down into **catacombs**. The cathedral is built with resources tak
 simple ones (bones, wood, steel), rarer ones (embers, hearts, blood) and one exclusive to each boss (relics, darkness-imbued crystals,
 faith-imbued crystals, gems). The use of points and what the cathedral gives back were left to design; the answers are below.
 
+Request of 4 December 2026: *"when I build something in the cathedral everything goes dark; let's take the chance to make crafting and
+buying in the cathedral more interesting, I give you a free hand"*. The answer is the window of the **Fabbrica** (the works seen from
+above, the four merchants, a workshop with a hammer), a market that changes at every return, a ceremony for every finished work, and in
+the desert everything taking effect on the spot; what was dark and why is [in the desert](#in-the-desert).
+
 This page says how it plays, then the numbers, then the code and how it was verified. The rules of each catacomb level (waves, paid
 areas, perks, shops) are those of [tower.md](tower.md); this page only lists what changes.
 
@@ -20,15 +25,18 @@ store, the market, the works) as the base of an open desert, with an armoury and
    no waves, no enemies.
 2. Inside, each **work** (*opera*) of the cathedral has its place. Until it is built, the place is a **construction site**: scaffolding,
    stones and a sign. Looking at the sign shows the cost against what is in the store (`Legno 32/50 · Acciaio 30/30`) and the effect;
-   `F` builds it when the store covers it and its prerequisites stand. The cathedral is rebuilt at once with the work in place (a
-   half-second fade; you stay where you were).
-3. The **market** stalls in the square sell supplies for the next expedition and buy and sell resources, for **oboli** (coins).
+   `F` opens the [Fabbrica](#the-fabbrica) on that work, with the question *Costruire?* already up when the store covers it and its
+   prerequisites stand. Saying yes rebuilds the cathedral with the work in place (a veil of gold; you stay where you were) and its
+   [ceremony](#when-a-work-is-done) begins.
+3. The **market** stalls in the square sell supplies for the next expedition and buy and sell resources, for **oboli** (coins): `F` on
+   an object on a counter opens the merchants of the [Fabbrica](#the-fabbrica) with that offer chosen. The merchants also **work with
+   your resources** ([the workshop](#the-workshop)).
 4. Behind the apse, **the descent to the catacombs** has five gates, one per branch. An open gate takes you to the first level of its
    branch. A closed one is the construction site of the work that opens it.
 5. In the catacombs every level plays like a floor of the Tower: waves, areas bought with points, perks, the mystery chest, the altar.
    Enemies drop **resources** on the floor; walking close pulls them into your **satchel** (*zaino*, top right).
 6. You come back up in one of three ways, and everything in the satchel goes to the cathedral's store while your unspent points become
-   oboli:
+   oboli (once the expedition has [cleared a wave](#the-first-wave)):
    - by the **stair you came down**, between waves (during a wave it is haunted and refuses);
    - after the **boss** of the third level of the branch: its gate leads up, not down;
    - with the **return bell** (a work of the cathedral), once per expedition, from the pause menu, even in the middle of a wave.
@@ -66,7 +74,7 @@ on down.
 the arrival one has the steps you came down, the exit one the dark shaft where the stair goes on, with a torch on the wall and an iron
 lantern over the arch that lights when it opens. The banner names the branch and the level (*L'Ossario · livello II*), the guide arrow
 says *cancello*, the HUD says *LIVELLO*. A **poor box** (*cassetta delle elemosine*) next to the arrival turns 500 points into 33 oboli
-at once, safe even if you die.
+at once, safe even if you die (it opens once the expedition has [cleared a wave](#the-first-wave)).
 
 ## Resources
 
@@ -92,20 +100,107 @@ from 500 plus the bonuses below. What changes is that **points are worth somethi
 
 So every purchase down there is a choice between surviving the next wave and bringing something home. Oboli are spent at the market.
 
+### The first wave
+
+The starting points are a gift of the game, so an expedition from the cathedral only **counts** once it has cleared a wave
+(`Listino.SpedizioneConta`). Before that:
+
+- the poor box is closed, and the stair says that the points are worth something only after a wave;
+- climbing back brings up the satchel and nothing else: no oboli from the points, no new round of the market, the lit candle stays lit,
+  and the climb is neither counted nor worth experience (*Risalita anticipata*);
+- dying gives nothing from the Confessional and leaves the market and the candle as they were; the death itself counts as usual.
+
+A suspended expedition remembers whether it had cleared one (a key of `RunRecord.state`; one saved before this rule counts as one that
+had). Without the rule, going down and straight back up turned the 500 starting points into 50 oboli (83 with the Treasury) and renewed
+the market.
+
+In the desert there are no waves and no way back up: the offertory of the market (and the poor box of a desert dungeon) only takes the
+points above the starting ones, so a new game cannot turn its starting points into oboli.
+
+## The Fabbrica
+
+The window of the cathedral. It opens from the register on the lectern (the works), from a construction site or a walled gate (that
+work), from an object on a market counter (that merchant, that offer). While it is open you stand still; it closes by itself when you
+are hurt, die, pause or leave the cathedral, and `Esc` closes it before anything else. Mouse; keyboard (arrows or WASD, `Enter` or
+`Space`, `Q`/`E` or `1`-`3` for the pages, `Esc` to close); controller (stick or d-pad, A, LB/RB, B). It uses the pages and the input of
+the desert's `Select` menu. In split screen each seat has its own.
+
+- **Le opere**: the cathedral drawn from above, every work a seal in its place that shows at a glance whether it stands, can be built,
+  how much of its material is there or which works come first (threads from them). The card on the right has the cost against the
+  store, the effect, what it needs and what it opens; **Costruisci** asks first (*Costruisci / Segui / Non ora*), **Segui** makes the
+  work your **project**.
+- **Le botteghe**: the four merchants, each with their commission of the round, their offers (the deal marked *AFFARE* with the old
+  price struck through), *Vendi l'avanzo* and, in the desert, the offertory.
+- **L'officina**: the jobs the merchants do with your resources and the tempers, each worked **with the hammer** or left to the master.
+
+**A project to follow.** The HUD shows it under the satchel: what is still missing, counting the store and the satchel (*mancano 3
+reliquie*), the work to build first when it is locked, *c'è tutto* with a toll the moment it becomes ready. Loot the project needs says
+*serve al progetto* in the pick-up line.
+
 ## The market
 
-Four stalls in the square; each offer is an object on the counter, chosen by standing in front of it and pressing `F`, like a wall
-weapon. **Stock refills every time you come back from the catacombs.** Merchants never trade boss resources, and nothing sells for more
-than it costs to buy (the lab checks it).
+Four stalls in the square, for **oboli**. Merchants never trade boss resources, and nothing sells for more than it costs to buy (the
+lab checks it over 600 rounds, deals, commissions, jobs and the master's blow included).
 
-| Stall | Offers (oboli; stock per return) |
+| Stall | Offers (oboli; stock per round) |
 | --- | --- |
 | La bottega della speziale | Ampolla d'acqua santa 30 (3), Cero votivo 120 (1): start with the Rinascita book, Mappa del cartografo 20 (1): every level of the expedition fully mapped |
 | Il banco dell'armaiolo | Mina del reliquiario 45 (2), Carillon 25 (2), Lettera di credito 60 (2): +500 points at the start |
 | Il carro dell'ossaio | buys 10 Ossa / Legno / Acciaio for 25 / 30 / 40 (3 each); sells 10 of them for 8 / 10 / 12 |
 | La tenda del cerusico | buys 1 Brace / Cuori / Sangue for 35 / 40 / 30 (2 each); sells 1 for 10 / 12 / 9 |
 
-Supplies are spent automatically at the start of the next expedition.
+**The round** (*il giro*) starts again every time you come back from an expedition that [cleared a wave](#the-first-wave), alive or not
+(in the desert, at every dawn):
+
+- stock is full again;
+- each merchant sells one of their things **at 60% of its price** (never the letter of credit: it is worth points, and points are worth
+  oboli);
+- each merchant has a **commission**, once per round: they look for a resource (20, 30 or 40 of a common one, 2 to 4 of a rare one) and
+  pay **1.6 times** what they would pay buying it, and one time in three add a free supply.
+
+**Vendi l'avanzo** (the cart and the surgeon, the two who buy) sells in one go everything in the store beyond what all the works still to
+build need; it asks to be pressed twice.
+
+Supplies are spent automatically at the start of the next expedition (in the desert they go straight into your equipment).
+
+## The workshop
+
+**Jobs** turn your resources into supplies or rarer resources:
+
+| Job | Merchant | Ingredients | Gives | Per round |
+| --- | --- | --- | --- | --- |
+| Benedire un'ampolla | speziale | 1 blood, 6 bones | holy water flask | 3 |
+| Colare un cero votivo | speziale | 2 hearts, 8 wood, 1 ember | votive candle | 1 |
+| Disegnare la mappa | speziale | 6 wood, 6 bones | cartographer's map (not in the desert, where the map is always yours) | 1 |
+| Forgiare una mina | armaiolo | 12 steel, 1 ember | reliquary mine | 3 |
+| Montare un carillon | armaiolo | 8 wood, 6 steel | carillon | 3 |
+| Ardere il legno in brace | ossaio | 25 wood | 1 ember | 2 |
+| Distillare dalle ossa | cerusico | 30 bones | 1 blood | 2 |
+| Ridestare un cuore | cerusico | 2 blood, 15 bones | 1 heart | 2 |
+
+**Tempers** are improvements for ever, three grades each, effective at once and on top of the works and blessings:
+
+| Temper | Each grade | Grade I | Grade II | Grade III | Grades II and III need |
+| --- | --- | --- | --- | --- | --- |
+| Le lame temprate (armaiolo) | +5% damage with every weapon | 40 steel, 3 embers | 80 steel, 7 embers | 140 steel, 12 embers, 3 hearts | La Forgia |
+| Il cuoio del pellegrino (cerusico) | +10 maximum health | 30 wood, 30 bones, 2 hearts | 60 wood, 60 bones, 5 hearts | 100 wood, 100 bones, 9 hearts, 4 blood | L'Ossario |
+| Il rosario del cercatore (speziale) | +10% resources from enemies | 40 bones, 3 blood | 80 bones, 6 blood | 130 bones, 9 blood, 4 hearts | Il Tesoro |
+
+**The master's blow.** *Al lavoro* puts the piece on the anvil: a mark runs along a bar and you strike (`Enter`, `Space`, a click or A)
+while it is on the gold, three times, with a narrower zone (19, 15.5 and 12% of the bar) and a faster mark each time. Three hits: one
+piece more (a temper gives back a fifth of its materials); two: a fifth of the ingredients back (a tenth). Missing never costs anything:
+the job is paid and done anyway. *Lascia fare al maestro* does it without the minigame and without the bonus. Backing out before the
+first blow cancels; after it, the job ends with the blows struck.
+
+## When a work is done
+
+The cathedral is rebuilt behind a veil of gold and, before it is given back to you, the camera looks at the new work for 5.6 seconds
+from the best place for it: a column of light where it rose, a warm light on what you are looking at (in the cathedral at night the
+new work would otherwise be lost in the dark), golden dust, two tolls of the bell, its name and effect, the sites it opens (the first
+by name, the others counted) or what the store can already build, and how many works stand. Any key or button skips it after 0.8 s;
+you are safe while you watch. In the desert, where the crypt has no branch gates, the ceremony of a gate looks at the façade from the
+churchyard. In split screen there is no ceremony (the stone is shared by seats that keep playing), and automated runs skip it unless
+they ask for it.
 
 ## The works
 
@@ -139,11 +234,36 @@ the trophies of the bosses, so the cathedral grows as you go deeper.
 The cathedral changes as it is built: the nave is a roofless ruin with a broken crown on its walls until the vaults; the four stained
 glass windows of the bosses and the rose window exist as windows (with their coloured light) only once made; the bell tower is a stump;
 pews lie overturned until the altar brings the congregation back, then stand in rows under two chandeliers. The **register** on the
-lectern in the narthex lists every work with its state, cost and effect.
+lectern in the narthex opens the [Fabbrica](#the-fabbrica).
 
-**Blessings** (the altar): three of six are offered after every return; the one lit lasts the next expedition. *Furia* +20% damage,
-*Grazia* +30 maximum health, *Raccolto* resources ×1.5, *Provvidenza* power-ups drop twice as often, *Decima* +25% points from kills,
-*Porte d'oro* doors cost 30% less.
+Until 4 December 2026 the windows above the arcades could not be seen from inside: the nave's wall was drawn over them, the boss
+windows, the rose window over the entrance arch and the clear windows of the east side alike, because a column of a wall could have
+only one opening. In the cathedral `MeshBuilder.WallFace` now cuts both (`stacked`, set from `Plan.hub`).
+
+**Blessings** (the altar): three of six candles are offered after every return; the one lit lasts the next expedition (in the desert,
+until dawn). *Furia* +20% damage, *Grazia* +30 maximum health, *Raccolto* resources ×1.5, *Provvidenza* power-ups drop twice as often,
+*Decima* +25% points from kills, *Porte d'oro* doors cost 30% less.
+
+## In the desert
+
+The expedition in the [desert](the-desert.md) lasts the whole game, so nothing waits for a next descent:
+
+- a work built applies **at once** to whoever built it: its prices and health (the new health arrives full), the perks of the two
+  chapels, +250 points for the vaults, the font's flasks;
+- a temper or a candle applies at once; a bought or crafted supply goes **straight into your equipment** (up to its limits), the letter
+  of credit becomes 500 points, the votive candle the Rinascita when you do not have it;
+- **at every dawn** the market starts a new round, the lit candle goes out and three new ones stand on the altar, the font refills and
+  whatever supplies waited in the store come to you;
+- each merchant has the **offertory**: 500 points become 33 oboli (the desert has no way back up to turn points into coins), taken only
+  from the points [above the starting ones](#the-first-wave);
+- the crypt has no branch gates (the branches are the dungeons on the sand, by distance): the three *Cancelli* and the *Rosone* can
+  still be built, and their cards and ceremonies say what they really do there (the Teatro and Sanatorio gates only open the next
+  gate's site, the Conte's changes nothing, the rose window consecrates the cathedral but the Abyss stays shut).
+
+Until 4 December 2026 the candles did nothing in the desert, bought supplies were never used, the market never restocked, a work built
+during a game only counted in the next one, and buying at a stall showed the oboli in place of the points. And **building made the screen
+go black**: after the rebuild the game waited for the sand around the foot of the first day's stairs, not around the player, so with the
+flying island elsewhere the black lasted until the 25-second limit. It now waits where the player is (`FloorDirector.DesertWaitReady`).
 
 **Balance.** The economy lab simulates a methodical player who clears nine waves and the boss of the deepest useful branch, extracts,
 then builds whatever the store covers and buys missing commons at the market: with the current tables the first works are affordable
@@ -175,6 +295,10 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
 | --- | --- |
 | Engine-independent rules (ledger, constructions, market, loot, expedition) | `unity/PryingEyes/Packages/com.pryingeyes.economy` ([README](../../unity/PryingEyes/Packages/com.pryingeyes.economy/README.md)) |
 | The catalog: resources, branches, works, blessings, supplies, market, drop tables | `Rules/Cathedral/Catalogo.cs` (no `UnityEngine`: the lab compiles it) |
+| Jobs, tempers, the master's blow, the round of the market, the followed project and the surplus | `Rules/Cathedral/Bottega.cs` (also compiled by the lab) |
+| The window of the Fabbrica and its three pages | `Scripts/Cattedrale/HUD.Fabbrica.cs`, `.Opere.cs`, `.Botteghe.cs`, `.Officina.cs` |
+| The ceremony of a finished work | `Scripts/Cattedrale/OperaCompiuta.cs` |
+| What takes effect on the spot in the desert, the dawn, the supplies into the equipment | `Scripts/Proc/FloorDirector.Bottega.cs` |
 | State, one per character, saved in the character's file (`persistentDataPath/characters/<id>.json`; the old `cattedrale.json` is imported once as the first character; `-profilo NAME` for another folder; automated runs use a test profile); suspending and resuming an expedition (`Riprendi`, `Sospendi`) | `Scripts/Cattedrale/Fabbrica.cs`, `Scripts/Characters/` |
 | Modes: catacombs (default in the game; tests keep the Tower unless `-catacombe`/`-cattedrale`; `-torre` forces the Tower) and cathedral (alone) | `Scripts/Cattedrale/Catacombe.cs` |
 | Drops on the floor, the satchel HUD | `Scripts/Cattedrale/RisorsaPickup.cs`, `HUD.Risorse.cs` |
@@ -187,11 +311,13 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
 
 ## Verification
 
-- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 75 checks, every
+- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 94 checks, every
   guarantee of the package (atomic payments, overflow, cycles, stock, deterministic loot within 2% of the expected mean over 200,000
-  rolls, extraction and loss policy) and the catalog (every cost in known materials, every material obtainable, boss resources only from
-  bosses, each branch gated by the previous boss, no market arbitrage, the death policy, the balance simulation above). Passed on
-  17 November 2026.
+  rolls, extraction and loss policy), the catalog (every cost in known materials, every material obtainable, boss resources only from
+  bosses, each branch gated by the previous boss, no market arbitrage, the death policy, the balance simulation above) and, since
+  4 December 2026, the jobs of the workshop (never dearer than buying, nothing earned from nothing), the tempers, the master's blow,
+  the rounds of the market, the followed project and the surplus, the names of the candles and the honest texts of the gates in the
+  desert, and when the starting points may become coins. Passed on 5 December 2026.
 - `PryingEyes.exe -batchmode -autotest -cattedraletest -nowaves -seed 1000 [-cattedraleshots]` (`Cattedrale/CattedraleTest.cs`):
   49 checks with the real controller and interactions on a test profile, passed on 17 November 2026 on a fresh build, with and without
   graphics. It starts in the cathedral (plan valid, ten rooms, square, roofless nave, 18 market offers, 5 gates, the sites, the register,
@@ -216,6 +342,27 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
   one (a random Prova and the burst of an Appestato, not the kit); it is deterministic since, see
   [../engineering/testing.md](../engineering/testing.md).
 
-Not verified: a human playthrough (pace, prices, the balance), the cathedral with a controller, the LayoutDemo consumer
-(`EconomyDemo.cs` and its five checks in `DistrictDemo.cs` were written but that project was not opened), and co-op and split screen with
-the catacombs (the code paths are shared with the waves and were not run).
+- The Fabbrica (4 December 2026, a scripts build of that day, no graphics card): `-cattedraletest` 92 of 92
+  (`python tools/studio.py test cattedraletest`); the 20 new checks are the window on a building site and on the stalls, the ceremony
+  of the vaults, the workshop (the master's blow centred and missed, a temper, a commission, selling the surplus, a followed project
+  in the HUD) and the new round of the market. One run of that day ended 91 of 92 on a race of the test itself (it waited 1.6 s for the
+  boss's gate, which takes 1.65 s to rise); the test now waits for the gate to be open. The new `-desertotest -desertonly cantiere`
+  (`Deserto/DesertTest.Cantiere.cs`, `python tools/studio.py test desertcantiere`) 53 of 53 in 35 s: the font built with the island
+  900 m from the first day's stairs leaves the screen blind for 2.0 s (on the code before the fix the same step was blind for 26.9 s).
+  The desert phases `cattedrale,opere,menu,cheats` (with `-noisola`) 99 of 99, `-splitdesertotest` with three seats 84 of 84, the online
+  scenario of the cathedral (`coop-r-cattedrale`) 10 of 10 on the host and 12 of 12 on the guest.
+- The second pass (5 December 2026: the windows above the arcades, the views and the light of the ceremonies, the texts of the desert
+  and the pages of the window; a scripts build of that night): with a graphics card, `-cattedraletest -cattedraleshots` 94 of 94 and
+  `-desertonly cantiere -desertshots` 54 of 54, and the photographs of the ceremonies of every work (`hotel_build/cattedrale/feste/`,
+  `hotel_build/deserto/feste/`) and of the pages of the window were looked at. Without a window, on the same build: the desert phases
+  `cattedrale,opere,menu,cheats` (with `-noisola`) 99 of 99, `-splitdesertotest` with three seats 84 of 84 and `coop-r-cattedrale`
+  10 of 10 on the host and 12 of 12 on the guest.
+- The [first wave](#the-first-wave) (5 December 2026, evening, a scripts build): with a graphics card, `-cattedraletest -cattedraleshots`
+  100 of 100 (also headless with `python tools/studio.py test cattedraletest`) and `-desertonly cantiere -desertshots` 55 of 55; the
+  photograph of the offertory refusing the starting points was looked at. The new checks: the poor box closed and the stair's warning
+  before a wave, the suspended expedition remembering a cleared one, a death before a wave leaving the market as it was, the real waves
+  of the third level counting, climbing straight back up with no coins and no new round, and the offertory leaving the starting points.
+
+Not verified: a human playthrough (pace, prices, the balance of jobs, tempers and the market), the cathedral and the Fabbrica with a
+physical controller, the LayoutDemo consumer (`EconomyDemo.cs` and its five checks in `DistrictDemo.cs` were written but that project
+was not opened), and co-op and split screen with the catacombs (the code paths are shared with the waves and were not run).

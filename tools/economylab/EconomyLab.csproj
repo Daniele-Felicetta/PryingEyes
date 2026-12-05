@@ -3,6 +3,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="Catalog.cs" />
+    <Compile Include="Workshop.cs" />
+    <Compile Include="../../unity/PryingEyes/Assets/_PryingEyes/Rules/Cathedral/Bottega.cs" />
     <Compile Include="../../unity/PryingEyes/Packages/com.pryingeyes.economy/Runtime/Bundle.cs" />
     <Compile Include="../../unity/PryingEyes/Packages/com.pryingeyes.economy/Runtime/Ledger.cs" />
     <Compile Include="../../unity/PryingEyes/Packages/com.pryingeyes.economy/Runtime/WorkTree.cs" />

@@ -13,9 +13,10 @@ namespace PryingEyes.Cattedrale
 {
     /// <summary>-autotest -cattedraletest [-seed N] [-cattedraleshots]: le due zone da soli, con il controller e le interazioni vere. Parte dalla
     /// cattedrale (profilo di prova azzerato), compra al mercato, costruisce due opere (la pianta si rifa': fonte al suo posto, la navata con il
-    /// tetto), scende nell'Ossario, raccoglie il bottino di un nemico, versa nella cassetta delle elemosine, risale dalla scala (zaino nel
-    /// magazzino, punti in oboli), muore in una seconda discesa (meta' delle comuni salve, il resto nelle spoglie), riprende le spoglie nella
-    /// terza, poi gioca il terzo livello: tre ondate, il Cardinale come boss del ramo, il trofeo e la risalita. Non tocca il salvataggio di chi gioca.</summary>
+    /// tetto), scende nell'Ossario, raccoglie il bottino di un nemico, trova la cassetta delle elemosine chiusa prima della prima ondata e poi ci
+    /// versa, risale dalla scala (zaino nel magazzino, punti in oboli), muore in una seconda discesa (meta' delle comuni salve, il resto nelle
+    /// spoglie), riprende le spoglie nella terza, poi gioca il terzo livello: tre ondate, il Cardinale come boss del ramo, il trofeo e la risalita;
+    /// infine scende e risale subito (niente oboli ne' mercato nuovo). Non tocca il salvataggio di chi gioca.</summary>
     public sealed class CattedraleTest : PlayerTest
     {
         protected override string Suite { get { return "cattedraletest"; } }
@@ -93,6 +94,28 @@ namespace PryingEyes.Cattedrale
             GameManager.CamShot(TestPaths.Out("cattedrale/" + name + ".png"), null, true, 1600, 900);
         }
 
+        void ShotCeremony(string name)
+        {
+            var party = OperaCompiuta.Corrente;
+            if (!Photos || party == null) return;
+            System.IO.Directory.CreateDirectory(TestPaths.Out("cattedrale"));
+            party.Foto(cam => GameManager.CamShot(TestPaths.Out("cattedrale/" + name + ".png"), cam, true, 1600, 900));
+        }
+
+        /// <summary>F sul cantiere apre la pianta della Fabbrica con la domanda su quell'opera; la conferma la costruisce e la cattedrale si rifa'.</summary>
+        IEnumerator Build(CantiereOpera site, string what, string shot = null)
+        {
+            string id = site.opera;
+            yield return Use(site, what);
+            var h = Gm.hud;
+            Check(what + ": si apre la pianta con la domanda su quest'opera", h.FabbricaIsOpen && h.FabbricaPageIndex == 0 && h.FabbricaOpere.Asking && h.FabbricaOpere.Selected == id,
+                h.FabbricaIsOpen ? $"pagina {h.FabbricaPageIndex}, opera {h.FabbricaOpere.Selected}, domanda {h.FabbricaOpere.Asking}" : "finestra chiusa");
+            if (shot != null) { yield return new WaitForSeconds(0.4f); Shot(shot); }
+            h.FabbricaConferma();
+            yield return new WaitForSeconds(0.2f);
+            yield return WaitHub();
+        }
+
         protected override IEnumerator Run()
         {
             yield return WaitHub(40f);
@@ -112,34 +135,46 @@ namespace PryingEyes.Cattedrale
             yield return new WaitForSeconds(9f);
             Check("nella cattedrale non ci sono ondate ne' nemici", Enemy.All.Count == 0 && (RoundDirector.I == null || !RoundDirector.I.Fighting), $"{Enemy.All.Count} nemici");
 
-            // ---- il mercato: una ampolla d'acqua santa per 30 oboli
+            // ---- il mercato: F su un oggetto del banco apre le botteghe con quell'offerta scelta, la conferma compra
             Fabbrica.Banca.Deposit(Risorse.Oboli, 200);
             var ampolla = Find<BancoOfferta>(b => b.offerta == "rif_acquasanta");
-            Check("la speziale vende l'acqua santa", ampolla != null && ampolla.Prompt != null && ampolla.Prompt.Contains("30 OBOLI"), ampolla?.Prompt ?? "");
+            int price = Fabbrica.Mercato.Get("rif_acquasanta").Price[Risorse.Oboli];          // 30 oboli, meno se e' l'affare del giro
+            Check("la speziale vende l'acqua santa", ampolla != null && ampolla.Prompt != null && ampolla.Prompt.Contains(price + " OBOLI"), ampolla?.Prompt ?? "");
             if (ampolla != null) yield return Use(ampolla, "banco della speziale");
-            Check("l'acquisto toglie gli oboli e mette il rifornimento", Fabbrica.Banca.Get(Risorse.Oboli) == 170 && Fabbrica.Banca.Get(Rifornimenti.Acquasanta) == 1,
-                $"oboli {Fabbrica.Banca.Get(Risorse.Oboli)}, ampolle {Fabbrica.Banca.Get(Rifornimenti.Acquasanta)}");
+            var h = gm.hud;
+            Check("il banco apre le botteghe della speziale con l'ampolla scelta, e ancora non si e' pagato",
+                h.FabbricaIsOpen && h.FabbricaPageIndex == 1 && h.FabbricaBotteghe.Bench == "speziale" && h.FabbricaBotteghe.Selected == "rif_acquasanta" && Fabbrica.Banca.Get(Risorse.Oboli) == 200,
+                h.FabbricaIsOpen ? $"pagina {h.FabbricaPageIndex}, {h.FabbricaBotteghe.Bench}, {h.FabbricaBotteghe.Selected}" : "finestra chiusa");
+            yield return new WaitForSeconds(0.4f);
+            Shot("01b_botteghe");
+            h.FabbricaConferma();
+            Check("l'acquisto toglie gli oboli e mette il rifornimento", Fabbrica.Banca.Get(Risorse.Oboli) == 200 - price && Fabbrica.Banca.Get(Rifornimenti.Acquasanta) == 1,
+                $"oboli {Fabbrica.Banca.Get(Risorse.Oboli)} (prezzo {price}), ampolle {Fabbrica.Banca.Get(Rifornimenti.Acquasanta)}");
+            h.CloseFabbrica(false);
 
             // ---- la prima opera: la fonte battesimale
             Fabbrica.Banca.Deposit(Bundle.Of((Risorse.Ossa, 15), (Risorse.Acciaio, 15), (Risorse.Sangue, 2)));
             var fonte = Find<CantiereOpera>(s => s.opera == "fonte");
             Check("il cantiere della fonte dice che si puo' costruire", fonte != null && fonte.Prompt != null && fonte.Prompt.StartsWith("COSTRUISCI"), fonte?.Prompt ?? "");
-            if (fonte != null) yield return Use(fonte, "cantiere della fonte");
-            yield return new WaitForSeconds(0.2f);
-            yield return WaitHub();
+            if (fonte != null) yield return Build(fonte, "cantiere della fonte", "01c_domanda");
             Check("la fonte e' costruita e pagata esattamente", Fabbrica.Costruita("fonte") && Fabbrica.Banca.Get(Risorse.Ossa) == 0 && Fabbrica.Banca.Get(Risorse.Sangue) == 0,
                 Fabbrica.Banca.Snapshot().ToString());
             Check("la cattedrale si e' rifatta con la fonte al suo posto", Find<CantiereOpera>(s => s.opera == "fonte") == null && GameObject.Find("chi_fonte") != null);
 
-            // ---- le volte: la navata riprende il tetto
+            // ---- le volte: la navata riprende il tetto (con la loro festa, che le prove chiedono apposta)
             Fabbrica.Banca.Deposit(Bundle.Of((Risorse.Legno, 40), (Risorse.Acciaio, 20)));
             var volte = Find<CantiereOpera>(s => s.opera == "volte");
-            if (volte != null) yield return Use(volte, "cantiere delle volte");
-            yield return new WaitForSeconds(0.2f);
-            yield return WaitHub();
+            OperaCompiuta.NelleProve = true;
+            if (volte != null) yield return Build(volte, "cantiere delle volte");
+            OperaCompiuta.NelleProve = false;
+            yield return VaultsParty(gm);
             Check("le volte sono fatte e la navata ha il tetto", Fabbrica.Costruita("volte") && !fd.cur.plan.rooms[HubPlan.Navata].ruined && fd.cur.plan.rooms[HubPlan.Navata].ceil == CeilKind.BarrelPointed);
             Check("le volte aprono i cantieri che reggono (altare, organo)", Find<CantiereOpera>(s => s.opera == "altare") != null && Find<CantiereOpera>(s => s.opera == "organo") != null);
             Shot("02_navata");
+
+            // ---- la Fabbrica dal leggio: l'officina, una commissione, il progetto da seguire
+            yield return WorkshopChecks(gm);
+            int round = Fabbrica.NumeroGiro;
 
             // ---- prima discesa: l'Ossario
             var gate = Find<CancelloRamo>(g => g.ramo == 0);
@@ -153,6 +188,8 @@ namespace PryingEyes.Cattedrale
             Check("i punti di partenza contano le volte", gm.score == 750, gm.score.ToString());
             Check("l'acqua santa: base, ampolla comprata, fonte", Equipment.I != null && Equipment.I.grenades >= 3, Equipment.I != null ? Equipment.I.grenades.ToString() : "nessuna");
             Check("l'ampolla e' stata consumata", Fabbrica.Banca.Get(Rifornimenti.Acquasanta) == 0);
+            yield return new WaitForSeconds(0.6f);
+            Check("il progetto seguito resta nell'HUD anche nelle catacombe", gm.hud.ProjectShown == Opere.Of("vetrata_cardinale").nome, $"'{gm.hud.ProjectShown}'");
             var stair = Find<ScalaRisalita>(_ => true);
             var alms = Find<CassettaElemosine>(_ => true);
             Check("ci sono la scala per risalire e la cassetta delle elemosine", stair != null && alms != null);
@@ -173,6 +210,15 @@ namespace PryingEyes.Cattedrale
             yield return Collect();
             var carried = Fabbrica.Spedizione.Carried.Snapshot();
             Check("le risorse finiscono nello zaino, non nel magazzino", RisorsaPickup.statTaken > taken0 && !carried.IsEmpty, carried.ToString());
+
+            // ---- prima della prima ondata superata i punti non diventano oboli: la cassetta e' chiusa e la scala lo dice
+            gm.AddPoints(600);
+            int closedScore = gm.score, closedOboli = Fabbrica.Banca.Get(Risorse.Oboli);
+            if (alms != null) yield return Use(alms, "cassetta delle elemosine, chiusa");
+            Check("prima di un'ondata superata la cassetta e' chiusa e la scala dice che i punti non valgono", gm.score == closedScore && Fabbrica.Banca.Get(Risorse.Oboli) == closedOboli &&
+                alms != null && alms.Prompt.Contains("prima ondata") && stair != null && stair.Prompt.Contains("dopo un'ondata"),
+                $"punti {closedScore}->{gm.score}, oboli {closedOboli}->{Fabbrica.Banca.Get(Risorse.Oboli)}; {alms?.Prompt} | {stair?.Prompt}");
+            Fabbrica.OndataSuperata();          // come una prima ondata superata (quelle vere si fanno al terzo livello, sotto)
 
             // ---- la spedizione sospesa: si salva, si riprende nello stesso posto e si ritrova tutto (zaino, punti, armi, perk, magie, lanci)
             yield return RunSaveChecks(fd, gm);
@@ -196,8 +242,11 @@ namespace PryingEyes.Cattedrale
             Check("lo zaino e' nel magazzino e i punti sono oboli", Fabbrica.Banca.Get(Risorse.Oboli) == expectOboli && Fabbrica.Banca.Get(Risorse.Ossa) == bankOssa + expectCarried[Risorse.Ossa],
                 $"oboli {Fabbrica.Banca.Get(Risorse.Oboli)} (attesi {expectOboli}), zaino [{expectCarried}]");
             Check("tornati su si riparte dalla pistola e senza perk", Perks.Count == 0 && gm.player.weapon.Def.grade == 1, gm.player.weapon.Def.name);
+            Check("tornati su il mercato e' di un giro nuovo, con la commissione dell'ossaio di nuovo da fare", Fabbrica.NumeroGiro == round + 1 && Fabbrica.Mercato.Left("com_ossaio") == 1,
+                $"giro {round} -> {Fabbrica.NumeroGiro}, commissione {Fabbrica.Mercato.Left("com_ossaio")}");
 
             // ---- seconda discesa: la morte
+            int deathRound = Fabbrica.NumeroGiro;
             yield return Descend(0);
             Catacombe.forceNext = true;
             yield return KillOneFor(Enemy.EnemyType.Statua);
@@ -210,6 +259,7 @@ namespace PryingEyes.Cattedrale
             yield return new WaitForSeconds(0.5f);
             yield return WaitHub(20f);
             Check("morire riporta alla cattedrale", fd.InHub && Fabbrica.D.morti == 1);
+            Check("morire prima della prima ondata non rinnova il mercato", Fabbrica.NumeroGiro == deathRound, $"giro {deathRound} -> {Fabbrica.NumeroGiro}");
             int keptOssa = Fabbrica.Banca.Get(Risorse.Ossa) - bankBefore[Risorse.Ossa];
             var spoglie = Fabbrica.Spoglie(0);
             Check("si salva la meta' delle comuni, il resto va nelle spoglie", keptOssa == before[Risorse.Ossa] / 2 && spoglie[Risorse.Ossa] == before[Risorse.Ossa] - before[Risorse.Ossa] / 2 &&
@@ -248,8 +298,10 @@ namespace PryingEyes.Cattedrale
             Check("dopo tre ondate arriva il boss", bossSeen);
             Check("caduto il boss, l'uscita si apre", fd.ExitOpen, $"ondate del livello {RoundDirector.I.FloorWaves}");
             Check("il trofeo del Cardinale e' gia' nel magazzino", Fabbrica.Banca.Get(Risorse.Reliquie) == 3 && Fabbrica.BossVinto(0), $"reliquie {Fabbrica.Banca.Get(Risorse.Reliquie)}");
-            yield return new WaitForSeconds(1.6f);         // il cancello finisce di alzarsi
+            float tg = Time.time;                          // il cancello finisce di alzarsi: un colpo e 1,3 s di catena, un tempo fisso arrivava a volte prima
+            while (!fd.cur.exit.IsOpen && Time.time - tg < 6f) yield return null;
             Check("l'uscita del boss risale alla cattedrale", fd.cur.exit.Prompt != null && fd.cur.exit.Prompt.StartsWith("RISALI"), fd.cur.exit.Prompt ?? "");
+            Check("le ondate vere superate fanno contare la spedizione", Fabbrica.OndataFatta, $"ondate del livello {RoundDirector.I.FloorWaves}");
             Shot("04_boss_caduto");
             fd.cur.exit.Use();
             yield return WaitHub();
@@ -258,12 +310,190 @@ namespace PryingEyes.Cattedrale
             // ---- una spedizione sospesa che non si riprende vale una morte
             yield return DiscardChecks();
 
+            // ---- scendere e risalire subito porta su lo zaino e basta: i punti di partenza non diventano oboli e il mercato resta com'era
+            SurvivalMode.Hold(true);
+            int early = Fabbrica.NumeroGiro, trips = Fabbrica.D.estrazioni, coins = Fabbrica.Banca.Get(Risorse.Oboli);
+            yield return Descend(0);
+            var back = Find<ScalaRisalita>(_ => true);
+            bool found = back != null;                        // dopo la risalita la scala non c'e' piu' (un oggetto distrutto vale null)
+            if (found) back.Use();                            // che con F si risalga e' gia' provato sopra: qui si guarda cosa porta su
+            yield return WaitHub();
+            Check("risalire prima della prima ondata non da' oboli ne' un mercato nuovo", found && fd.InHub && !Fabbrica.Spedizione.Active && Fabbrica.Banca.Get(Risorse.Oboli) == coins && Fabbrica.NumeroGiro == early && Fabbrica.D.estrazioni == trips,
+                $"scala {found}, in cattedrale {fd.InHub}, oboli {coins} -> {Fabbrica.Banca.Get(Risorse.Oboli)}, giro {early} -> {Fabbrica.NumeroGiro}, risalite {trips} -> {Fabbrica.D.estrazioni}");
+
             // ---- il salvataggio: ricaricato da capo, dice le stesse cose
             var bank = Fabbrica.Banca.Snapshot(); var built = string.Join(",", Fabbrica.Albero.BuiltIds());
             Fabbrica.Carica(true);
             Check("il salvataggio ricaricato e' identico", Fabbrica.Banca.Snapshot().Equals(bank) && string.Join(",", Fabbrica.Albero.BuiltIds()) == built, $"[{Fabbrica.Banca.Snapshot()}] {built}");
+            Check("anche la tempra e il progetto seguito sono nel salvataggio", Fabbrica.GradoTempra(Tempre.Lame) == 1 && Fabbrica.Seguita == "vetrata_cardinale", $"lame {Fabbrica.GradoTempra(Tempre.Lame)}, progetto '{Fabbrica.Seguita}'");
             Check("il cancello del Teatro si puo' costruire con le reliquie", Fabbrica.Albero.Unlocked("cancello_teatro"));
             Shot("05_ritorno");
+
+            yield return AllWorks();
+        }
+
+        /// <summary>Tutte le opere in piedi: le vetrate dei boss, il rosone e il cleristorio est si vedono dalla navata (prima li copriva la parete interna), ogni festa guarda da un posto libero e, con
+        /// -cattedraleshots, si fotografa a meta'.</summary>
+        IEnumerator AllWorks()
+        {
+            var fd = Fd;
+            var plenty = new List<(string, int)>();
+            foreach (var r in Risorse.Tutte) plenty.Add((r.id, 999));
+            Fabbrica.Banca.Deposit(Bundle.Of(plenty.ToArray()));
+            for (bool more = true; more;)
+            {
+                more = false;
+                foreach (var o in Opere.Elenco) if (!Fabbrica.InPiedi(o.id) && Fabbrica.Costruisci(o.id) == WorkTree.Check.Ok) more = true;
+            }
+            fd.HubBuilt(Opere.Of("rosone"));
+            yield return WaitHub(60f);
+            yield return new WaitForSeconds(0.5f);
+            Physics.SyncTransforms();
+            string covered = VetriCoperti(fd.cur);
+            Check("con tutte le opere le vetrate dei boss, il rosone e il cleristorio si vedono dalla navata", Find<CantiereOpera>(_ => true) == null && covered.Length == 0, covered);
+            string blocked = VeduteOccupate(fd.cur);
+            Check("ogni festa guarda da un posto libero, senza niente davanti agli occhi", blocked.Length == 0, blocked);
+            if (!Photos) yield break;
+            foreach (var o in Opere.Elenco)
+            {
+                var party = OperaCompiuta.Avvia(fd.cur, o);
+                if (party == null) continue;
+                yield return new WaitForSeconds(2.8f);
+                System.IO.Directory.CreateDirectory(TestPaths.Out("cattedrale/feste"));
+                ShotCeremony("feste/" + o.id);
+                if (party != null) Destroy(party.gameObject);
+                yield return null;
+                yield return null;
+            }
+        }
+
+        /// <summary>Le finestre alte della cattedrale (le vetrate dei boss, il cleristorio est, il rosone): guardandole dalla navata si arriva al vetro, a meta' dello spessore del muro, e non alla parete.
+        /// Vuoto se si vedono tutte.</summary>
+        public static string VetriCoperti(FloorInstance floor)
+        {
+            var bad = new System.Text.StringBuilder();
+            var frame = floor != null && floor.frame != null ? floor.frame.position : Vector3.zero;
+            void Look(string what, Vector3 from, Vector3 glass, int axis)
+            {
+                Vector3 a = from + frame, d = glass + frame - a;
+                if (!Physics.Raycast(a, d.normalized, out var hit, d.magnitude + 0.5f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{what}: niente]");
+                else if (Mathf.Abs((hit.point - frame)[axis] - glass[axis]) > 0.08f) bad.Append($" [{what}: {hit.collider.name} a {(hit.point - frame)[axis]:F2} invece di {glass[axis]:F2}]");
+            }
+            foreach (int dm in HubPlan.VetrateZ)
+            {
+                float z = dm * 0.1f;
+                Look($"vetrata ovest a {z:F1}", new Vector3(18f, 5f, z), new Vector3(12f, 9.6f, z), 0);
+                Look($"finestra est a {z:F1}", new Vector3(18f, 5f, z), new Vector3(24f, 9.6f, z), 0);
+            }
+            Look("rosone", new Vector3(18f, 5f, 30f), new Vector3(18f, 9.8f, 24f), 2);
+            return bad.ToString();
+        }
+
+        /// <summary>Le vedute delle feste con l'occhio dentro qualcosa o con qualcosa a un palmo, all'inizio, a meta' e alla fine del percorso. Vuoto se sono tutte libere.</summary>
+        public static string VeduteOccupate(FloorInstance floor)
+        {
+            var bad = new System.Text.StringBuilder();
+            foreach (var o in Opere.Elenco)
+                foreach (float k in new[] { 0f, 0.5f, 1f })
+                {
+                    OperaCompiuta.Veduta(floor, o.id, k, out var eye, out var look);
+                    if (Physics.CheckSphere(eye, 0.15f, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: l'occhio e' dentro qualcosa]");
+                    else if (Physics.Linecast(eye, Vector3.Lerp(eye, look, 0.3f), out var hit, HotelNav.EnvMask, QueryTriggerInteraction.Ignore)) bad.Append($" [{o.id} a {k}: {hit.collider.name} a {hit.distance:F1} m dagli occhi]");
+                }
+            return bad.ToString();
+        }
+
+        /// <summary>La festa delle volte nella cattedrale ferma (le sonde dei riflessi si fotografano intanto): c'e', nasconde l'HUD, finisce da sola e ridà il gioco.</summary>
+        IEnumerator VaultsParty(GameManager gm)
+        {
+            var party = OperaCompiuta.Corrente;
+            var screen = gm.hud.GetComponent<Canvas>();
+            Check("costruite le volte comincia la loro festa, senza l'HUD", party != null && party.Opera == "volte" && !screen.enabled && gm.player.invulnerable,
+                $"festa {(party == null ? "nessuna" : party.Opera)}, hud {screen.enabled}, al sicuro {gm.player.invulnerable}");
+            if (party != null) { yield return new WaitForSeconds(2.4f); ShotCeremony("02_festa_volte"); }
+            float from = Time.realtimeSinceStartup;
+            while (OperaCompiuta.Corrente != null && Time.realtimeSinceStartup - from < 20f) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Check("finita la festa si torna a giocare", OperaCompiuta.Corrente == null && screen.enabled && !gm.player.invulnerable && !GameMenu.Overlay && gm.player.alive,
+                $"festa {OperaCompiuta.Corrente != null}, hud {screen.enabled}, al sicuro {gm.player.invulnerable}, interfaccia sopra {GameMenu.Overlay}");
+        }
+
+        /// <summary>La Fabbrica dal leggio del registro: il colpo del maestro (tre centri e tre a vuoto), una tempra lasciata al maestro, la commissione di un banco, il progetto seguito.</summary>
+        IEnumerator WorkshopChecks(GameManager gm)
+        {
+            var h = gm.hud;
+            var book = Find<RegistroFabbrica>(_ => true);
+            if (book != null) yield return Use(book, "registro della Fabbrica");
+            Check("il registro apre la Fabbrica sulla pianta delle opere", h.FabbricaIsOpen && h.FabbricaPageIndex == 0 && !h.FabbricaOpere.Asking, h.FabbricaIsOpen ? $"pagina {h.FabbricaPageIndex}" : "chiusa");
+            yield return new WaitForSeconds(0.4f);
+            Shot("02b_pianta");
+
+            h.SelectFabPage(2);
+            var forge = h.FabbricaOfficina;
+            var box = Ricette.Of("ric_carillon");
+            Fabbrica.Banca.Deposit(box.ingredienti);
+            forge.Select(h, box.id);
+            yield return new WaitForSeconds(0.4f);
+            Shot("02c_officina");
+            int wood = Fabbrica.Banca.Get(Risorse.Legno), boxes = Fabbrica.Banca.Get(Rifornimenti.Carillon);
+            bool started = forge.Start(h);
+            Check("al lavoro si apre l'incudine, e non si paga ancora", started && forge.Forging && Fabbrica.Banca.Get(Risorse.Legno) == wood, h.FabbricaToast);
+            yield return new WaitForSeconds(0.35f);
+            forge.Strike(h, forge.ZoneCentre);
+            yield return new WaitForSeconds(0.12f);
+            Shot("02d_incudine");
+            for (int i = 1; i < Colpo.Colpi; i++) { yield return new WaitForSeconds(0.55f); forge.Strike(h, forge.ZoneCentre); }
+            Check("tre centri: il carillon e uno in piu', pagati una volta", forge.Finished && forge.Hits == Colpo.Colpi && Fabbrica.Banca.Get(Rifornimenti.Carillon) == boxes + 2 && Fabbrica.Banca.Get(Risorse.Legno) == wood - box.ingredienti[Risorse.Legno],
+                $"centri {forge.Hits}, carillon {boxes} -> {Fabbrica.Banca.Get(Rifornimenti.Carillon)}; {h.FabbricaToast}");
+            h.FabbricaConferma();
+
+            var water = Ricette.Of("ric_acquasanta");
+            Fabbrica.Banca.Deposit(water.ingredienti);
+            forge.Select(h, water.id);
+            int flasks = Fabbrica.Banca.Get(Rifornimenti.Acquasanta), bones = Fabbrica.Banca.Get(Risorse.Ossa);
+            forge.Start(h);
+            for (int i = 0; i < Colpo.Colpi; i++) { yield return new WaitForSeconds(0.55f); forge.Strike(h, 0f); }
+            Check("tre colpi a vuoto: il lavoro si fa lo stesso, si paga e non c'e' premio", forge.Finished && forge.Hits == 0 && Fabbrica.Banca.Get(Rifornimenti.Acquasanta) == flasks + 1 && Fabbrica.Banca.Get(Risorse.Ossa) == bones - water.ingredienti[Risorse.Ossa],
+                $"centri {forge.Hits}, ampolle {flasks} -> {Fabbrica.Banca.Get(Rifornimenti.Acquasanta)}; {h.FabbricaToast}");
+            h.FabbricaConferma();
+
+            var blades = Tempre.Of(Tempre.Lame);
+            Fabbrica.Banca.Deposit(blades.costi[0]);
+            forge.Select(h, blades.id);
+            float damage = Fabbrica.DannoMul;
+            bool done = forge.LetMaster(h);
+            Check("la tempra delle lame, lasciata al maestro: il cinque per cento di danno in piu'", done && Fabbrica.GradoTempra(blades.id) == 1 && Mathf.Abs(Fabbrica.DannoMul - damage - 0.05f) < 1e-3f,
+                $"grado {Fabbrica.GradoTempra(blades.id)}, danno {damage:F2} -> {Fabbrica.DannoMul:F2}; {h.FabbricaToast}");
+            Fabbrica.Banca.Deposit(blades.costi[1]);
+            Check("il secondo grado delle lame aspetta la Forgia", Fabbrica.PuoTemprare(blades.id) == Fabbrica.EsitoTempra.Chiusa, Fabbrica.PuoTemprare(blades.id).ToString());
+
+            var cart = System.Array.Find(Listino.Banchi, b => b.id == "ossaio");
+            var order = Fabbrica.Richiesta(cart);
+            Fabbrica.Banca.Deposit(order.risorsa, order.quanti);
+            int coins = Fabbrica.Banca.Get(Risorse.Oboli);
+            bool delivered = h.OpenMarket(cart.id, order.id) && h.FabbricaConferma();
+            Check("la commissione dell'ossaio si consegna dal suo banco e paga", delivered && Fabbrica.Banca.Get(Risorse.Oboli) == coins + order.oboli && Fabbrica.Mercato.Left(order.id) == 0,
+                $"{order.quanti} {order.risorsa} per {order.oboli} oboli: {coins} -> {Fabbrica.Banca.Get(Risorse.Oboli)}; {h.FabbricaToast}");
+
+            // l'avanzo: quello che nessun'opera ancora da fare chiede, al carro dell'ossaio, con due pressioni
+            Fabbrica.Banca.Deposit(Risorse.Ossa, 600);
+            var surplus = Fabbrica.AvanzoDi(cart, out int gain);
+            int stored = Fabbrica.Banca.Get(Risorse.Ossa), paid = Fabbrica.Banca.Get(Risorse.Oboli), needed = 0;
+            foreach (var o in Opere.Elenco) if (!Fabbrica.InPiedi(o.id)) needed += o.costo[Risorse.Ossa];
+            bool asked = h.OpenMarket(cart.id, "avanzo") && h.FabbricaConferma() && Fabbrica.Banca.Get(Risorse.Ossa) == stored;
+            bool sold = h.FabbricaConferma();
+            Check("l'avanzo si vende alla seconda pressione e lascia tutto quello che le opere chiedono",
+                asked && sold && gain > 0 && Fabbrica.Banca.Get(Risorse.Oboli) == paid + gain && Fabbrica.Banca.Get(Risorse.Ossa) == stored - surplus[Risorse.Ossa] && Fabbrica.Banca.Get(Risorse.Ossa) >= needed,
+                $"ossa {stored} -> {Fabbrica.Banca.Get(Risorse.Ossa)} (le opere ne chiedono {needed}), oboli {paid} -> {Fabbrica.Banca.Get(Risorse.Oboli)} (attesi +{gain}); {h.FabbricaToast}");
+
+            bool open = h.OpenWorks("vetrata_cardinale", true) && !h.FabbricaOpere.Asking;
+            h.FabbricaConferma();
+            Check("un'opera che non si puo' ancora costruire si segue come progetto", open && Fabbrica.Seguita == "vetrata_cardinale", $"aperta {open}, seguita '{Fabbrica.Seguita}'");
+            h.CloseFabbrica(false);
+            Check("chiusa la finestra si torna a giocare", !h.FabbricaIsOpen && !GameMenu.Overlay);
+            yield return new WaitForSeconds(0.8f);
+            Check("l'HUD mostra il progetto e quello che gli manca", h.ProjectShown == Opere.Of("vetrata_cardinale").nome && h.ProjectLines.Contains("reliquie"), $"'{h.ProjectShown}': {h.ProjectLines.Replace('\n', ' ')}");
+            Shot("02e_progetto");
         }
 
         /// <summary>Salva a meta' del primo livello con un equipaggiamento riconoscibile, azzera tutto come in una sessione nuova e riprende: ogni cosa
@@ -332,6 +562,7 @@ namespace PryingEyes.Cattedrale
                 $"{(after != null ? after.Access.OpenRooms.Count : -1)} aperte (erano {openBefore}), area {bought}, porte su {doorsUp}");
             Check("il file e' stato consumato: si riprende una volta sola", !Roster.HasRun(owner));
             Check("riprendere non conta una discesa ne' una spedizione in piu'", Fabbrica.D.livelliScesi == descended && Fabbrica.D.spedizioni == trips, $"scese {Fabbrica.D.livelliScesi} (erano {descended}), spedizioni {Fabbrica.D.spedizioni} (erano {trips})");
+            Check("la spedizione ripresa ricorda l'ondata superata", run.state.Has("noWaveYet") && Fabbrica.OndataFatta, $"nel file {(run.state.Has("noWaveYet") ? run.state.Bool("noWaveYet").ToString() : "niente")}, ripresa {Fabbrica.OndataFatta}");
         }
 
         /// <summary>"Ricomincia dalla cattedrale" (RunSave.Discard): lo zaino sospeso conta come una morte, il file non si distrugge.</summary>

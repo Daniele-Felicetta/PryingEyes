@@ -37,6 +37,7 @@ namespace PryingEyes.Proc
             var sky = DesertSky.Create(Camera.main);
             for (int i = 1; i < Seats.All.Count; i++)
                 if (Seats.All[i].camera != null) sky.AttachExtra(Seats.All[i].camera);      // ogni posto ha il suo sfondo e la sua cupola (DesertSky)
+            marketDay = -1;                        // il mercato di questa partita comincia dal suo primo giorno (FloorDirector.Bottega.cs)
             Desert = DesertDirector.Create(gm.player.transform, terrain);
             yield return null;
             yield return GoToHub(null, true, null, 0f, "IL DESERTO", DesertIslandBody.Active
@@ -44,12 +45,13 @@ namespace PryingEyes.Proc
                 : "Scendi la scalinata: là fuori il giorno è appena cominciato.");
         }
 
-        /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi. L'arrivo e' ai piedi della scalinata; uscendo da un
-        /// dungeon e' davanti al suo cancello ('at'), e allora si aspetta anche che il guscio dell'edificio ('shell') sia costruito.</summary>
+        /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi. L'arrivo e' 'at' (dove si stava, o davanti al cancello
+        /// di un dungeon: allora si aspetta anche che il guscio dell'edificio 'shell' sia costruito) oppure dove il giocatore e' appena nato. La sabbia e la navmesh si fanno solo attorno ai giocatori:
+        /// un punto lontano da tutti non sarebbe mai pronto.</summary>
         IEnumerator DesertWaitReady(Vector3? at = null, Site shell = null)
         {
             float t = 0f;
-            var here = at ?? new Vector3(18f, 0f, -12f);
+            var here = at ?? (gm.player != null ? gm.player.transform.position : new Vector3(18f, 0f, -12f));
             while (t < 25f)
             {
                 bool ground = DesertTerrain.I != null && DesertTerrain.I.Ready(here, 45f);

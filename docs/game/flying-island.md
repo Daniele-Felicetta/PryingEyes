@@ -100,6 +100,8 @@ Said here so they can be changed. Each number is a constant of `Rules/Desert/Des
 - **The cathedral is built at the origin, as always, and then carried up** (`DesertIslandBody.Dock`). All the cathedral's code works in plan coordinates (the plan's x and z are the world's), and rewriting it for a moving frame would have
   touched hundreds of lines. So the island's frame is the plan's, the world is the island's position plus the plan, and anything that has to place something in plan coordinates later (the Library that renews itself) brings the cathedral back to the origin for the length of one call and puts it up again.
 - **A work built in the cathedral rebuilds it** (as always), and **while it is rebuilt the island waits** and the player keeps their place on it. The rock does not go: the deck is never missing under the player's feet.
+  Until 4 December 2026 the screen then stayed black for up to 25 seconds when the island was far from the first day's stairs
+  ([cathedral-and-catacombs.md](cathedral-and-catacombs.md#in-the-desert)); `-desertonly cantiere` builds with the island 900 m away.
   In split screen the rebuild is for every seat: each one is put back where it was (the bounds of the cathedral are in the island's frame, `FloorInstance.frame`, so a seat on the sand below is not inside them and is not touched), and a work built by any seat stands for all
   (`Fabbrica.InPiedi`, in [cathedral-and-catacombs.md](cathedral-and-catacombs.md)).
 - **The garage is on the island, and what is parked is carried by it.** A parked bike is a child of the island (of the platform, when it stands on the lift), and the bay it goes back to at a rebirth is kept in the island's frame (`DesertBike.frame`, `home`). A ridden bike belongs to the world

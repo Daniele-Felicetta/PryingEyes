@@ -35,6 +35,7 @@ static partial class Program
         subject = "loot"; Loot();
         subject = "expedition"; Expeditions();
         subject = "catalog"; Catalog();
+        subject = "workshop"; Workshop();
         var report = new { schemaVersion = 1, operation = "economy.rules", ok, findings };
         if (args.Length > 0) File.WriteAllText(args[0], JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine(ok ? "ECONOMY_RULES_PASS" : "ECONOMY_RULES_FAIL");
