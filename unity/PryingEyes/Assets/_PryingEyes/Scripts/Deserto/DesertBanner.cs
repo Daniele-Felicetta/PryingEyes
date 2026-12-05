@@ -111,7 +111,9 @@ namespace PryingEyes.Deserto
             {
                 var face = new Vector3(-best.CenterX, 0f, -best.CenterZ);
                 face = face.sqrMagnitude < 1f ? Vector3.back : face.normalized;
-                return Place(parent, new Vector3(best.CenterX, site.padY + best.wallH + 0.14f, best.CenterZ), face, phase, 2.0f, false, true);
+                // on a theatre the mast stands on the ridge of the pitched roof (FloorBuilder.Theatre.cs)
+                float roof = FloorBuilder.LegacyWalls ? 0f : TheatreDress.Lift(site.plan, best);
+                return Place(parent, new Vector3(best.CenterX, site.padY + best.wallH + 0.14f + roof, best.CenterZ), face, phase, 2.0f, false, true);
             }
             float ax = Mathf.Abs(site.fx0) < Mathf.Abs(site.fx1) ? site.fx0 : site.fx1, az = Mathf.Abs(site.fz0) < Mathf.Abs(site.fz1) ? site.fz0 : site.fz1;
             var toward = new Vector3(-ax, 0f, -az);

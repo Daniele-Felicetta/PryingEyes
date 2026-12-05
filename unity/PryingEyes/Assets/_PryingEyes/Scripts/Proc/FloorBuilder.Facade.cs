@@ -197,7 +197,7 @@ namespace PryingEyes.Proc
             {
                 var r = plan.rooms[ri];
                 if (r.Open || r.IsLift) continue;
-                var st = cathedralStone && plan.hub ? FacadeKit.Cathedral() : FacadeKit.For(plan.theme, r.church, palette);
+                var st = cathedralStone && plan.hub ? FacadeKit.Cathedral() : Towered ? FacadeKit.Tower(FacadeTower) : FacadeKit.For(plan.theme, r.church, palette);
                 bool roofed = roofs && HasRoof(r);
                 bool crumble = r.crumble && r.ruined;
                 foreach (var s in Sides)
@@ -217,7 +217,7 @@ namespace PryingEyes.Proc
                 if (roofed)
                 {
                     AddRoof(plan, r, y0, st, crown, detail, dress, turrets);
-                    if (roofPhysics != null) AddRoof(plan, r, y0, st, crown, false, roofPhysics, turrets);
+                    if (roofPhysics != null) AddRoof(plan, r, y0, st, crown, false, roofPhysics, turrets, true);
                 }
             }
             if (cathedralStone && plan.hub) CathedralSagrato(plan, dress);
@@ -231,6 +231,9 @@ namespace PryingEyes.Proc
             bool flat = w.breaks == null && Mathf.Abs(w.top(0f) - w.top(len)) < 0.01f && !crumble;
             bool ax = Plan.AlongX(s);
             float sa = w.sa;
+            // the towers of the desert have an outside of their own (FloorBuilder.Tower.cs), and so do the walls of its theatres (FloorBuilder.Theatre.cs)
+            if (Towered && st.stones == null && flat) { TowerRun(plan, r, s, seg, w, st, roofed, crown, farSkin, detail, dress, skin); return; }
+            if (TheatreWall(plan, r) && st.stones == null) { TheatreRun(plan, r, s, seg, w, st, roofed, crumble, farSkin, detail, dress, skin); return; }
             // le aperture sul vuoto che stanno su questo tratto
             var doors = new List<Vector2>(); var wins = new List<Opening>(); var cuts = new List<Vector2>();
             var gaps = new List<Vector3>();         // le porte senza architrave (Opening.Gap): da, a, altezza della testa
@@ -476,6 +479,7 @@ namespace PryingEyes.Proc
             {
                 dress.WallFace(st.wall, w.o, w.u, w.n, w.len, yMin, w.top, holes, w.sa, w.breaks, low, lowBreaks);
                 foreach (var h in holes) Flat(dress, st.glass, w, h.c - h.hw, h.c + h.hw, h.o.sill, Mathf.Min(h.o.top, w.top(h.c)), -0.06f);
+                if (TheatreWall(plan, r)) TheatreStep(plan, r, s, w, st, nb, holes, dress, detail);
             }
             if (st.stones != null)
             {
@@ -488,7 +492,8 @@ namespace PryingEyes.Proc
         }
 
         // ------------------------------------------------------------------ i tetti
-        static void AddRoof(Plan plan, Room r, float y0, FacadeStyle st, bool crown, bool detail, MeshBuilder mb, bool turrets = false)
+        /// <summary>'physics': the mesh is the collider of the roof, which keeps the plain shapes (the towers draw other turrets on the same footprints).</summary>
+        static void AddRoof(Plan plan, Room r, float y0, FacadeStyle st, bool crown, bool detail, MeshBuilder mb, bool turrets = false, bool physics = false)
         {
             float x0 = M(r.x0), x1 = M(r.x1), z0 = M(r.z0), z1 = M(r.z1);
             if (st.stones != null) { CathedralRoof(r, y0, st, detail, mb); return; }
@@ -507,7 +512,12 @@ namespace PryingEyes.Proc
             float y = y0 + r.wallH + 0.14f;
             Vector3 a = new Vector3(x0, y, z0), b = new Vector3(x0, y, z1), c = new Vector3(x1, y, z1), d = new Vector3(x1, y, z0);
             mb.Quad(st.roofFlat, a, b, c, d, new Vector2(x0, z0), new Vector2(x0, z1), new Vector2(x1, z1), new Vector2(x1, z0), Vector3.up);
-            if (turrets) Turrets(plan, r, y, st, mb, detail);
+            if (turrets)
+            {
+                if (Towered && !physics) TowerTurrets(plan, r, y, st, mb, detail);
+                else Turrets(plan, r, y, st, mb, detail);
+            }
+            if (Theatrical(plan) && TheatreRoofs(plan, r, y, st, mb, detail, physics)) return;          // the pitched roofs of a theatre (FloorBuilder.Theatre.cs)
             if (detail && r.kind != RoomKind.Corridoio && r.W * r.D > 2400)
             {
                 var rng = new Rng(unchecked(r.seed * 31 + r.variant * 17 + 5));
@@ -556,6 +566,29 @@ namespace PryingEyes.Proc
             return edge.other < 0 && !Covered(plan, cx + sx, cz + sz);
         }
 
+        /// <summary>A turret on a corner of a roof: the corner (dm) and which way it looks out, its side and the height of its body and of its roof, its middle (m) and the draws that go on after these.</summary>
+        struct Turret
+        {
+            public int cx, cz, sx, sz;
+            public float side, hb, hr, px, pz;
+            public Rng rng;
+        }
+
+        /// <summary>The turret of corner (i, j) of a room's roof (0 the low end of x and z, 1 the high one), if there is one there: the same for the roof's collider, the plain turrets and the towers'.</summary>
+        static bool TurretAt(Plan plan, Room r, int i, int j, float fixedSide, out Turret t)
+        {
+            t = default;
+            if (r.W < 60 || r.D < 60) return false;
+            int cx = i == 0 ? r.x0 : r.x1, cz = j == 0 ? r.z0 : r.z1, sx = i == 0 ? -1 : 1, sz = j == 0 ? -1 : 1;
+            if (Covered(plan, cx + sx, cz + sz) || Covered(plan, cx + sx, cz - sz) || Covered(plan, cx - sx, cz + sz)) return false;
+            var rng = new Rng(unchecked(r.seed * 37 + cx * 7 + cz * 13 + 3));
+            float side = rng.Range(2.8f, 3.4f), hb = rng.Range(3.2f, 4.4f), hr = rng.Range(2.6f, 3.6f);
+            if (fixedSide > 0f) side = fixedSide;              // il sagrato della cattedrale (DesertCathedral): torrette strette, per non toccare i banchi del mercato
+            // la faccia in fuori sta 40 cm oltre la linea del muro (25 oltre la faccia)
+            t = new Turret { cx = cx, cz = cz, sx = sx, sz = sz, side = side, hb = hb, hr = hr, px = M(cx) - sx * (side * 0.5f - 0.40f), pz = M(cz) - sz * (side * 0.5f - 0.40f), rng = rng };
+            return true;
+        }
+
         /// <summary>Le torrette agli angoli in fuori del tetto piano di una stanza dell'ultimo piano di una torre. Una torre era una scatola con i merli: dall'orizzonte non aveva nessuna sagoma. Un
         /// angolo e' in fuori se non c'e' nessuna stanza ne' di fronte all'angolo ne' accanto ai due muri che vi s'incontrano (si guardano tre punti a un decimetro da fuori); una stanza piu'
         /// stretta di 6 m non ne ha. Ogni torretta e' una scatola di pietra di 2,8-3,4 m che sporge di 25 cm dalla faccia dei muri (con il fondo: si vede da sotto), una cornice, un tetto a
@@ -563,17 +596,13 @@ namespace PryingEyes.Proc
         /// dall'angolo, quindi due torri non hanno le stesse torrette. Anche nella pelle di chi sta lontano: e' la parte grande della sagoma.</summary>
         internal static void Turrets(Plan plan, Room r, float roofY, FacadeStyle st, MeshBuilder mb, bool detail, float fixedSide = 0f, List<(Vector3 centre, Vector3 size)> solids = null)
         {
-            if (r.W < 60 || r.D < 60) return;
-            int[] xs = { r.x0, r.x1 }, zs = { r.z0, r.z1 };
             for (int i = 0; i < 2; i++)
                 for (int j = 0; j < 2; j++)
                 {
-                    int cx = xs[i], cz = zs[j], sx = i == 0 ? -1 : 1, sz = j == 0 ? -1 : 1;
-                    if (Covered(plan, cx + sx, cz + sz) || Covered(plan, cx + sx, cz - sz) || Covered(plan, cx - sx, cz + sz)) continue;
-                    var rng = new Rng(unchecked(r.seed * 37 + cx * 7 + cz * 13 + 3));
-                    float side = rng.Range(2.8f, 3.4f), hb = rng.Range(3.2f, 4.4f), hr = rng.Range(2.6f, 3.6f);
-                    if (fixedSide > 0f) side = fixedSide;              // il sagrato della cattedrale (DesertCathedral): torrette strette, per non toccare i banchi del mercato
-                    float px = M(cx) - sx * (side * 0.5f - 0.40f), pz = M(cz) - sz * (side * 0.5f - 0.40f);          // la faccia in fuori sta 40 cm oltre la linea del muro (25 oltre la faccia)
+                    if (!TurretAt(plan, r, i, j, fixedSide, out var q)) continue;
+                    int sx = q.sx, sz = q.sz;
+                    var rng = q.rng;
+                    float side = q.side, hb = q.hb, hr = q.hr, px = q.px, pz = q.pz;
                     mb.Box(st.wall, new Vector3(px, roofY + hb * 0.5f, pz), new Vector3(side, hb, side), 0f, false, true);
                     solids?.Add((new Vector3(px, roofY + hb * 0.5f, pz), new Vector3(side, hb, side)));          // chi cammina sul pavimento (il sagrato) non ci passa attraverso
                     float yc = roofY + hb + 0.15f;
