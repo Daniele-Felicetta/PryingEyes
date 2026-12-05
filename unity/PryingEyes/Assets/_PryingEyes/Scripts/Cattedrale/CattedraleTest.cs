@@ -13,9 +13,10 @@ namespace PryingEyes.Cattedrale
 {
     /// <summary>-autotest -cattedraletest [-seed N] [-cattedraleshots]: le due zone da soli, con il controller e le interazioni vere. Parte dalla
     /// cattedrale (profilo di prova azzerato), compra al mercato, costruisce due opere (la pianta si rifa': fonte al suo posto, la navata con il
-    /// tetto), scende nell'Ossario, raccoglie il bottino di un nemico, versa nella cassetta delle elemosine, risale dalla scala (zaino nel
-    /// magazzino, punti in oboli), muore in una seconda discesa (meta' delle comuni salve, il resto nelle spoglie), riprende le spoglie nella
-    /// terza, poi gioca il terzo livello: tre ondate, il Cardinale come boss del ramo, il trofeo e la risalita. Non tocca il salvataggio di chi gioca.</summary>
+    /// tetto), scende nell'Ossario, raccoglie il bottino di un nemico, trova la cassetta delle elemosine chiusa prima della prima ondata e poi ci
+    /// versa, risale dalla scala (zaino nel magazzino, punti in oboli), muore in una seconda discesa (meta' delle comuni salve, il resto nelle
+    /// spoglie), riprende le spoglie nella terza, poi gioca il terzo livello: tre ondate, il Cardinale come boss del ramo, il trofeo e la risalita;
+    /// infine scende e risale subito (niente oboli ne' mercato nuovo). Non tocca il salvataggio di chi gioca.</summary>
     public sealed class CattedraleTest : PlayerTest
     {
         protected override string Suite { get { return "cattedraletest"; } }
@@ -210,6 +211,15 @@ namespace PryingEyes.Cattedrale
             var carried = Fabbrica.Spedizione.Carried.Snapshot();
             Check("le risorse finiscono nello zaino, non nel magazzino", RisorsaPickup.statTaken > taken0 && !carried.IsEmpty, carried.ToString());
 
+            // ---- prima della prima ondata superata i punti non diventano oboli: la cassetta e' chiusa e la scala lo dice
+            gm.AddPoints(600);
+            int closedScore = gm.score, closedOboli = Fabbrica.Banca.Get(Risorse.Oboli);
+            if (alms != null) yield return Use(alms, "cassetta delle elemosine, chiusa");
+            Check("prima di un'ondata superata la cassetta e' chiusa e la scala dice che i punti non valgono", gm.score == closedScore && Fabbrica.Banca.Get(Risorse.Oboli) == closedOboli &&
+                alms != null && alms.Prompt.Contains("prima ondata") && stair != null && stair.Prompt.Contains("dopo un'ondata"),
+                $"punti {closedScore}->{gm.score}, oboli {closedOboli}->{Fabbrica.Banca.Get(Risorse.Oboli)}; {alms?.Prompt} | {stair?.Prompt}");
+            Fabbrica.OndataSuperata();          // come una prima ondata superata (quelle vere si fanno al terzo livello, sotto)
+
             // ---- la spedizione sospesa: si salva, si riprende nello stesso posto e si ritrova tutto (zaino, punti, armi, perk, magie, lanci)
             yield return RunSaveChecks(fd, gm);
             stair = Find<ScalaRisalita>(_ => true);          // il livello e' stato ricostruito: le cose di prima non ci sono piu'
@@ -236,6 +246,7 @@ namespace PryingEyes.Cattedrale
                 $"giro {round} -> {Fabbrica.NumeroGiro}, commissione {Fabbrica.Mercato.Left("com_ossaio")}");
 
             // ---- seconda discesa: la morte
+            int deathRound = Fabbrica.NumeroGiro;
             yield return Descend(0);
             Catacombe.forceNext = true;
             yield return KillOneFor(Enemy.EnemyType.Statua);
@@ -248,6 +259,7 @@ namespace PryingEyes.Cattedrale
             yield return new WaitForSeconds(0.5f);
             yield return WaitHub(20f);
             Check("morire riporta alla cattedrale", fd.InHub && Fabbrica.D.morti == 1);
+            Check("morire prima della prima ondata non rinnova il mercato", Fabbrica.NumeroGiro == deathRound, $"giro {deathRound} -> {Fabbrica.NumeroGiro}");
             int keptOssa = Fabbrica.Banca.Get(Risorse.Ossa) - bankBefore[Risorse.Ossa];
             var spoglie = Fabbrica.Spoglie(0);
             Check("si salva la meta' delle comuni, il resto va nelle spoglie", keptOssa == before[Risorse.Ossa] / 2 && spoglie[Risorse.Ossa] == before[Risorse.Ossa] - before[Risorse.Ossa] / 2 &&
@@ -289,6 +301,7 @@ namespace PryingEyes.Cattedrale
             float tg = Time.time;                          // il cancello finisce di alzarsi: un colpo e 1,3 s di catena, un tempo fisso arrivava a volte prima
             while (!fd.cur.exit.IsOpen && Time.time - tg < 6f) yield return null;
             Check("l'uscita del boss risale alla cattedrale", fd.cur.exit.Prompt != null && fd.cur.exit.Prompt.StartsWith("RISALI"), fd.cur.exit.Prompt ?? "");
+            Check("le ondate vere superate fanno contare la spedizione", Fabbrica.OndataFatta, $"ondate del livello {RoundDirector.I.FloorWaves}");
             Shot("04_boss_caduto");
             fd.cur.exit.Use();
             yield return WaitHub();
@@ -296,6 +309,17 @@ namespace PryingEyes.Cattedrale
 
             // ---- una spedizione sospesa che non si riprende vale una morte
             yield return DiscardChecks();
+
+            // ---- scendere e risalire subito porta su lo zaino e basta: i punti di partenza non diventano oboli e il mercato resta com'era
+            SurvivalMode.Hold(true);
+            int early = Fabbrica.NumeroGiro, trips = Fabbrica.D.estrazioni, coins = Fabbrica.Banca.Get(Risorse.Oboli);
+            yield return Descend(0);
+            var back = Find<ScalaRisalita>(_ => true);
+            bool found = back != null;                        // dopo la risalita la scala non c'e' piu' (un oggetto distrutto vale null)
+            if (found) back.Use();                            // che con F si risalga e' gia' provato sopra: qui si guarda cosa porta su
+            yield return WaitHub();
+            Check("risalire prima della prima ondata non da' oboli ne' un mercato nuovo", found && fd.InHub && !Fabbrica.Spedizione.Active && Fabbrica.Banca.Get(Risorse.Oboli) == coins && Fabbrica.NumeroGiro == early && Fabbrica.D.estrazioni == trips,
+                $"scala {found}, in cattedrale {fd.InHub}, oboli {coins} -> {Fabbrica.Banca.Get(Risorse.Oboli)}, giro {early} -> {Fabbrica.NumeroGiro}, risalite {trips} -> {Fabbrica.D.estrazioni}");
 
             // ---- il salvataggio: ricaricato da capo, dice le stesse cose
             var bank = Fabbrica.Banca.Snapshot(); var built = string.Join(",", Fabbrica.Albero.BuiltIds());
@@ -538,6 +562,7 @@ namespace PryingEyes.Cattedrale
                 $"{(after != null ? after.Access.OpenRooms.Count : -1)} aperte (erano {openBefore}), area {bought}, porte su {doorsUp}");
             Check("il file e' stato consumato: si riprende una volta sola", !Roster.HasRun(owner));
             Check("riprendere non conta una discesa ne' una spedizione in piu'", Fabbrica.D.livelliScesi == descended && Fabbrica.D.spedizioni == trips, $"scese {Fabbrica.D.livelliScesi} (erano {descended}), spedizioni {Fabbrica.D.spedizioni} (erano {trips})");
+            Check("la spedizione ripresa ricorda l'ondata superata", run.state.Has("noWaveYet") && Fabbrica.OndataFatta, $"nel file {(run.state.Has("noWaveYet") ? run.state.Bool("noWaveYet").ToString() : "niente")}, ripresa {Fabbrica.OndataFatta}");
         }
 
         /// <summary>"Ricomincia dalla cattedrale" (RunSave.Discard): lo zaino sospeso conta come una morte, il file non si distrugge.</summary>

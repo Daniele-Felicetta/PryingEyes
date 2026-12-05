@@ -94,7 +94,8 @@ The game only lets a player save where saving is honest (`FloorDirector.SuspendP
 - between waves, never during one;
 - before the exit has opened (after the boss or the last wave the level is finished: go down or up first).
 
-**What it keeps:** the branch, the level and its seed, the points, the satchel, whether the return bell was used, the maps revealed, the
+**What it keeps:** the branch, the level and its seed, the points, the satchel, whether the return bell was used, whether a wave has been
+cleared ([the first wave](cathedral-and-catacombs.md#the-first-wave); expeditions saved before that rule count as fought), the maps revealed, the
 weapons (by id, with mode, upgrade, magazine and reserve ammunition), the perks bought and the revive used, the second hand's magic
 (grimoires, essence, the chosen spell and weapon seal), the equipment (grenades, lures, mines) and the areas already bought on that level (their
 doors are up again, so the points they cost are not paid twice). **What it does not keep:** where the player stands, the enemies, the wave (the

@@ -303,7 +303,7 @@ namespace PryingEyes.Cattedrale
 
     public sealed class BancoDef { public string id, nome, mercante; public string[] offerte; }
 
-    /// <summary>Il listino del mercato sul sagrato: quattro banchi. Si paga in oboli; le scorte tornano piene a ogni ritorno dalle catacombe. I mercanti
+    /// <summary>Il listino del mercato sul sagrato: quattro banchi. Si paga in oboli; le scorte tornano piene a ogni giro nuovo (<see cref="Giro"/>). I mercanti
     /// comprano e vendono le risorse comuni e rare; quelle dei boss no.</summary>
     public static class Listino
     {
@@ -349,6 +349,17 @@ namespace PryingEyes.Cattedrale
 
         /// <summary>La cassetta delle elemosine nei livelli: versi 500 punti e diventano subito oboli, uno ogni 15 (al sicuro anche se muori).</summary>
         public const int Elemosina = 500, ElemosinaOgni = 15;
+
+        // I punti di partenza sono un regalo del gioco e non devono diventare oboli da soli: senza queste due regole bastava scendere e
+        // risalire subito (o versarli nella cassetta, o morire col Confessionale) per avere oboli e un mercato nuovo senza aver combattuto.
+
+        /// <summary>La spedizione conta (i punti diventano oboli risalendo, morendo o nella cassetta; il mercato fa un giro nuovo; la risalita vale
+        /// esperienza): nelle spedizioni dalla cattedrale dopo la prima ondata superata. Il bottino diretto non ha ritorni e conta sempre.</summary>
+        public static bool SpedizioneConta(bool diretta, bool ondataFatta) => diretta || ondataFatta;
+
+        /// <summary>Quanti punti mancano, a chi ne ha 'punti', per versarne <see cref="Elemosina"/> nella cassetta (0: si puo'). Nel bottino diretto
+        /// (il deserto) i punti di partenza non si versano: si offre solo quello che si ha in piu'.</summary>
+        public static int ElemosinaMancano(int punti, int diPartenza, bool diretta) => Math.Max(0, Elemosina + (diretta ? Math.Max(0, diPartenza) : 0) - Math.Max(0, punti));
     }
 
     // ---------------------------------------------------------------- bottino dei nemici

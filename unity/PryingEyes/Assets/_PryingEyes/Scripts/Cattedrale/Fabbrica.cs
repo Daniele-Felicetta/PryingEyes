@@ -53,6 +53,8 @@ namespace PryingEyes.Cattedrale
             /// <summary>Vero se il bottino va subito nel magazzino (cooperativa e schermo condiviso, dove non si torna alla cattedrale).</summary>
             public bool diretta;
             public bool campanellaUsata;
+            /// <summary>La spedizione in corso ha superato almeno un'ondata (<see cref="Listino.SpedizioneConta"/>).</summary>
+            public bool ondataFatta;
             /// <summary>Opere che il file nomina e questa versione non conosce (le ha aggiunte una versione piu' nuova): si rimettono nel file a ogni salvataggio.</summary>
             readonly List<string> sconosciute = new List<string>();
 
@@ -281,6 +283,14 @@ namespace PryingEyes.Cattedrale
         public static bool CampanellaPronta => Costruita("campanile") && InGioco && !Diretta && !S.campanellaUsata;
         public static bool CampanellaUsata => S.campanellaUsata;
         public static void UsaCampanella() => S.campanellaUsata = true;
+        public static bool OndataFatta => S.ondataFatta;
+        /// <summary>La spedizione di chi gira ha superato un'ondata (RoundDirector).</summary>
+        public static void OndataSuperata() => S.ondataFatta = true;
+        /// <summary>I punti diventano oboli e il mercato si rinnova? (<see cref="Listino.SpedizioneConta"/>)</summary>
+        public static bool Conta => Listino.SpedizioneConta(S.diretta, S.ondataFatta);
+        /// <summary>I punti che mancano a chi ne ha 'punti' per la cassetta delle elemosine o l'offertorio del deserto (0: si puo', se la spedizione <see cref="Conta"/>).</summary>
+        public static int ElemosinaMancano(int punti) => Listino.ElemosinaMancano(punti, PuntiIniziali, S.diretta);
+        public static string TiMancano(int punti) => punti == 1 ? "ti manca 1 punto" : $"ti mancano {punti} punti";
 
         public static WorkTree.Check Costruisci(string id)
         {
@@ -305,7 +315,7 @@ namespace PryingEyes.Cattedrale
         /// <summary>Accende uno dei ceri dell'altare: la benedizione della prossima spedizione.</summary>
         public static void Benedici(string id) { Carica(); S.d.benedizione = Benedizioni.Of(id) != null ? id : ""; Salva(true); Cambiata?.Invoke(); }
 
-        /// <summary>I tre ceri dell'altare: nuovi a ogni ritorno (finche' non ne accendi uno restano quelli).</summary>
+        /// <summary>I tre ceri dell'altare: nuovi dopo ogni spedizione che conta in cui se n'era acceso uno (altrimenti restano quelli).</summary>
         public static string[] Ceri()
         {
             Carica();
@@ -320,7 +330,7 @@ namespace PryingEyes.Cattedrale
         }
 
         // ---------------------------------------------------------------- il mercato a giri, il lavoro dei maestri, le tempre, il progetto (Rules/Cathedral/Bottega.cs)
-        /// <summary>Il numero del giro del mercato: si rinnova a ogni ritorno dalle catacombe e, nel deserto, a ogni alba (<see cref="Alba"/>).</summary>
+        /// <summary>Il numero del giro del mercato: si rinnova alla fine di ogni spedizione che <see cref="Conta"/> e, nel deserto, a ogni alba (<see cref="Alba"/>).</summary>
         public static int NumeroGiro => S.d.giro;
         public static string Affare(BancoDef banco) => Giro.Affare(S.d.giro, banco);
         public static Commissione Richiesta(BancoDef banco) => Giro.Richiesta(S.d.giro, banco);
@@ -488,6 +498,7 @@ namespace PryingEyes.Cattedrale
             s.ramo = Mathf.Clamp(ramo, 0, Rami.Abisso);
             s.diretta = diretta;
             s.campanellaUsata = false;
+            s.ondataFatta = false;
             s.spedizione.Begin();
             // i rifornimenti del mercato si usano solo nelle spedizioni dalla cattedrale (nel gioco diretto restano in magazzino per la prossima)
             var rif = new List<KeyValuePair<string, int>>();
@@ -508,7 +519,7 @@ namespace PryingEyes.Cattedrale
 
         /// <summary>Una spedizione sospesa (RunSave) riprende: come <see cref="Inizia"/> ma senza contarla di nuovo e con lo zaino che c'era.
         /// I rifornimenti del mercato sono gia' stati usati alla partenza.</summary>
-        public static void Riprendi(int ramo, Bundle zaino, bool campanellaUsata)
+        public static void Riprendi(int ramo, Bundle zaino, bool campanellaUsata, bool ondataFatta)
         {
             Carica();
             var s = S;
@@ -516,6 +527,7 @@ namespace PryingEyes.Cattedrale
             s.ramo = Mathf.Clamp(ramo, 0, Rami.Abisso);
             s.diretta = false;
             s.campanellaUsata = campanellaUsata;
+            s.ondataFatta = ondataFatta;
             s.spedizione.Begin();
             if (zaino != null && !zaino.IsEmpty) s.spedizione.Pick(zaino);
             Salva(true);
@@ -563,10 +575,12 @@ namespace PryingEyes.Cattedrale
             return loot;
         }
 
-        /// <summary>La cassetta delle elemosine: 'punti' diventano oboli al sicuro (uno ogni 15).</summary>
+        /// <summary>La cassetta delle elemosine: 'punti' diventano oboli al sicuro (uno ogni 15). Chiusa (0) finche' la spedizione non <see cref="Conta"/>:
+        /// chi versa controlla prima, e <see cref="ElemosinaMancano"/>, e solo dopo toglie i punti.</summary>
         public static int Elemosina(int punti)
         {
             Carica();
+            if (!Conta) return 0;
             int oboli = Listino.OboliDaPunti(punti, Listino.ElemosinaOgni);
             if (oboli <= 0) return 0;
             if (Spedizione.Active) Spedizione.Secure(Bundle.One(Risorse.Oboli, oboli)); else Banca.Deposit(Risorse.Oboli, oboli);
@@ -578,51 +592,66 @@ namespace PryingEyes.Cattedrale
         public sealed class Esito
         {
             public bool riuscita;
+            /// <summary>Finita senza un'ondata superata (<see cref="Conta"/>): niente oboli dai punti, niente giro nuovo.</summary>
+            public bool presto;
             public Bundle salvato = Bundle.Empty, perso = Bundle.Empty;
             public int oboli, punti;
-            public string Titolo => riuscita ? "Spedizione compiuta" : "Spedizione fallita";
+            public string Titolo => !riuscita ? "Spedizione fallita" : presto ? "Risalita anticipata" : "Spedizione compiuta";
             public string Riga()
             {
                 var parts = new List<string>();
                 if (!salvato.IsEmpty) parts.Add("Riporti " + Risorse.Testo(salvato.Minus(Bundle.One(Risorse.Oboli, oboli))));
                 if (oboli > 0) parts.Add($"{punti} punti diventano {oboli} oboli");
                 if (!perso.IsEmpty) parts.Add("Perdi " + Risorse.Testo(perso) + " (restano nelle tue spoglie)");
+                if (presto)
+                {
+                    if (parts.Count == 0) parts.Add(riuscita ? "Torni a mani vuote" : "Non riporti niente");
+                    parts.Add("senza un'ondata superata i punti non diventano oboli e il mercato resta com'era");
+                }
                 return parts.Count == 0 ? (riuscita ? "Torni a mani vuote." : "Non riporti niente.") : string.Join(" · ", parts);
             }
         }
 
-        /// <summary>Sei tornato su vivo: tutto lo zaino va nel magazzino e i punti rimasti diventano oboli.</summary>
+        /// <summary>Sei tornato su vivo: tutto lo zaino va nel magazzino. Se la spedizione <see cref="Conta"/> i punti rimasti diventano oboli, il mercato
+        /// fa un giro nuovo e vale come risalita (esperienza); altrimenti si porta su solo lo zaino.</summary>
         public static Esito Rientra(int punti)
         {
             Carica();
             var s = S;
             var e = new Esito { riuscita = true, punti = Mathf.Max(0, punti) };
             if (!s.spedizione.Active) return e;
-            e.oboli = Listino.OboliDaPunti(e.punti, OboliOgni);
+            e.presto = !Conta;
+            if (!e.presto) e.oboli = Listino.OboliDaPunti(e.punti, OboliOgni);
             if (e.oboli > 0) s.spedizione.Pick(Bundle.One(Risorse.Oboli, e.oboli));
             s.spedizione.Extract();
             e.salvato = s.spedizione.Banked;
-            s.d.estrazioni++;
+            if (!e.presto) { s.d.estrazioni++; FineGiro(s); }
+            Salva(true);
+            if (!e.presto) Progress.Award(s.pg, Leveling.ReturnXp);
+            Cambiata?.Invoke();
+            Debug.Log($"[PryingEyes] cattedrale: rientro{(e.presto ? " prima della prima ondata" : "")} con [{e.salvato}], magazzino [{s.banca.Snapshot()}]");
+            return e;
+        }
+
+        /// <summary>Una spedizione che conta e' finita: il cero acceso si spegne (tre nuovi sull'altare) e il mercato fa un giro nuovo.</summary>
+        static void FineGiro(Stato s)
+        {
             if (s.d.benedizione != "") { s.d.benedizione = ""; s.d.ceri.Clear(); }
             s.NuovoGiro();
-            Salva(true);
-            Progress.Award(s.pg, Leveling.ReturnXp);
-            Cambiata?.Invoke();
-            Debug.Log($"[PryingEyes] cattedrale: rientro con [{e.salvato}], magazzino [{s.banca.Snapshot()}]");
-            return e;
         }
 
         /// <summary>Sei morto: si salva solo una parte dello zaino (Risorse.Tenuta); il resto diventa le tue spoglie nel primo livello del
         /// ramo, da riprendere alla prossima discesa (le spoglie vecchie, se non le avevi riprese, sono perse). Con il Confessionale i punti
-        /// valgono un obolo ogni 20.</summary>
+        /// valgono un obolo ogni 20. Prima della prima ondata (<see cref="Conta"/>) il Confessionale non rende oboli e il cero e il mercato restano com'erano.</summary>
         public static Esito Fallisce(int punti)
         {
             Carica();
             var s = S;
             var e = new Esito { riuscita = false, punti = Mathf.Max(0, punti) };
             if (!s.spedizione.Active) return e;
+            e.presto = !Conta;
             bool ossario = Costruita("ossario");
-            if (Costruita("confessionale")) e.oboli = Listino.OboliDaPunti(e.punti, 20);
+            if (!e.presto && Costruita("confessionale")) e.oboli = Listino.OboliDaPunti(e.punti, 20);
             var kept = s.spedizione.Fail(id => Risorse.Tenuta(id, ossario), out var lost);
             if (e.oboli > 0) s.banca.Deposit(Risorse.Oboli, e.oboli);
             e.salvato = s.spedizione.Banked.Plus(e.oboli > 0 ? Bundle.One(Risorse.Oboli, e.oboli) : Bundle.Empty);
@@ -630,12 +659,11 @@ namespace PryingEyes.Cattedrale
             s.d.spoglieRamo = lost.IsEmpty ? -1 : s.ramo;
             s.d.spoglie = AVoci(lost);
             s.d.morti++;
-            if (s.d.benedizione != "") { s.d.benedizione = ""; s.d.ceri.Clear(); }
-            s.NuovoGiro();
+            if (!e.presto) FineGiro(s);
             Salva(true);
             Progress.Award(s.pg, Leveling.DeathXp);
             Cambiata?.Invoke();
-            Debug.Log($"[PryingEyes] cattedrale: spedizione fallita, salvato [{kept}], perso [{lost}]");
+            Debug.Log($"[PryingEyes] cattedrale: spedizione fallita{(e.presto ? " prima della prima ondata" : "")}, salvato [{kept}], perso [{lost}]");
             return e;
         }
 

@@ -190,12 +190,13 @@ namespace PryingEyes
                 }
                 if (desert)
                 {
-                    int score = GameManager.I != null ? GameManager.I.score : 0;
+                    int score = GameManager.I != null ? GameManager.I.score : 0, manca = Fabbrica.ElemosinaMancano(score);
                     things.Add(new Cosa
                     {
                         genere = Genere.Offertorio, id = "offertorio", dot = HubInkC, name = "La cassetta dell'offertorio", detail = HubNum(Listino.Elemosina) + " punti  ·  ne hai " + HubNum(score),
-                        price = Verde("+" + Quanto(Risorse.Oboli, Listino.OboliDaPunti(Listino.Elemosina, Listino.ElemosinaOgni))), button = "OFFRI", can = score >= Listino.Elemosina,
-                        why = "Servono " + HubNum(Listino.Elemosina) + " punti.", info = "Nel deserto non si torna giù a fare i conti: i punti si offrono qui e diventano oboli, subito."
+                        price = Verde("+" + Quanto(Risorse.Oboli, Listino.OboliDaPunti(Listino.Elemosina, Listino.ElemosinaOgni))), button = "OFFRI", can = manca == 0,
+                        why = "I punti di partenza restano a te: " + Fabbrica.TiMancano(manca) + ".",
+                        info = "Nel deserto non si torna giù: i punti si offrono qui e diventano subito oboli. I " + HubNum(Fabbrica.PuntiIniziali) + " di partenza restano a te."
                     });
                 }
             }
@@ -225,7 +226,7 @@ namespace PryingEyes
                 }
                 var banco = Listino.Banchi[bench];
                 title.text = banco.nome;
-                round.text = $"Giro {Fabbrica.NumeroGiro + 1}  ·  il mercato cambia " + (DesertMode.Active ? "a ogni alba" : "quando torni dalle catacombe") + ": scorte piene, altri affari, altre commissioni";
+                round.text = $"Giro {Fabbrica.NumeroGiro + 1}  ·  il mercato cambia " + (DesertMode.Active ? "a ogni alba: scorte piene, altri affari, altre commissioni" : "dopo ogni discesa con un'ondata superata: scorte, affari, commissioni");
                 var order = things[0];
                 orderHead.text = "LA COMMISSIONE " + FabOfficinaPage.Maestro(banco.id).ToUpperInvariant();
                 orderText.text = order.name;
@@ -320,7 +321,7 @@ namespace PryingEyes
                 if (t.genere == Genere.Offertorio)
                 {
                     var gm = GameManager.I;
-                    if (gm == null || gm.score < Listino.Elemosina) return false;
+                    if (gm == null || Fabbrica.ElemosinaMancano(gm.score) > 0) return false;
                     gm.AddPoints(-Listino.Elemosina);
                     int oboli = Fabbrica.Elemosina(Listino.Elemosina);
                     Done(h, "Offerti " + HubNum(Listino.Elemosina) + " punti: " + Quanto(Risorse.Oboli, oboli) + ".");

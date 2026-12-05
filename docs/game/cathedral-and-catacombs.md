@@ -36,7 +36,7 @@ store, the market, the works) as the base of an open desert, with an armoury and
 5. In the catacombs every level plays like a floor of the Tower: waves, areas bought with points, perks, the mystery chest, the altar.
    Enemies drop **resources** on the floor; walking close pulls them into your **satchel** (*zaino*, top right).
 6. You come back up in one of three ways, and everything in the satchel goes to the cathedral's store while your unspent points become
-   oboli:
+   oboli (once the expedition has [cleared a wave](#the-first-wave)):
    - by the **stair you came down**, between waves (during a wave it is haunted and refuses);
    - after the **boss** of the third level of the branch: its gate leads up, not down;
    - with the **return bell** (a work of the cathedral), once per expedition, from the pause menu, even in the middle of a wave.
@@ -74,7 +74,7 @@ on down.
 the arrival one has the steps you came down, the exit one the dark shaft where the stair goes on, with a torch on the wall and an iron
 lantern over the arch that lights when it opens. The banner names the branch and the level (*L'Ossario · livello II*), the guide arrow
 says *cancello*, the HUD says *LIVELLO*. A **poor box** (*cassetta delle elemosine*) next to the arrival turns 500 points into 33 oboli
-at once, safe even if you die.
+at once, safe even if you die (it opens once the expedition has [cleared a wave](#the-first-wave)).
 
 ## Resources
 
@@ -99,6 +99,23 @@ from 500 plus the bonuses below. What changes is that **points are worth somethi
 - the poor box on every level turns 500 points into 33 oboli at once, safe whatever happens next.
 
 So every purchase down there is a choice between surviving the next wave and bringing something home. Oboli are spent at the market.
+
+### The first wave
+
+The starting points are a gift of the game, so an expedition from the cathedral only **counts** once it has cleared a wave
+(`Listino.SpedizioneConta`). Before that:
+
+- the poor box is closed, and the stair says that the points are worth something only after a wave;
+- climbing back brings up the satchel and nothing else: no oboli from the points, no new round of the market, the lit candle stays lit,
+  and the climb is neither counted nor worth experience (*Risalita anticipata*);
+- dying gives nothing from the Confessional and leaves the market and the candle as they were; the death itself counts as usual.
+
+A suspended expedition remembers whether it had cleared one (a key of `RunRecord.state`; one saved before this rule counts as one that
+had). Without the rule, going down and straight back up turned the 500 starting points into 50 oboli (83 with the Treasury) and renewed
+the market.
+
+In the desert there are no waves and no way back up: the offertory of the market (and the poor box of a desert dungeon) only takes the
+points above the starting ones, so a new game cannot turn its starting points into oboli.
 
 ## The Fabbrica
 
@@ -132,7 +149,8 @@ lab checks it over 600 rounds, deals, commissions, jobs and the master's blow in
 | Il carro dell'ossaio | buys 10 Ossa / Legno / Acciaio for 25 / 30 / 40 (3 each); sells 10 of them for 8 / 10 / 12 |
 | La tenda del cerusico | buys 1 Brace / Cuori / Sangue for 35 / 40 / 30 (2 each); sells 1 for 10 / 12 / 9 |
 
-**The round** (*il giro*) starts again every time you come back from the catacombs, alive or not (in the desert, at every dawn):
+**The round** (*il giro*) starts again every time you come back from an expedition that [cleared a wave](#the-first-wave), alive or not
+(in the desert, at every dawn):
 
 - stock is full again;
 - each merchant sells one of their things **at 60% of its price** (never the letter of credit: it is worth points, and points are worth
@@ -236,7 +254,8 @@ The expedition in the [desert](the-desert.md) lasts the whole game, so nothing w
   of credit becomes 500 points, the votive candle the Rinascita when you do not have it;
 - **at every dawn** the market starts a new round, the lit candle goes out and three new ones stand on the altar, the font refills and
   whatever supplies waited in the store come to you;
-- each merchant has the **offertory**: 500 points become 33 oboli (the desert has no way back up to turn points into coins);
+- each merchant has the **offertory**: 500 points become 33 oboli (the desert has no way back up to turn points into coins), taken only
+  from the points [above the starting ones](#the-first-wave);
 - the crypt has no branch gates (the branches are the dungeons on the sand, by distance): the three *Cancelli* and the *Rosone* can
   still be built, and their cards and ceremonies say what they really do there (the Teatro and Sanatorio gates only open the next
   gate's site, the Conte's changes nothing, the rose window consecrates the cathedral but the Abyss stays shut).
@@ -292,13 +311,13 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
 
 ## Verification
 
-- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 92 checks, every
+- `dotnet run -c Release --project tools/economylab` (also `python tools/studio.py test economy` and the CI gate): 94 checks, every
   guarantee of the package (atomic payments, overflow, cycles, stock, deterministic loot within 2% of the expected mean over 200,000
   rolls, extraction and loss policy), the catalog (every cost in known materials, every material obtainable, boss resources only from
   bosses, each branch gated by the previous boss, no market arbitrage, the death policy, the balance simulation above) and, since
   4 December 2026, the jobs of the workshop (never dearer than buying, nothing earned from nothing), the tempers, the master's blow,
   the rounds of the market, the followed project and the surplus, the names of the candles and the honest texts of the gates in the
-  desert. Passed on 5 December 2026.
+  desert, and when the starting points may become coins. Passed on 5 December 2026.
 - `PryingEyes.exe -batchmode -autotest -cattedraletest -nowaves -seed 1000 [-cattedraleshots]` (`Cattedrale/CattedraleTest.cs`):
   49 checks with the real controller and interactions on a test profile, passed on 17 November 2026 on a fresh build, with and without
   graphics. It starts in the cathedral (plan valid, ten rooms, square, roofless nave, 18 market offers, 5 gates, the sites, the register,
@@ -338,6 +357,11 @@ remembered (`FloorDirector.HubBuilt`) and the stone is rebuilt once more when th
   `hotel_build/deserto/feste/`) and of the pages of the window were looked at. Without a window, on the same build: the desert phases
   `cattedrale,opere,menu,cheats` (with `-noisola`) 99 of 99, `-splitdesertotest` with three seats 84 of 84 and `coop-r-cattedrale`
   10 of 10 on the host and 12 of 12 on the guest.
+- The [first wave](#the-first-wave) (5 December 2026, evening, a scripts build): with a graphics card, `-cattedraletest -cattedraleshots`
+  100 of 100 (also headless with `python tools/studio.py test cattedraletest`) and `-desertonly cantiere -desertshots` 55 of 55; the
+  photograph of the offertory refusing the starting points was looked at. The new checks: the poor box closed and the stair's warning
+  before a wave, the suspended expedition remembering a cleared one, a death before a wave leaving the market as it was, the real waves
+  of the third level counting, climbing straight back up with no coins and no new round, and the offertory leaving the starting points.
 
 Not verified: a human playthrough (pace, prices, the balance of jobs, tempers and the market), the cathedral and the Fabbrica with a
 physical controller, the LayoutDemo consumer (`EconomyDemo.cs` and its five checks in `DistrictDemo.cs` were written but that project

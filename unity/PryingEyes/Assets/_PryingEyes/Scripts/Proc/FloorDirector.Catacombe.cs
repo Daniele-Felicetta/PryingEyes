@@ -465,6 +465,7 @@ namespace PryingEyes.Proc
                 var fd = FloorDirector.I;
                 if (fd == null || fd.InHub || !Catacombe.Hub) return null;
                 if (!fd.CanReturnNow) return "LA SCALA DELLA RISALITA — non durante un'ondata";
+                if (!Fabbrica.Conta) return "RISALI ALLA CATTEDRALE — porti su lo zaino; i punti valgono solo dopo un'ondata superata";
                 int oboli = Listino.OboliDaPunti(GameManager.I != null ? GameManager.I.score : 0, Fabbrica.OboliOgni);
                 return $"RISALI ALLA CATTEDRALE — porti su lo zaino; i tuoi punti valgono {oboli} oboli";
             }
@@ -479,7 +480,8 @@ namespace PryingEyes.Proc
         }
     }
 
-    /// <summary>La cassetta delle elemosine accanto all'arrivo: versare punti li rende subito oboli, al sicuro anche se muori (uno ogni 15).</summary>
+    /// <summary>La cassetta delle elemosine accanto all'arrivo: versare punti li rende subito oboli, al sicuro anche se muori (uno ogni 15). Si apre dopo
+    /// la prima ondata superata (Fabbrica.Conta); in un dungeon del deserto prende solo i punti oltre quelli di partenza.</summary>
     public sealed class CassettaElemosine : MonoBehaviour, IInteract
     {
         public Vector3 point;
@@ -493,9 +495,10 @@ namespace PryingEyes.Proc
             get
             {
                 if (!Catacombe.Hub) return null;
+                if (!Fabbrica.Conta) return "CASSETTA DELLE ELEMOSINE — si apre dopo la prima ondata superata";
                 int p = Listino.Elemosina, o = Listino.OboliDaPunti(p, Listino.ElemosinaOgni);
-                int have = GameManager.I != null ? GameManager.I.score : 0;
-                return $"CASSETTA DELLE ELEMOSINE — versa {p} punti: {o} oboli subito al sicuro" + (have < p ? $" (ti mancano {p - have})" : "");
+                int manca = Fabbrica.ElemosinaMancano(GameManager.I != null ? GameManager.I.score : 0);
+                return $"CASSETTA DELLE ELEMOSINE — versa {p} punti: {o} oboli subito al sicuro" + (manca > 0 ? $" ({Fabbrica.TiMancano(manca)})" : "");
             }
         }
 
@@ -504,7 +507,9 @@ namespace PryingEyes.Proc
             var gm = GameManager.I;
             if (gm == null) return;
             int p = Listino.Elemosina;
-            if (gm.score < p) { gm.hud?.Toast($"Servono {p} punti."); Sfx.UI(SoundBank.BookNo, 0.6f); return; }
+            if (!Fabbrica.Conta) { gm.hud?.Toast("La cassetta si apre dopo la prima ondata superata."); Sfx.UI(SoundBank.BookNo, 0.6f); return; }
+            int manca = Fabbrica.ElemosinaMancano(gm.score);
+            if (manca > 0) { gm.hud?.Toast(Fabbrica.Diretta ? $"I punti di partenza restano a te: {Fabbrica.TiMancano(manca)}." : $"Servono {p} punti."); Sfx.UI(SoundBank.BookNo, 0.6f); return; }
             gm.AddPoints(-p);
             int o = Fabbrica.Elemosina(p);
             Sfx.UI(SoundBank.PickCoins, 0.6f, 0.9f);

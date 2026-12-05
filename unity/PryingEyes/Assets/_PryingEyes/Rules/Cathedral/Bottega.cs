@@ -131,7 +131,7 @@ namespace PryingEyes.Cattedrale
         public int quanti, oboli;
     }
 
-    /// <summary>Il giro del mercato: si rinnova a ogni ritorno dalle catacombe e, nel deserto, a ogni alba. Ogni banco ha un affare (un oggetto in
+    /// <summary>Il giro del mercato: si rinnova alla fine di ogni spedizione che conta (<see cref="Listino.SpedizioneConta"/>) e, nel deserto, a ogni alba. Ogni banco ha un affare (un oggetto in
     /// vendita scontato) e una commissione. Tutto dipende solo dal numero del giro: lo stesso giro da' sempre lo stesso mercato.</summary>
     public static class Giro
     {

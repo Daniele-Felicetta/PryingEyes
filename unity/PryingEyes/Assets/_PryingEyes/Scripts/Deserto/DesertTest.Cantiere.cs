@@ -127,6 +127,15 @@ namespace PryingEyes.Deserto
             Check("cantiere: comprata, la mina e' subito addosso e non resta in magazzino", Coins == before - price && eq.mines == 1 && Fabbrica.Banca.Get(Rifornimenti.Mina) == 0,
                 $"oboli {before} -> {Coins} (prezzo {price}), mine {eq.mines}, in magazzino {Fabbrica.Banca.Get(Rifornimenti.Mina)}; {h.FabbricaToast}");
 
+            // i punti di partenza restano a chi gioca: con un punto meno del versamento oltre quelli l'offertorio non prende niente
+            Gm.score = Fabbrica.PuntiIniziali + Listino.Elemosina - 1;
+            int kept = Gm.score; before = Coins;
+            bool shut = h.OpenMarket("armaiolo", "offertorio") && !h.FabbricaConferma() && Gm.score == kept && Coins == before;
+            Check("cantiere: l'offertorio non prende i punti di partenza", shut, $"di partenza {Fabbrica.PuntiIniziali}, punti {kept} -> {Gm.score}, oboli {before} -> {Coins}; {h.FabbricaToast}");
+            yield return new WaitForSeconds(0.4f);
+            Shot("cantiere_02b_offertorio");
+
+            Gm.score = Fabbrica.PuntiIniziali;
             Gm.AddPoints(1000);
             int score = Gm.score; before = Coins;
             bool open = h.OpenMarket("armaiolo", "offertorio") && h.FabbricaBotteghe.Selected == "offertorio";
