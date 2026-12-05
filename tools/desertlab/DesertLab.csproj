@@ -19,6 +19,8 @@
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Plan\RoundRegions.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Plan\RoomAccessState.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\Ashlar.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\TowerDress.cs" />
+    <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\TheatreDress.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertNoise.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertClock.cs" />
     <Compile Include="..\..\unity\PryingEyes\Assets\_PryingEyes\Rules\Desert\DesertFlight.cs" />

@@ -399,6 +399,25 @@ rebuilt identical every time you come back.
   than 5 m above the roof (the battlements are 1.7 m); the photo `13d_torre_torretta` is the view from the foot. The churchyard of the cathedral has four turrets of its own,
   dressed like its walls (`DesertCathedral` calls `FloorBuilder.CathedralTurrets`; they stand on the churchyard's floor, 2.6 m on a side so that they do not touch the stalls, which stand 3.2 m from the wall, with hidden box
   colliders that the function hands back): before the first turrets, from the sand, the cathedral was a low enclosure with battlements and nothing above it (`02b_cattedrale_dalla_sabbia`, before and after).
+  Since 4 December the towers draw turrets of their own on the same footprints (below); the box and the pyramid remain their colliders and the roofs of everything else.
+- **The towers from outside** (4 December 2026: `FloorBuilder.Tower.cs`, `Rules/Desert/TowerDress.cs`, checked by `tools/desertlab --towers`). A tower was a stack of identical boxes with one blind window
+  stamped every three metres. Now every tower is one of **four kinds**, each in three colours: a *keep* of sandstone (quoins, a battered foot, a parapet carried out on corbels with notched merlons), a church's
+  *bell tower* (stepped buttresses, pointed windows and louvred belfry openings, pinnacles), a *palace* of warm stone (pilasters with capitals, tall windows with pediments and shutters, balls or urns on the
+  parapet) and the brick *ward* of a sanatorium (lesene, barred windows, anchor plates, drain pipes, an iron rail on the roof). The foot is courses of dressed stone laid one by one, with the climbing joints between
+  them. There are ten shapes of window and nine ways to fill them (dark or lit glass, walled up, broken, boarded, shutters closed, open, ajar or hanging); every column of windows keeps its place from floor to
+  floor and some floors are lit at night with a warm amber light (`FacadeKit.SetNight`; the cooler light of the houses made these tall walls of glass look bleached; the clear glass of a church tower's narthex, which shone white like a lamp of its own, is stained on the face that looks out); walls carry patches of fallen facing, cracks and scaffold holes, ruins many more, and some of their turrets are broken stumps. The door of the ground floor has a portal
+  with lanterns and the eye of the house (a cross and a round window on a sanatorium), and the balconies of the climb are dressed in the same stone. The far skin shows the same windows and the same silhouette.
+  The bricks of the ward are those of the vaults, evened as they are loaded (`FacadeKit.EvenBricks`): their blotch of soot, harmless on a ceiling, repeated as a pattern of diamonds on a wall thirty metres tall.
+- **The theatres from outside** (the same day: `FloorBuilder.Theatre.cs`, `Rules/Desert/TheatreDress.cs`, checked by `tools/desertlab --theatres`). A theatre was a flat box with a door. The front of the house
+  has now a foot of rusticated stone, columns on pedestals under an entablature that breaks forward, a pediment with the eye of the house in gilt, the word TEATRO in gilt letters on red cloth that glow at night
+  with bulbs round them, lanterns, a canopy with a row of bulbs, playbills painted by code, round windows and a stone balustrade with urns; since most theatres are entered from a side of the hall, every other street
+  door of the foyer or of the hall gets the same composition round it (a stretch with the great arch of a theatre split in two is a breach, not a door: it gets none, or the sign would hang over the gap). The columns
+  take the pale stone of the kit when the loaded scene has it (`ProcKit.HasMat("colonna_pietra")`) and the tinted stone of the cornices otherwise: the committed scene lacks that material, and the missing one is bright
+  pink. The tall walls of the hall and of the stage house have giant pilasters, arched windows or framed panels and a cornice with dentils; the hall has a hipped tiled roof with a
+  gable over the foyer and a cupola of copper, the stage house a gable, the boxes and the bar roofs that lean on the taller rooms (these are walkable, and the banner of a dungeon stands on them:
+  `TheatreDress.Lift`). The walls are washed in faded rose, ochre or sea green by the site's palette.
+- **What both leave as it was**: the floor plans (the fingerprint of the generator that CI checks), the openings and the way in, the navigation, the climbing grooves and the parapets that hold up whoever walks a
+  roof, and the shadows at night. Everything else is made by code and only looked at. `FloorBuilder.LegacyWalls` keeps the old outsides for the probe of the walls (`-desertonly rovine`).
 - **Things on the sand** (`DesertScatterGen`, `DesertScatter`, `PropMeshes*.cs`, `DesertProp.shader`). Every 64 m square (the sand's own grid) has its
   props, computed from the square's coordinates and its region only, on a worker thread: tufts, pebbles, rocks of four tints, boulders, standing slabs,
   cacti, bushes, dead trees, bones, columns, steles, cairns, tents, fires, crates, wells, obelisks, windmills and wagons; none on a place's footprint
@@ -736,6 +755,7 @@ Request of 22 November 2026, in the same message: *with Select a menu opens, tid
 | `Deserto/DesertTracks.cs`, `Resources/Shaders/DesertTrack.shader` | The tyre tracks of the bikes: a ribbon of quads for each wheel in one mesh, the groove, the tread and their light made by the shader. |
 | `Deserto/DesertSound.cs`, `Deserto/SoundDeserto.cs` | The hiss of the sand, the crickets, the vultures' caws, the howl and the crackle of the fires: what plays when, and the generators of the five sounds (`SoundGen`, `SoundBank`). |
 | `Deserto/SiteFacade.cs`, `Proc/FloorBuilder.Facade.cs`, `Proc/FacadeKit.cs` | The outside of the places (roofs, cornices, windows, ruins, the corner turrets of the towers) and their far skins. |
+| `Proc/FloorBuilder.Tower.cs`, `Proc/FloorBuilder.Theatre.cs`, `Rules/Desert/TowerDress.cs`, `Rules/Desert/TheatreDress.cs` | The outsides of the towers and of the theatres: the choices made from the plan without the engine (also in `tools/desertlab`) and the meshes made by code. |
 | `Proc/FloorBuilder.Gothic.cs`, `Proc/FloorBuilder.Masonry.cs`, `Rules/Desert/Ashlar.cs` | The outside of the cathedral of the desert, dressed stone by stone ([the flying island](flying-island.md#what-it-looks-like)). |
 | `Deserto/Enemy.Desert.cs` | The enemy of the desert: rests, wakes, gives up. |
 | `Deserto/DesertSky.cs`, `Resources/Shaders/DesertSand.shader`, `DesertSky.shader` | The sun and moon light, fog, exposure and the sky dome (stars, clouds, the sun's disc); the sand with its grain and ripples. |
@@ -861,6 +881,7 @@ dotnet run --project tools/desertlab -c Release            # the pure code, no U
 & $exe -batchmode -autotest -desertotest -desertonly negozio -desertshots -seed 1000        # Bozzo Moto Store: the catalogue, the order in two steps, the receipt, the showroom and its photographs (without a card the page has no showroom and the check says so)
 & $exe -batchmode -autotest -desertotest -desertonly cabina -desertshots -seed 1000         # the ten bikes seen from the saddle: what covers the view of each, and a photograph of each cockpit
 & $exe -batchmode -nographics -autotest -desertotest -desertonly boss,dungeon -seed 1000    # the towers' relics and chests, then the dungeon by the steps: the gate, the three levels, the way out, death inside (no graphics card; without -nographics and with -desertshots, four photographs of the gate, closed and open)
+& $exe -batchmode -autotest -desertotest -desertonly facciate -desertshots -seed 1000 -noisola   # the outsides of four towers and two theatres, from the door to the horizon and at night: photographs, the frame at 1920x1080, triangles and draw calls (graphics card: not while another game runs)
 ```
 
 `DesertTest` derives from `PlayerTest` (T08, [agent-tooling.md](../engineering/agent-tooling.md#the-in-player-harness)): besides the log it writes `result.json` (in
@@ -887,7 +908,7 @@ For a focused regression on seed 1000, run the audit with `-wallcell -1,3` (coll
 and `-wallcell 3,-3` (split complex, ground floor, room 18 south). The original crossings occurred while
 reattaching after a leftward leap. These routes should now report zero crossings from a clear start.
 
-Several phases are long (or are only photographs) and run only when asked by name (`-desertonly parkour`, `parkourwalls`, `soak`, `varieta`, `prestazioni`, `costi`, `esterni`, `rovine`, `muri`, `portale`, `orizzonte`,
+Several phases are long (or are only photographs) and run only when asked by name (`-desertonly parkour`, `parkourwalls`, `soak`, `varieta`, `prestazioni`, `costi`, `esterni`, `facciate`, `rovine`, `muri`, `portale`, `orizzonte`,
 `paesaggio`, `nuvole`, `cose`, `galleria`, `rilievi`, `look`, `suolo`, `orme`, `creste`, `salina`, `cammino`, `percorso`, `vita`, `moto`, `motosuono`, `motourto`, `motocattedrale`, `motofuoco`, `motodettagli`, `tracce`, `motonemici`, `motoinvesti`, `motopiano`, `scale`, `ombre`, `pelle`, `luci`, `torreombre`, `garage`, `menu`, `negozio`, `cabina` or `armati` ([gunmen.md](gunmen.md)), one or more per run, separated by commas), since the default run would double in time. Most are the ones of the livelier desert,
 to be run with `-desertshots` and looked at: **`nuvole`** (photos only) shoots the sky from the churchyard with three covers (`DesertSky.CloudOverride`: 0.12, 0.27 and 0.45) at noon, 16:24 and
 17:54, once away from the sun and once into it: it is how the shape and the light of the clouds and the rays were judged; **`paesaggio`** (photos only) takes the first look from the churchyard at dawn, noon, dusk, night and in a storm and, from a

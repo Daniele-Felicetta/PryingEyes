@@ -164,7 +164,7 @@ namespace PryingEyes.Deserto
             var fi = BuildShellOf(site, u, root);
             fis[u] = fi;
             if (site.IsStack) DesertStairs.Build(fi.root.transform, plan, u, Units, site.church, site.IsTower);
-            if (site.IsTower && u != site.entrance) DesertTowerTraversal.Balcony(fi.root.transform, plan.rooms[PlanGen.StackRooms - 1]);
+            if (site.IsTower && u != site.entrance) DesertTowerTraversal.Balcony(fi.root.transform, plan.rooms[PlanGen.StackRooms - 1], FloorBuilder.LegacyWalls ? null : FacadeKit.Tower(TowerLookOf(site)));
             fi.root.transform.position = new Vector3(0f, YOf(u), 0f);
             Physics.SyncTransforms();
             if (site.IsTower && u == Units - 1) DesertSnipers.PrepareRoof(this, fi.root.transform);      // the places of a sniper behind the battlements
@@ -185,13 +185,26 @@ namespace PryingEyes.Deserto
             FloorBuilder.FacadeTurrets = site.IsTower && topLevel;          // le torrette d'angolo sul tetto della torre
             FloorBuilder.SkipFacade = site.IsCatacomb && u != site.entrance;
             FloorBuilder.FacadeDrift = !site.IsStack || u == site.entrance;          // la sabbia accumulata alla base dei muri: solo dove i muri toccano il suolo
+            TowerOutside(site, u);
             try { return FloorBuilder.Build(plan, root); }
             finally
             {
                 FloorBuilder.SkipDress = false; FloorBuilder.SkipFacade = false;
                 FloorBuilder.FacadePalette = 0; FloorBuilder.FacadeRoofs = true; FloorBuilder.FacadeCrown = false; FloorBuilder.FacadeTurrets = false; FloorBuilder.FacadeDrift = false;
+                FloorBuilder.FacadeTower = null;
             }
         }
+
+        /// <summary>The outside of level 'u' of a place that is a tower (FloorBuilder.Tower.cs), for the walls that are about to be built: the shell and the skin seen from far take the same.</summary>
+        internal static void TowerOutside(Site site, int u)
+        {
+            FloorBuilder.FacadeTower = site.IsTower ? TowerLookOf(site) : null;
+            FloorBuilder.FacadeLevel = u;
+            FloorBuilder.FacadeLevels = site.LevelCount;
+        }
+
+        /// <summary>What a tower looks like: its seed, whether it is a church's or the sanatorium's, whether it is a ruin.</summary>
+        internal static TowerLook TowerLookOf(Site site) => TowerDress.LookFor(site.seed, site.church, site.theme == Theme.Sanatorio, site.state == BuildingState.Ruin);
 
         // ------------------------------------------------------------------ arredi
         bool Dressable(Room r) => !r.noFloor && !r.noCeil;
