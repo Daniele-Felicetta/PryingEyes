@@ -14,6 +14,13 @@ namespace PryingEyes.Proc
         public float plinthH = 0.55f;
         /// <summary>Only the cathedral's: the stone cut block by block, one material per tone (Ashlar.Tones); 'wall' is then the mortar between them.</summary>
         public Material[] stones;
+        /// <summary>Only the towers' (FloorBuilder.Tower.cs): the rubble walled into a window, the dark of an opening with nothing behind it, the copper of a dome, bare boards, the repairs of the facing.</summary>
+        public Material infill, dark, dome, plank, patch;
+        /// <summary>The towers' and the theatres': the dressed stones of their foot and of their pinnacles ('stones' are its tones, 'wall' its mortar). A style with 'stones' of its own is the cathedral's.</summary>
+        public FacadeStyle dressed;
+        /// <summary>Only the theatres' (FloorBuilder.Theatre.cs): the stone of the columns, the gilt, the letters of the sign (which glow at night), the red cloth behind them and the playbills.</summary>
+        public Material column, gold, sign, velvet;
+        public Material[] posters;
     }
 
     public static class FacadeKit
@@ -53,12 +60,8 @@ namespace PryingEyes.Proc
         {
             new Color(1.00f * ColdGain, 1.00f * ColdGain, 1.00f * ColdGain), new Color(1.10f * ColdGain, 1.06f * ColdGain, 0.82f * ColdGain), new Color(0.86f * ColdGain, 0.96f * ColdGain, 1.08f * ColdGain),
         };
-        // l'intonaco nero del teatro ha un albedo di 0.12: all'aperto una casa o un teatro erano scatole nere. Raddoppiato: carbone, non buio (l'interno non cambia)
-        const float DarkGain = 2.0f;
-        static readonly Color[] Dark =
-        {
-            new Color(1.00f * DarkGain, 1.00f * DarkGain, 1.00f * DarkGain), new Color(1.9f * DarkGain, 0.9f * DarkGain, 0.9f * DarkGain), new Color(0.95f * DarkGain, 1.12f * DarkGain, 1.30f * DarkGain),
-        };
+        // i teatri sono intonacati e dipinti (l'interno non cambia): rosa antico, ocra, verde mare. Con l'intonaco nero di prima erano scatole scure con le cornici arancioni
+        static readonly Color[] TheatreWash = { Wash(0.98f, 0.60f, 0.48f), Wash(1.02f, 0.78f, 0.42f), Wash(0.60f, 0.80f, 0.72f) };
 
         static Material Tinted(string kitName, Color tint, string suffix)
         {
@@ -96,14 +99,29 @@ namespace PryingEyes.Proc
             }
             else if (theme == Theme.Teatro)
             {
-                var t = Dark[palette % Dark.Length];
-                st.wall = Tinted("mur_intonaco_nero", t, sfx);
-                st.trim = Tinted("cornice_pietra", new Color(1.25f, 1.0f, 0.62f), sfx);
-                st.plinth = Tinted("mur_pietra", new Color(0.4f, 0.38f, 0.38f), sfx + "z");
-                st.parapet = st.trim;
-                st.roofPitch = Slate(new Color(0.30f, 0.20f, 0.20f), palette);
+                // painted stucco over stone, pale mouldings, a rusticated foot, tiled roofs and a copper cupola (FloorBuilder.Theatre.cs)
+                var t = TheatreWash[Deserto.TheatreDress.Wash(palette)];
+                st.wall = Tinted("mur_intonaco", t, sfx);
+                st.trim = Tinted("cornice_pietra", new Color(1.14f * StoneGain, 1.12f * StoneGain, 1.07f * StoneGain), sfx);
+                st.plinth = Tinted("mur_pietra", new Color(0.72f * StoneGain, 0.66f * StoneGain, 0.58f * StoneGain), sfx + "z");
+                st.parapet = Tinted("mur_intonaco", t * 0.9f, sfx + "p");
+                st.roofPitch = Tiles(new Color(0.60f, 0.29f, 0.19f), palette);
                 st.roofFlat = Tar();
                 st.shutters = false; st.pilasters = true; st.buttresses = false; st.blind = true;
+                st.plinthH = 0.7f;
+                // the drums of the arena columns where the scene has that material (a game built from the committed scene has not: it showed the pink of a missing material)
+                st.column = ProcKit.HasMat("colonna_pietra") ? Tinted("colonna_pietra", new Color(2.35f, 2.28f, 2.12f), sfx + "k") : Tinted("cornice_pietra", new Color(2.62f, 2.58f, 2.46f), sfx + "k");
+                st.velvet = Tinted("mur_velluto", new Color(1.5f, 1.3f, 1.3f), sfx + "v");
+                st.gold = Plain("ottone_teatro_" + sfx, new Color(0.88f, 0.66f, 0.24f), 0.55f, 0.85f);
+                st.sign = Sign("insegna_teatro_" + sfx, new Color(0.88f, 0.66f, 0.24f), 0.55f, 0.85f);
+                st.dome = Plain("rame_cupola_" + sfx, new Color(0.23f, 0.42f, 0.36f), 0.45f, 0.55f);
+                st.plank = Tinted("quercia_portale", new Color(1.5f, 1.35f, 1.25f), sfx + "q");
+                st.dark = Dim();
+                st.posters = Playbills();
+                var stones = new[] { Tinted("cornice_pietra", new Color(2.08f, 2.00f, 1.84f), sfx + "c0"), Tinted("cornice_pietra", new Color(2.28f, 2.20f, 2.03f), sfx + "c1"), Tinted("cornice_pietra", new Color(1.86f, 1.78f, 1.64f), sfx + "c2") };
+                var lime = Tinted("mur_intonaco", new Color(1.78f, 1.72f, 1.60f), sfx + "m");
+                lime.name = "pietra_malta_teatro_" + sfx;
+                st.dressed = new FacadeStyle { name = st.name + "/conci", stones = new[] { stones[0], stones[1], stones[0], stones[2], stones[1] }, wall = lime, trim = st.trim, roofPitch = st.roofPitch, roofFlat = st.roofFlat };
             }
             else if (theme == Theme.Sanatorio)
             {
@@ -129,10 +147,137 @@ namespace PryingEyes.Proc
             }
             st.shutter = Shutter(palette);
             st.glass = Glass();
-            st.glassLit = LitGlass();
+            st.glassLit = !church && theme == Theme.Teatro ? WarmGlass() : LitGlass();
             st.metal = Plain("metallo", new Color(0.18f, 0.17f, 0.16f), 0.45f, 0.7f);
             st.rubble = Tinted("mur_pietra", new Color(0.7f, 0.64f, 0.56f) * 1.7f, sfx + "r");
             cache[key] = st;
+            return st;
+        }
+
+        // ------------------------------------------------------------------ the towers
+        static readonly Dictionary<int, FacadeStyle> towers = new Dictionary<int, FacadeStyle>();
+        static Material darkMat;
+        // the colours of the stone or brick of each kind of tower, three apiece (they multiply the colour of the kit's material)
+        static readonly Vector3[] KeepTint = { new Vector3(1.16f, 1.00f, 0.80f), new Vector3(1.02f, 0.90f, 0.74f), new Vector3(0.92f, 0.92f, 0.90f) };
+        static readonly Vector3[] BelfryTint = { new Vector3(1.14f, 1.14f, 1.16f), new Vector3(1.22f, 1.14f, 0.98f), new Vector3(1.06f, 1.10f, 1.14f) };
+        static readonly Vector3[] PalaceTint = { new Vector3(1.22f, 1.00f, 0.87f), new Vector3(1.19f, 1.08f, 0.87f), new Vector3(1.18f, 1.15f, 1.05f) };
+        static readonly Vector3[] WardTint = { new Vector3(1.75f, 1.62f, 1.55f), new Vector3(1.55f, 1.58f, 1.60f), new Vector3(2.00f, 1.70f, 1.45f) };
+        static Color Times(Vector3 v, float k) => new Color(v.x * k, v.y * k, v.z * k);
+        /// <summary>The dark of an opening with nothing behind it.</summary>
+        static Material Dim()
+        {
+            if (darkMat == null) darkMat = Plain("buio_finestra", new Color(0.014f, 0.012f, 0.011f), 0.05f, 0f);
+            return darkMat;
+        }
+
+        static Material[] playbills;
+        /// <summary>The playbills of the theatres, painted from their maps of colours (TheatreDress.Poster), faded and stained by the sun.</summary>
+        static Material[] Playbills()
+        {
+            if (playbills != null) return playbills;
+            Color[] inks = { new Color(0.76f, 0.69f, 0.53f), new Color(0.11f, 0.09f, 0.08f), new Color(0.48f, 0.10f, 0.07f), new Color(0.66f, 0.49f, 0.18f), new Color(0.50f, 0.44f, 0.33f) };
+            int W = Deserto.TheatreDress.PosterW, H = Deserto.TheatreDress.PosterH;
+            var made = new Material[Deserto.TheatreDress.Posters];
+            for (int k = 0; k < made.Length; k++)
+            {
+                var map = Deserto.TheatreDress.Poster(k);
+                var t = new Texture2D(W, H, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 4 };
+                var px = new Color[W * H];
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        var c = inks[map[(H - 1 - y) * W + x]];
+                        float stain = Mathf.PerlinNoise(x * 0.045f + k * 7f, y * 0.045f + 3f), grain = Hash(x, y, 17 + k);
+                        c = Color.Lerp(c, inks[0], 0.12f + 0.45f * Mathf.Clamp01((stain - 0.55f) * 3f));          // faded in blotches
+                        c *= 0.86f + 0.12f * grain + 0.18f * Mathf.PerlinNoise(x * 0.11f, y * 0.02f + k);
+                        c.a = 1f;
+                        px[y * W + x] = c;
+                    }
+                t.SetPixels(px); t.Apply(true);
+                made[k] = Textured("manifesto_teatro_f" + (9000 + k), t, Color.white, 0.1f);
+            }
+            return playbills = made;
+        }
+
+        /// <summary>The materials of the outside of a desert tower (FloorBuilder.Tower.cs): its stone or brick, tinted once per kind and tint, the dressed stones of its foot, mouldings, roofs, shutters,
+        /// boards and iron. 'stones' stays empty (that would make it the cathedral's): the dressed stones are in 'dressed'.</summary>
+        public static FacadeStyle Tower(Deserto.TowerLook k)
+        {
+            int t = k.tint % Deserto.TowerDress.Tints, key = (int)k.kind * 8 + t;
+            if (towers.TryGetValue(key, out var st)) return st;
+            st = new FacadeStyle { name = $"torre/{k.kind}/{t}", plinthH = 0.8f };
+            string sfx = "f" + (2000 + key);
+            Vector3 stone;                  // the tint of the dressed stones of the foot
+            Color a, b, c, mortar;          // their three tones and the mortar between them
+            switch (k.kind)
+            {
+                case Deserto.TowerKind.Keep:
+                    stone = KeepTint[t];
+                    st.wall = Tinted("mur_pietra", Times(stone, 2.10f), sfx);
+                    st.trim = Tinted("cornice_pietra", Times(stone, 2.22f), sfx);
+                    st.plinth = Tinted("mur_pietra", Times(stone, 1.50f), sfx + "z");
+                    st.infill = Tinted("mur_pietra", Times(stone, 1.66f), sfx + "i");
+                    st.patch = Tinted("sof_volta", new Color(1.90f, 1.70f, 1.50f), sfx + "v");
+                    st.roofPitch = Slate(new Color(0.24f, 0.24f, 0.26f), 2);
+                    st.roofFlat = Tar();
+                    st.shutter = Shutter(3); st.plank = st.shutter;
+                    st.metal = Plain("metallo_torre", new Color(0.10f, 0.09f, 0.085f), 0.40f, 0.70f);
+                    a = Times(stone, 2.00f); b = Times(stone, 2.16f); c = Times(stone, 1.78f); mortar = Times(stone, 1.72f);
+                    break;
+                case Deserto.TowerKind.Belfry:
+                    stone = BelfryTint[t];
+                    st.wall = Tinted("mur_pietra", Times(stone, 2.10f), sfx);
+                    st.trim = Tinted("cornice_pietra", Times(stone, 2.35f), sfx);
+                    st.plinth = Tinted("mur_pietra", Times(stone, 1.68f), sfx + "z");
+                    st.infill = Tinted("mur_pietra", Times(stone, 1.72f), sfx + "i");
+                    st.patch = Tinted("sof_volta", new Color(1.80f, 1.65f, 1.50f), sfx + "v");
+                    st.roofPitch = Slate(new Color(0.27f, 0.30f, 0.34f), 1);
+                    st.roofFlat = Lead();
+                    st.shutter = Shutter(3); st.plank = st.shutter;
+                    st.metal = Plain("metallo_torre", new Color(0.10f, 0.09f, 0.085f), 0.40f, 0.70f);
+                    a = Times(stone, 2.05f); b = Times(stone, 2.22f); c = Times(stone, 1.84f); mortar = Times(stone, 1.80f);
+                    break;
+                case Deserto.TowerKind.Palace:
+                    stone = PalaceTint[t];
+                    st.wall = Tinted("mur_pietra", Times(stone, 2.10f), sfx);
+                    st.trim = Tinted("cornice_pietra", new Color(2.50f, 2.42f, 2.25f), sfx);
+                    st.plinth = Tinted("mur_pietra", Times(stone, 1.55f), sfx + "z");
+                    st.infill = Tinted("mur_pietra", Times(stone, 1.78f), sfx + "i");          // walled up in rough stone: a flat plaster panel read as a sticker
+                    st.patch = Tinted("sof_volta", new Color(1.90f, 1.70f, 1.50f), sfx + "v");
+                    st.roofPitch = Tiles(new Color(0.66f, 0.34f, 0.22f), 0);
+                    st.roofFlat = Tar();
+                    st.dome = Plain("rame_cupola", new Color(0.24f, 0.42f, 0.36f), 0.45f, 0.35f);
+                    st.shutter = Shutter(t == 0 ? 0 : t == 1 ? 2 : 1); st.plank = Shutter(3);
+                    st.metal = Plain("metallo_torre", new Color(0.10f, 0.09f, 0.085f), 0.40f, 0.70f);
+                    a = Times(stone, 2.12f); b = Times(stone, 2.30f); c = Times(stone, 1.92f); mortar = Times(stone, 1.90f);
+                    break;
+                default:
+                    stone = new Vector3(1.00f, 0.99f, 0.97f);
+                    st.wall = EvenBricks(Tinted("sof_volta", Times(WardTint[t], 1f), sfx));
+                    st.trim = Tinted("cornice_pietra", new Color(2.25f, 2.22f, 2.15f), sfx);
+                    st.plinth = Tinted("mur_pietra", new Color(1.35f, 1.36f, 1.38f), sfx + "z");
+                    st.infill = Tinted("mur_intonaco_freddo", new Color(2.0f, 2.0f, 2.0f), sfx + "i");
+                    st.patch = Tinted("mur_intonaco", new Color(1.42f, 1.30f, 1.16f), sfx + "v");          // what is left of an old render, grey-brown: the pale green blobs read as stickers
+                    st.roofPitch = Slate(new Color(0.22f, 0.23f, 0.26f), 3);
+                    st.roofFlat = Tar();
+                    st.shutter = Shutter(4); st.plank = st.shutter;
+                    st.metal = Plain("metallo_torre_ruggine", new Color(0.16f, 0.10f, 0.075f), 0.30f, 0.60f);
+                    a = Times(stone, 2.10f); b = Times(stone, 2.30f); c = Times(stone, 1.86f); mortar = Times(stone, 1.74f);
+                    break;
+            }
+            st.parapet = st.wall;
+            st.rubble = st.infill;
+            st.glass = Glass();
+            st.glassLit = WarmGlass();
+            st.dark = Dim();
+            var s0 = Tinted("cornice_pietra", a, sfx + "c0");
+            var s1 = Tinted("cornice_pietra", b, sfx + "c1");
+            var s2 = Tinted("cornice_pietra", c, sfx + "c2");
+            var lime = Tinted("mur_intonaco", mortar, sfx + "m");
+            lime.name = "pietra_malta_torre_" + sfx;          // "pietra": shots and steps on it sound like stone (Surfaces)
+            // three tones in the five places of the courses (Ashlar.Tones): fewer materials, fewer draw calls
+            st.dressed = new FacadeStyle { name = st.name + "/conci", stones = new[] { s0, s1, s0, s2, s1 }, wall = lime, trim = st.trim, roofPitch = st.roofPitch, roofFlat = st.roofFlat, metal = st.metal };
+            towers[key] = st;
             return st;
         }
 
@@ -226,19 +371,24 @@ namespace PryingEyes.Proc
         /// <summary>Finestre accese: 0 di giorno, 1 di notte (DesertSky la aggiorna con l'ora).</summary>
         public static void SetNight(float k)
         {
-            if (litGlass == null) return;
-            litGlass.SetColor("_EmissionColor", new Color(1.55f, 1.0f, 0.5f) * Mathf.Clamp01(k) * 1.1f);
+            k = Mathf.Clamp01(k);
+            if (litGlass != null) litGlass.SetColor("_EmissionColor", new Color(1.55f, 1.0f, 0.5f) * k * 1.1f);
+            // the towers and the theatres: amber on the screen. The night grade and the tone mapping carry any light much over these values to a cream white
+            // (measured: (1.45, 0.62, 0.15) came out as (250, 240, 219)), mostly by lifting the green and the blue
+            if (warmGlass != null) warmGlass.SetColor("_EmissionColor", new Color(1.05f, 0.2f, 0.025f) * k);
+            foreach (var m in signs) if (m != null) m.SetColor("_EmissionColor", new Color(0.8f, 0.26f, 0.035f) * k);
         }
 
         /// <summary>Libera materiali e texture del deserto (a fine partita).</summary>
         public static void Clear()
         {
             cache.Clear();
+            towers.Clear();
             cathedral = null;
-            litGlass = null;
+            litGlass = null; warmGlass = null; evenBricks = null; signs.Clear();
             foreach (var o in owned) if (o != null) Object.Destroy(o);
             owned.Clear();
-            glassMat = null; leadMat = null; tarMat = null; sandMat = null;
+            glassMat = null; leadMat = null; tarMat = null; sandMat = null; darkMat = null; playbills = null;
             tilesCache.Clear(); slateCache.Clear(); shutterCache.Clear();
         }
 
@@ -394,14 +544,88 @@ namespace PryingEyes.Proc
             return glassMat;
         }
 
-        static Material LitGlass()
+        static Material LitGlass() => litGlass != null ? litGlass : litGlass = Glowing("VetroAcceso", new Color(0.05f, 0.045f, 0.03f), 0.8f, 0.05f);
+
+        static Material warmGlass;
+        static Material WarmGlass() => warmGlass != null ? warmGlass : warmGlass = Glowing("VetroCaldo", new Color(0.06f, 0.045f, 0.025f), 0.8f, 0.05f);
+
+        static readonly List<Material> signs = new List<Material>();
+        static Material Sign(string name, Color c, float smooth, float metal)
         {
-            if (litGlass != null) return litGlass;
-            litGlass = Plain("VetroAcceso", new Color(0.05f, 0.045f, 0.03f), 0.8f, 0.05f);
-            litGlass.EnableKeyword("_EMISSION");
-            litGlass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            litGlass.SetColor("_EmissionColor", Color.black);
-            return litGlass;
+            var m = Glowing(name, c, smooth, metal);
+            signs.Add(m);
+            return m;
+        }
+
+        /// <summary>A material that SetNight makes glow: dark until then.</summary>
+        static Material Glowing(string name, Color c, float smooth, float metal)
+        {
+            var m = Plain(name, c, smooth, metal);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.SetColor("_EmissionColor", Color.black);
+            return m;
+        }
+
+        static Texture2D evenBricks;
+        /// <summary>The brick of the vaults carries a great patch of soot: on a whole tower it came back every few metres, as rows of dark diamonds. The slow changes of brightness of its own
+        /// texture are evened out (divided by a blur of its brightness that wraps round the edges): the bricks, the mortar, the grain and the average stay. The texture is read back through the
+        /// graphics card; with none (runs without graphics) the material keeps its own.</summary>
+        static Material EvenBricks(Material m)
+        {
+            var src = m.GetTexture("_BaseMap") as Texture2D;
+            if (src == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return m;
+            if (evenBricks == null) { evenBricks = Even(src); owned.Add(evenBricks); }
+            m.SetTexture("_BaseMap", evenBricks);
+            return m;
+        }
+
+        static Texture2D Even(Texture2D src)
+        {
+            int w = src.width, h = src.height;
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var was = RenderTexture.active;
+            Graphics.Blit(src, rt);
+            RenderTexture.active = rt;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false) { name = src.name + "_pari", wrapMode = TextureWrapMode.Repeat, filterMode = src.filterMode, anisoLevel = src.anisoLevel };
+            t.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+            RenderTexture.active = was;
+            RenderTexture.ReleaseTemporary(rt);
+            var px = t.GetPixels32();
+            var low = new float[px.Length];
+            double sum = 0;
+            for (int i = 0; i < px.Length; i++) { low[i] = 0.299f * px[i].r + 0.587f * px[i].g + 0.114f * px[i].b; sum += low[i]; }
+            float mean = (float)(sum / px.Length);
+            int radius = Mathf.Max(8, w / 11);
+            Blur(low, w, h, radius);
+            Blur(low, w, h, radius);
+            for (int i = 0; i < px.Length; i++)
+            {
+                float k = Mathf.Clamp(mean / Mathf.Max(1f, low[i]), 0.65f, 1.8f);
+                px[i] = new Color32((byte)Mathf.Min(255f, px[i].r * k), (byte)Mathf.Min(255f, px[i].g * k), (byte)Mathf.Min(255f, px[i].b * k), px[i].a);
+            }
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            return t;
+        }
+
+        /// <summary>A box blur of radius r that wraps round the edges, rows then columns, with running sums.</summary>
+        static void Blur(float[] v, int w, int h, int r)
+        {
+            var line = new float[Mathf.Max(w, h)];
+            void Pass(int n, int start, int step)
+            {
+                for (int i = 0; i < n; i++) line[i] = v[start + i * step];
+                float s = 0f;
+                for (int i = -r; i <= r; i++) s += line[(i % n + n) % n];
+                for (int i = 0; i < n; i++)
+                {
+                    v[start + i * step] = s / (2 * r + 1);
+                    s += line[(i + r + 1) % n] - line[((i - r) % n + n) % n];
+                }
+            }
+            for (int y = 0; y < h; y++) Pass(w, y * w, 1);
+            for (int x = 0; x < w; x++) Pass(h, x, w);
         }
     }
 }

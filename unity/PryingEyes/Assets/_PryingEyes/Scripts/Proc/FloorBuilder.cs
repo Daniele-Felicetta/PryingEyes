@@ -269,6 +269,7 @@ namespace PryingEyes.Proc
             s.outer = r.church ? Mat("mur_pietra") : theme == Theme.Sanatorio ? Mat("mur_intonaco_freddo") : theme == Theme.Teatro ? Mat("mur_intonaco_nero")
                 : theme == Theme.Guardaroba ? Mat("mur_pietra") : Mat("mur_intonaco");
             if (exteriorBuild && theme != Theme.Guardaroba) s.outer = FacadeKit.For(theme, r.church, FacadePalette).wall;      // la pelle esterna del deserto, tinta per luogo
+            if (exteriorBuild && Towered) s.outer = FacadeKit.Tower(FacadeTower).wall;      // a tower of the desert has its own stone or brick (FloorBuilder.Tower.cs)
             if (cathedralStone)
             {
                 // the cathedral of the desert: outside, and all round its churchyard, the walls are the mortar its stones are laid on (FloorBuilder.Gothic.cs)
@@ -1164,7 +1165,12 @@ namespace PryingEyes.Proc
             Pane(mb, mat, o, P, -nOut);
             // il deserto si guarda anche da fuori: lo stesso vetro, rivolto in fuori (si sovrappone di spalle: dei due si vede quello giusto, non lampeggiano). Una finestra senza vetro da fuori e' un buco
             // dentro cui si vede la stanza; con il vetro e' scura e il dentro non si vede (come le finestre dipinte della pelle di chi sta lontano)
-            if (exteriorBuild && !LegacyWalls) Pane(mb, mat, o, P, nOut);
+            if (exteriorBuild && !LegacyWalls)
+            {
+                // il vetro chiaro del nartece di notte brilla come un faro: sulla torre la faccia che guarda fuori e' istoriata come le finestre di sopra
+                if (Towered && o.style == OpenStyle.Lancetta && A.kind == RoomKind.Nartece) mat = Mat("vetrata" + (o.variant & 3));
+                Pane(mb, mat, o, P, nOut);
+            }
         }
 
         static void Pane(MeshBuilder mb, Material mat, Opening o, Func<float, float, float, Vector3> P, Vector3 facing)

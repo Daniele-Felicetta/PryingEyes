@@ -327,6 +327,7 @@ namespace PryingEyes.Deserto
             if (Explicit("prestazioni")) yield return Phase("prestazioni", Perf());
             if (Explicit("costi")) yield return Phase("costi", Costs());
             if (Explicit("esterni")) yield return Phase("esterni", Exteriors());
+            if (Explicit("facciate")) yield return Phase("facciate di torri e teatri", Facades());
             if (Explicit("rovine")) yield return Phase("rovine", Ruins());
             if (Explicit("muri")) yield return Phase("muri da vicino", CloseWalls());
             if (Explicit("portale")) yield return Phase("portale della cattedrale", CathedralDoor());

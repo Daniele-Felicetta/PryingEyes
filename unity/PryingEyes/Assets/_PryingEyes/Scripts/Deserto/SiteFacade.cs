@@ -58,7 +58,9 @@ namespace PryingEyes.Deserto
             // i tetti e i merli solo sull'ultimo livello (la cima di una torre, l'ingresso di una catacomba), come per il guscio
             bool top = !site.IsStack || (site.IsTower ? pc.unit == site.LevelCount - 1 : pc.unit == site.entrance);
             var mb = new MeshBuilder();
-            FloorBuilder.FacadeBuild(plan, YOf(pc.unit), site.palette, top, site.IsStack && top, true, false, mb, mb, pc.from, pc.to, site.IsTower && top);
+            SiteRt.TowerOutside(site, pc.unit);
+            try { FloorBuilder.FacadeBuild(plan, YOf(pc.unit), site.palette, top, site.IsStack && top, true, false, mb, mb, pc.from, pc.to, site.IsTower && top); }
+            finally { FloorBuilder.FacadeTower = null; }
             if (top && site.IsTower && !bannersDone && pc.to >= plan.rooms.Count)
             {
                 bannersDone = true;
@@ -87,6 +89,17 @@ namespace PryingEyes.Deserto
             mr.lightProbeUsage = LightProbeUsage.Off;
             mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             return true;
+        }
+
+        /// <summary>Il peso della pelle costruita finora: triangoli e pezzi (uno per materiale di ogni mesh). Per le prove.</summary>
+        public void Weigh(out long triangles, out int parts)
+        {
+            triangles = 0; parts = 0;
+            foreach (var m in meshes)
+            {
+                if (m == null) continue;
+                for (int i = 0; i < m.subMeshCount; i++) { parts++; triangles += (long)m.GetIndexCount(i) / 3; }
+            }
         }
 
         public void SetVisible(bool v)
