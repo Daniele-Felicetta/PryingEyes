@@ -145,8 +145,16 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    4 at 4.5 km). **There is no stealth in the desert** (the floors' cones of sight, hearing, footstep noise and the takedown are off): whoever is born
    there **rests** (`Enemy.dormant`), wandering in their zone without noticing anything, until you come within 30 m (48 at night), or someone hits
    them, or one beside them (16 m) wakes; then they know where you are and come for you, like the enemies of the rounds. If you run farther than
-   130 m (220 for a boss) for seven seconds they give up and go back to rest where they were (`DesertDirector.WakeTick`). In the open there are
-   few by day and many at night (target 1 + 0.8 danger by day, 4 + 2 danger at night, at most 12).
+   130 m (220 for a boss) for seven seconds they give up and go back to rest where they were (`DesertDirector.WakeTick`).
+   The open sand sends hordes of 32–48 enemies by day and 80–112 at night, where there is room on the navmesh and under the population limit.
+   At most one member enters per frame, with at least 45 ms between spawn attempts. Only the first ground enemy in a horde throws up debris.
+   Night hordes arrive hunting. Ground enemies use their navigation agents to keep apart and refresh long-distance paths less often.
+   The graphics check with `-autotest -desertotest -desertonly orda-fps` renders at 1080p once at least 45 enemies reach 18 m.
+   It records frame times while they close in and detects rendering errors during model detail changes.
+   In large crowds the closest bodies retain their normal detail. Other nearby bodies use simpler meshes, and individual renderers rebind when a mesh changes.
+   The common monk prefab and body LOD meshes load during the arrival fade. Outdoor spawns can wait briefly for building work, and distant wanderers are retired at most six per frame.
+   You start with the **Ethereal Scythe**, a spectral blade on the melee input (**G**, tap **R3**, or **FALCE** on touch).
+   One swing can hit several enemies in front of you within 3.2 m, with walls blocking the blade. Your firearm remains available.
 9. **Dying** costs what it costs in the floors (half the points, the last perk) and you wake at the top of the cathedral stair. A safety net
    brings back whoever falls under the sand. Nothing of the desert is saved: the world comes from a seed, a new game makes another one, and
    *Salva e torna al menu* says so.
@@ -327,7 +335,7 @@ rebuilt identical every time you come back.
   outside the bounds of the update, so each new tile erased all the others.
 - **Streaming of a place** (`SiteRt`, `DesertDirector`). Every place is a root built at height zero (the furniture of the floors is placed in
   absolute coordinates) and then moved to the height of the site; to furnish a room later the root goes back to zero for a moment. First the
-  shells of all the levels (walls, floors, ceilings, stairs), then, only near the player, the furniture, the loot and the guards, a piece at a
+  shells of all the levels (individual rooms and facade sections, followed by stairs), then, only near the player, the furniture, the loot and the guards, a piece at a
   time within 7 ms of a frame; far away the furniture is taken off again and, farther still, the place disappears.
 - **Outsides and far skins** (`FloorBuilder.Facade.cs`, `FacadeKit.cs`, `SiteFacade.cs`). The rooms of the floors are made for whoever stands inside
   (ceilings look down, walls look in), so an unfinished building looked like an open box from the sand. `FloorBuilder.FacadeBuild` builds the outside
@@ -825,7 +833,7 @@ Said here so they can be changed.
   alternative (one list of what was taken for everybody) would have meant every pick-up crossing the wire and a player who walks ahead emptying the sand for the others.
 - **190 m and 230 m**: the distances at which the host starts and stops sending an enemy to a guest (the sand is flat and the sight line long, so a monk at 190 m is already a threat; the 40 m
   between the two keep an enemy on the edge from appearing and disappearing). They are `InterestIn` and `InterestOut` in `CoopGame.World.cs`.
-- **The more players, the more enemies on the sand**: +70 % of the wandering target and +12 of the cap for every companion, and the wandering enemies are born one player at a time. It is a guess.
+- **The more players, the more enemies on the sand**: +16 wanderers by day or +32 at night and +32 on the global outdoor spawn cap of 144 for every companion. Groups take turns spawning around each player.
 - **Not saved**: the desert, its seed, the clock, what you took. The cathedral, the store and the works are saved as always.
 - **The split screen shares the look and the ears** (0.9.1): the fog, the ambient and the colour grading are global in this pipeline, so a seat inside a building beside a seat on the sand gets the outdoor look (a little bright for the
   one indoors), and there is one audio listener, seat 1's, so a seat kilometres away from it hears nothing of what happens round it. A volume per camera would fix the first and a custom audio mix the second; neither was done.
@@ -931,7 +939,7 @@ something blocks the way), and measures every frame: the median, the 95th and 99
 teleports or takes photos, and a photo costs 150 to 650 ms by itself, so none of them could see the hitches of a walk (a place that builds, a navmesh tile, a square of sand, the memory sweep). Its first run
 said 150 ms twice, at 3 s and at 42 s: they were the test harness's own photos (`GameManager.HarnessShotFrame`: `auto_cam1`, `auto_cam2`, `auto_shot1` and `auto_shot2`, taken at fixed times), which the probe and the
 frame log of the test now leave out. Without them, in the last run: 60,715 frames in 91 s, median 1.5 ms, 95 % 2.0, 99 % 2.6, the longest 23 ms and none over 33 (the run before: 62,477 frames, the longest 25 ms). The director also writes into the log every step of building a place that takes
-30 ms or more, with its kind (shell, furnishing, loot, guard, removal) and its level: there is none in the walk, but the tests that teleport show the shells of level 0 at 30 to 36 ms and the one of the welcome chapel at 61 ms: a step is not split, so it can exceed the 7 ms that the loop of the director allows itself in a frame (a place that appears while you walk could show it as one slow frame: that is what `percorso` measures); **`percorso`** (three checks, no photos, headless) is the walk
+30 ms or more, with its kind (shell, furnishing, loot, guard, removal) and its level: there is none in the walk, but the tests that teleport show the shells of level 0 at 30 to 36 ms and the one of the welcome chapel at 61 ms: at the time each shell was one step, so it could exceed the 7 ms budget for nearby sites (a place that appears while you walk could show it as one slow frame: that is what `percorso` measures); **`percorso`** (three checks, no photos, headless) is the walk
 that crosses the loading boundaries, which the one of 309 m does not (everything within reach is built on arrival): from the foot of the stair it picks, among 24 headings towards the south, the one that makes the most places load (they enter the radius of 280 m, or 340 for a tower, on the way and were not there at the start)
 without touching any place (18 m), any mesa (40 m) or the cathedral, waits for the director to have built everything within reach, stops the clock at 9:00 and walks 1,300 m on foot, measuring every frame as `cammino` does and counting the slow steps of the director, the places loaded and unloaded
 and the memory sweeps; for every frame over 33 ms it says whether a slow step or the unload of a place fell in it. It does not draw (with `-batchmode` the camera does not), so it measures the hitches of the logic and not the card; **`costi`** measures what each part of the picture costs in one place (see "The cost of a frame" below); **`esterni`** takes photos of the outside of one building of every kind and state, two towers, two catacombs and the chapel (four views from the

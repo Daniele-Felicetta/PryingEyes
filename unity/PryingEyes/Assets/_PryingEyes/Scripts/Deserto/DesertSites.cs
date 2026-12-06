@@ -32,6 +32,9 @@ namespace PryingEyes.Deserto
         /// <summary>Il giocatore piu' vicino al luogo (da soli il suo; sull'ospite di una partita in cooperativa puo' essere un compagno): dalla sua posizione si decide cosa arredare e dove nascono le guardie.</summary>
         public Vector3 anchor;
         bool navMarked;
+        int shellUnit;
+        FloorInstance shellInProgress;
+        IEnumerator<int> shellStages;
         public bool dressedAny;
         /// <summary>Che pezzo di lavoro ha fatto l'ultimo Step e su quale livello: il direttore li scrive nel registro quando un passo dura troppo.</summary>
         public string lastKind = "";
@@ -129,7 +132,13 @@ namespace PryingEyes.Deserto
             int best = -1;
             for (int u = 0; u < Units; u++)
                 if (fis[u] == null && (best < 0 || Mathf.Abs(u - prefer) < Mathf.Abs(best - prefer))) best = u;
-            if (best >= 0) { lastKind = "guscio"; lastUnit = best; BuildShell(best); return true; }
+            if (best >= 0)
+            {
+                lastKind = "guscio";
+                lastUnit = shellStages != null ? shellUnit : best;
+                BuildShellStep(lastUnit);
+                return true;
+            }
             if (!navMarked) { navMarked = true; DesertNav.Dirty(Area); }
             // 2. arredi e bottino delle unita' volute (dalla piu' vicina), svuotamento delle altre
             for (int k = 0; k < Units; k++)
@@ -153,15 +162,33 @@ namespace PryingEyes.Deserto
         }
 
         // ------------------------------------------------------------------ il guscio
-        void BuildShell(int u)
+        void BuildShellStep(int u)
         {
-            if (root == null)
-            {
-                root = new GameObject($"Luogo_{site.cx}_{site.cz}_{site.kind}").transform;
-                root.position = Vector3.zero;
-            }
+            if (root == null) root = new GameObject($"Luogo_{site.cx}_{site.cz}_{site.kind}").transform;
             var plan = PlanOf(u);
-            var fi = BuildShellOf(site, u, root);
+            if (shellStages == null)
+            {
+                shellUnit = u;
+                shellInProgress = FloorBuilder.CreateFloor(plan, root);
+                shellInProgress.root.SetActive(false);
+                shellStages = FloorBuilder.BuildStages(shellInProgress, incremental: true);
+            }
+            // FloorBuilder is also used synchronously by the cathedral, dungeon and other sites.
+            // Reapply this level's settings for every step and release them before returning.
+            SetShellOptions(site, u);
+            try
+            {
+                FloorBuilder.ConfigureBuild(plan);
+                if (shellStages.MoveNext()) return;
+                shellStages.Dispose();
+                shellStages = null;
+                shellInProgress.root.SetActive(true);
+                FloorBuilder.CompleteFloor(shellInProgress);
+            }
+            finally { ResetShellOptions(); }
+
+            var fi = shellInProgress;
+            shellInProgress = null;
             fis[u] = fi;
             if (site.IsStack) DesertStairs.Build(fi.root.transform, plan, u, Units, site.church, site.IsTower);
             if (site.IsTower && u != site.entrance) DesertTowerTraversal.Balcony(fi.root.transform, plan.rooms[PlanGen.StackRooms - 1], FloorBuilder.LegacyWalls ? null : FacadeKit.Tower(TowerLookOf(site)));
@@ -175,6 +202,13 @@ namespace PryingEyes.Deserto
         internal static FloorInstance BuildShellOf(Site site, int u, Transform root)
         {
             var plan = site.IsStack ? site.levels[u] : site.plan;
+            SetShellOptions(site, u);
+            try { return FloorBuilder.Build(plan, root); }
+            finally { ResetShellOptions(); }
+        }
+
+        static void SetShellOptions(Site site, int u)
+        {
             int units = site.IsStack ? site.LevelCount : 1;
             FloorBuilder.SkipDress = true;
             FloorBuilder.FacadePalette = site.palette;
@@ -186,13 +220,13 @@ namespace PryingEyes.Deserto
             FloorBuilder.SkipFacade = site.IsCatacomb && u != site.entrance;
             FloorBuilder.FacadeDrift = !site.IsStack || u == site.entrance;          // la sabbia accumulata alla base dei muri: solo dove i muri toccano il suolo
             TowerOutside(site, u);
-            try { return FloorBuilder.Build(plan, root); }
-            finally
-            {
-                FloorBuilder.SkipDress = false; FloorBuilder.SkipFacade = false;
-                FloorBuilder.FacadePalette = 0; FloorBuilder.FacadeRoofs = true; FloorBuilder.FacadeCrown = false; FloorBuilder.FacadeTurrets = false; FloorBuilder.FacadeDrift = false;
-                FloorBuilder.FacadeTower = null;
-            }
+        }
+
+        static void ResetShellOptions()
+        {
+            FloorBuilder.SkipDress = false; FloorBuilder.SkipFacade = false;
+            FloorBuilder.FacadePalette = 0; FloorBuilder.FacadeRoofs = true; FloorBuilder.FacadeCrown = false; FloorBuilder.FacadeTurrets = false; FloorBuilder.FacadeDrift = false;
+            FloorBuilder.FacadeTower = null;
         }
 
         /// <summary>The outside of level 'u' of a place that is a tower (FloorBuilder.Tower.cs), for the walls that are about to be built: the shell and the skin seen from far take the same.</summary>
@@ -258,6 +292,7 @@ namespace PryingEyes.Deserto
 
         public void Unload()
         {
+            shellStages?.Dispose();
             DesertSnipers.Leave(this);
             for (int u = 0; u < Units; u++)
                 foreach (var e in guards[u]) if (e != null) Enemy.Remove(e);

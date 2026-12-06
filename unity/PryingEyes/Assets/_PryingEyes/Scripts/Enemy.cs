@@ -108,7 +108,7 @@ namespace PryingEyes
 
         /// <summary>Un nemico. In cooperativa gli ospitati ricevono dall'ospite un 'pupazzo' (puppet = true): stesso corpo, stessi suoni, ma
         /// niente intelligenza ne' navmesh, lo muove la rete (Enemy.Net.cs).</summary>
-        public static Enemy Spawn(EnemyType t, Vector3 pos, Vector3? investigate = null, bool puppet = false)
+        public static Enemy Spawn(EnemyType t, Vector3 pos, Vector3? investigate = null, bool puppet = false, bool onNavMesh = false)
         {
             Material glow;
             List<Material> flashes;
@@ -122,7 +122,7 @@ namespace PryingEyes
                 : t == EnemyType.Occhio ? BuildOcchio(out glow, out flashes)
                 : t == EnemyType.Abate ? BuildAbate(out glow, out flashes) : BuildMonaco(out glow, out flashes);
             // chi cammina nasce sulla navmesh (lo spawn sullo scalone finiva dentro i gradini); a sniper stays exactly on the roof or balcony given
-            if (!puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
+            if (!onNavMesh && !puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
                 pos = nh.position;
             go.transform.position = pos;
             foreach (var tr in go.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = HotelNav.EnemyLayer;
@@ -271,12 +271,20 @@ namespace PryingEyes
             float dy = Mathf.Abs(feet.y - gp.y);            // dislivello tra i piedi (soppalco: 4.2 m)
 
             Vector3 sep = Vector3.zero;
-            foreach (var o in all)
+            // Agents already separate from their neighbours. Only flight and direct movement use this force.
+            if (body == null && (Archetype == EnemyType.Occhio || !OnNav))
             {
-                if (o == this) continue;
-                Vector3 d = gp - o.transform.position; d.y = 0f;
-                float l = d.magnitude;
-                if (l < 2f && l > 0.01f) sep += d.normalized * (2f - l) * 1.5f;
+                foreach (var o in all)
+                {
+                    if (o == this) continue;
+                    Vector3 d = gp - o.transform.position; d.y = 0f;
+                    float distanceSquared = d.sqrMagnitude;
+                    if (distanceSquared < 4f && distanceSquared > 0.0001f)
+                    {
+                        float distance = Mathf.Sqrt(distanceSquared);
+                        sep += d * ((2f - distance) * 1.5f / distance);
+                    }
+                }
             }
 
             bool enraged = hp < maxHp * 0.5f;
@@ -302,7 +310,11 @@ namespace PryingEyes
                 agent.areaMask = HotelNav.EnemyMask;
                 agent.isStopped = hold;
                 if (hold) agent.velocity = Vector3.zero;
-                else if (repathT <= 0f) { agent.SetDestination(feet); repathT = 0.25f; }
+                else if (repathT <= 0f)
+                {
+                    agent.SetDestination(feet);
+                    repathT = OutdoorHorde && hd > 12f ? 0.55f + phase * 0.02f : 0.25f;
+                }
                 vel = agent.velocity;
                 return;
             }
@@ -735,6 +747,14 @@ namespace PryingEyes
         }
 
         // --- corpi ---
+        static GameObject monacoPrefab;
+
+        internal static void WarmDesertBodies()
+        {
+            if (monacoPrefab == null) monacoPrefab = Resources.Load<GameObject>("Monaco");
+            BodyLodLibrary.Warm();
+        }
+
         /// <summary>Prefab fatto da Editor/OcchioImport.cs (Resources/Occhio). Il lampo del colpo agisce sulla carne e
         /// sui bordi delle palpebre (copie per istanza); l'iride la gestisce EyeRig con la sua emissione.</summary>
         static GameObject BuildOcchio(out Material glow, out List<Material> flashes)
@@ -791,8 +811,8 @@ namespace PryingEyes
         /// per istanza, cosi' un monaco colpito non fa lampeggiare gli altri; occhio e occhietto restano fuori.</summary>
         static GameObject BuildMonaco(out Material glow, out List<Material> flashes)
         {
-            var prefab = Resources.Load<GameObject>("Monaco");
-            var g = Object.Instantiate(prefab);
+            if (monacoPrefab == null) monacoPrefab = Resources.Load<GameObject>("Monaco");
+            var g = Object.Instantiate(monacoPrefab);
             g.name = "Monaco";
             flashes = new List<Material>();
             foreach (var r in g.GetComponentsInChildren<Renderer>())

@@ -1,3 +1,4 @@
+using PryingEyes.Deserto;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -68,6 +69,26 @@ namespace PryingEyes
         Weapon weapon;
         Light fill;
         bool ready;
+        SpriteRenderer scythe;
+        bool swingingScythe;
+        const float ScytheReach = 3.2f, ScytheDamage = 180f;
+        const float ScytheConeCos = 0.5f; // 60 degrees on each side.
+
+        public bool HasScythe => DesertMode.Alive && scythe != null;
+
+        public void PrepareScythe()
+        {
+            if (cam == null || scythe != null) return;
+            var sprite = Resources.Load<Sprite>("EtherealScythe");
+            if (sprite == null) return;
+            var view = new GameObject("EtherealScythe") { layer = Seats.ViewLayer };
+            view.transform.SetParent(cam, false);
+            scythe = view.AddComponent<SpriteRenderer>();
+            scythe.sprite = sprite;
+            scythe.transform.localScale = Vector3.one * (0.95f / sprite.bounds.size.x);
+            Prepare(view);
+            view.SetActive(false);
+        }
 
         bool playing, hitDone, swishDone;
         Kind kind;
@@ -90,6 +111,7 @@ namespace PryingEyes
             weapon = player != null ? player.weapon : null;
             if (cam == null || player == null || weapon == null) return;
             BuildView();
+            if (DesertMode.Alive) PrepareScythe();
             ready = true;
         }
 
@@ -174,6 +196,15 @@ namespace PryingEyes
 
         void ApplyPose()
         {
+            if (swingingScythe)
+            {
+                float sweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.29f, t));
+                float lift = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-LeadIn, 0.10f, t))
+                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.29f, 0.5f, t)));
+                scythe.transform.localPosition = new Vector3(Mathf.Lerp(0.48f, -0.36f, sweep), Mathf.Lerp(-0.74f, -0.18f, lift), 0.70f);
+                scythe.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-24f, 55f, sweep));
+                return;
+            }
             var keys = Anims[(int)kind];
             Eval(keys, Mathf.Clamp(t, 0f, keys[keys.Length - 1].t), out Vector3 p, out Quaternion r);
             // un muro davanti: il coltello si ritrae e si alza invece di entrarci (come l'arma)
@@ -223,7 +254,7 @@ namespace PryingEyes
         public void PromptTick()
         {
             if (!ready || playing || cool > 0f || GameMenu.Blocked || player == null || !player.alive || player.Downed || player.Riding) return;
-            if (FindTarget(true, out _, out _) != null) GameManager.I.hud?.SetPrompt("PRESA ALLE SPALLE   [G]");
+            if (Stealth.Enabled && FindTarget(true, out _, out _) != null) GameManager.I.hud?.SetPrompt("PRESA ALLE SPALLE   [G]");
         }
 
         // ------------------------------------------------------------------ azione
@@ -263,12 +294,19 @@ namespace PryingEyes
         void Begin()
         {
             if (weapon == null || !weapon.CanKnife) return;
-            FindTarget(false, out bool silent, out _);
-            kind = silent ? Kind.Takedown : (combo++ & 1) == 0 ? Kind.Slash : Kind.Stab;
+            if (DesertMode.Alive) PrepareScythe();
+            swingingScythe = HasScythe;
+            if (swingingScythe) kind = Kind.Slash;
+            else
+            {
+                FindTarget(false, out bool silent, out _);
+                kind = silent ? Kind.Takedown : (combo++ & 1) == 0 ? Kind.Slash : Kind.Stab;
+            }
             t = -LeadIn;
             hitDone = swishDone = false;
             playing = true;
-            root.gameObject.SetActive(true);
+            if (swingingScythe) scythe.gameObject.SetActive(true);
+            else root.gameObject.SetActive(true);
             weapon.KnifeOut(true);
             ApplyPose();
         }
@@ -282,7 +320,12 @@ namespace PryingEyes
                 swishDone = true;
                 Sfx.UI(SoundBank.KnifeSwish, kind == Kind.Takedown ? 0.30f : 0.55f, Random.Range(0.95f, 1.08f));
             }
-            if (!hitDone && t >= HitAt[(int)kind]) { hitDone = true; Strike(); }
+            if (!hitDone && t >= HitAt[(int)kind])
+            {
+                hitDone = true;
+                if (swingingScythe) ScytheStrike();
+                else Strike();
+            }
             if (t >= keys[keys.Length - 1].t) { Stop(); cool = 0.06f; return; }
             ApplyPose();
         }
@@ -292,11 +335,34 @@ namespace PryingEyes
             if (!playing) return;
             playing = false;
             if (root != null) root.gameObject.SetActive(false);
+            if (scythe != null) scythe.gameObject.SetActive(false);
+            swingingScythe = false;
             if (weapon != null) weapon.KnifeOut(false);
         }
 
         /// <summary>L'istante in cui la lama arriva: si guarda chi c'e' adesso (nel mezzo secondo di animazione puo' essersi girato,
         /// o essere morto per altra mano) e si decide se e' una presa, un colpo che fa rumore o aria.</summary>
+        void ScytheStrike()
+        {
+            Vector3 from = cam.position;
+            Vector3 forward = cam.forward;
+            var all = Enemy.All;
+            bool hit = false;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                var e = all[i];
+                if (e == null || e.IsDead || (e.transform.position - from).sqrMagnitude > 49f) continue;
+                if (e.KnifeReach(from, out Vector3 point) > ScytheReach) continue;
+                Vector3 to = point - from;
+                if (Vector3.Dot(forward, to) < ScytheConeCos * to.magnitude || !HotelNav.ClearLine(from, point)) continue;
+                if (!hit) Sfx.At(SoundBank.KnifeStab, point, 0.95f, 0.85f, 2f, 30f);
+                hit = true;
+                e.Damage(ScytheDamage, point, false, true, DamageSource.Knife);
+                if (!e.IsDead) e.Provoke();
+            }
+            player.Kick(hit ? 0.9f : 0.35f, 0f, 10f);
+        }
+
         void Strike()
         {
             var e = FindTarget(false, out bool silent, out Vector3 pt);

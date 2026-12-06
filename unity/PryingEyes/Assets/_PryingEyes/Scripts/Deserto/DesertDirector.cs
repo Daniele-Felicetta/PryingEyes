@@ -4,6 +4,7 @@ using Production.Economy;
 using PryingEyes.Cattedrale;
 using PryingEyes.Combat;
 using PryingEyes.Proc;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.AI;
 using Debug = UnityEngine.Debug;
@@ -11,7 +12,7 @@ using Debug = UnityEngine.Debug;
 namespace PryingEyes.Deserto
 {
     /// <summary>Il regista del deserto: ogni fotogramma tiene la navmesh a tasselli, fa nascere e sparire i luoghi attorno al giocatore (SiteRt, a pezzi
-    /// di pochi millisecondi), manda i nemici in giro sulla sabbia (pochi di giorno, tanti di notte, piu' forti e vari con la distanza dalla cattedrale),
+    /// di pochi millisecondi), populates the open sand with hordes (larger at night, tougher and more varied farther from the cathedral),
     /// sparge il bottino all'aperto (punti, munizioni, medikit, essenza, qualche pannello d'arma comune) e guarda i boss: quando uno cade il suo
     /// trofeo va nel magazzino della cattedrale. Il mondo e' una funzione del seme (DesertWorld): qui non si salva niente.</summary>
     public sealed class DesertDirector : MonoBehaviour
@@ -47,6 +48,14 @@ namespace PryingEyes.Deserto
         readonly List<Site> near = new List<Site>();
         readonly List<Site> tmp = new List<Site>();
         readonly HashSet<long> seenNear = new HashSet<long>();
+        const float OutdoorSpawnInterval = 0.045f;
+        const int DistantRemovalsPerFrame = 6;
+        const long SiteBudgetMs = 5, FacadeBudgetMs = 2;
+        static readonly ProfilerMarker OutdoorSpawnMarker = new ProfilerMarker("PryingEyes.Desert.OutdoorSpawn");
+        readonly Queue<(Enemy.EnemyType type, Vector3 spot)> pendingOutdoor = new Queue<(Enemy.EnemyType, Vector3)>();
+        Vector3 packHome;
+        float packDanger, nextMemberT, spawnDeferral;
+        bool packAwake, packRose;
         int spawnRound;
         readonly List<long> gone = new List<long>();
         readonly List<Enemy> wanderers = new List<Enemy>();
@@ -405,7 +414,7 @@ namespace PryingEyes.Deserto
             watch.Restart();
             foreach (var rt in order)
             {
-                while (watch.ElapsedMilliseconds < 7)
+                while (watch.ElapsedMilliseconds < SiteBudgetMs)
                 {
                     long t0 = watch.ElapsedMilliseconds;
                     if (!rt.Step(rt.anchor)) break;
@@ -418,11 +427,12 @@ namespace PryingEyes.Deserto
                         Debug.Log($"[PryingEyes] deserto: un passo di lavoro ({what}) ha impiegato {dt} ms");
                     }
                 }
-                if (watch.ElapsedMilliseconds >= 7) break;
+                if (watch.ElapsedMilliseconds >= SiteBudgetMs) break;
             }
             // poi, con poco tempo, le pelle lontane: la piu' vicina non finita per prima
+            watch.Stop();
             farWatch.Restart();
-            while (farWatch.ElapsedMilliseconds < 3)
+            while (farWatch.ElapsedMilliseconds < FacadeBudgetMs)
             {
                 SiteFacade pick = null; float best = float.MaxValue;
                 foreach (var f in farOf.Values)
@@ -433,6 +443,7 @@ namespace PryingEyes.Deserto
                 }
                 if (pick == null || !pick.Step()) break;
             }
+            farWatch.Stop();
         }
 
         /// <summary>Le radici degli arredi (ostacoli per la navmesh) nei dintorni di un'area: dei luoghi arredati e della cattedrale.</summary>
@@ -627,72 +638,126 @@ namespace PryingEyes.Deserto
         // ------------------------------------------------------------------ i nemici all'aperto
         void TickWanderers(Vector3 p, float dt)
         {
+            int removedFar = 0;
             for (int i = wanderers.Count - 1; i >= 0; i--)
             {
                 var e = wanderers[i];
                 if (e == null || e.IsDead) { wanderers.RemoveAt(i); continue; }
                 float far = e.dormant ? 150f : 115f;
                 // sparisce solo se e' lontano da tutti (da soli: dal giocatore)
-                if (DesertAnchors.NearestFlat(e.transform.position) > far || InSanctuary(e.transform.position)) { Enemy.Remove(e); wanderers.RemoveAt(i); }
+                Vector3 at = e.transform.position;
+                if (!InSanctuary(at))
+                {
+                    if (removedFar >= DistantRemovalsPerFrame || DesertAnchors.NearestFlat(at) <= far) continue;
+                    removedFar++;
+                }
+                Enemy.Remove(e);
+                wanderers.RemoveAt(i);
             }
             spawnT -= dt;
-            if (spawnT > 0f || !HotelNav.Ready) return;
-            // chi simula serve ogni giocatore: i nemici in giro nascono attorno a uno per volta, a turno, e il loro numero cresce con i compagni
+            if (!HotelNav.Ready) return;
             var others = DesertAnchors.Others;
             int players = 1 + others.Count;
+            int cap = 144 + 32 * (players - 1);
+            if (Enemy.All.Count >= cap) { pendingOutdoor.Clear(); return; }
+            if (pendingOutdoor.Count > 0)
+            {
+                nextMemberT -= dt;
+                if (nextMemberT > 0f) return;
+                if (spawnDeferral < 0.1f && (watch.ElapsedMilliseconds + farWatch.ElapsedMilliseconds >= SiteBudgetMs || LastUnloadFrame == Time.frameCount))
+                {
+                    spawnDeferral += dt;
+                    return;
+                }
+                spawnDeferral = 0f;
+                nextMemberT = OutdoorSpawnInterval;
+                SpawnOutdoorMember();
+                return;
+            }
+            if (spawnT > 0f) return;
+
+            spawnDeferral = 0f;
             int turn = spawnRound++ % players;
             Vector3 centre = turn == 0 ? p : others[turn - 1].pos;
-            // far over the sand (on the flying island, or half way up its rope) nobody is hunted by what is on the ground: they are only made again when someone comes down
-            if (DesertIslandBody.Active && centre.y > DesertWorld.Height(centre.x, centre.z) + 45f) return;
-            float danger = DesertMode.Danger(centre.x, centre.z);
             bool night = DesertMode.Clock.IsNight;
-            int target = Mathf.Min(night ? 14 : 8, night ? 5 + Mathf.RoundToInt(2f * danger) : 2 + Mathf.RoundToInt(1.0f * danger));
-            target = Mathf.RoundToInt(target * (1f + 0.7f * (players - 1)));
-            spawnT = (night ? 3.0f : 5f) / players;
-            if (wanderers.Count >= target || Enemy.All.Count >= 28 + 12 * (players - 1)) return;
+            spawnT = (night ? 3f : 5f) / players;
+            if (DesertIslandBody.Active && centre.y > DesertWorld.Height(centre.x, centre.z) + 45f) return;
+
+            packDanger = DesertMode.Danger(centre.x, centre.z);
+            int target = night ? 96 + Mathf.RoundToInt(6f * packDanger) : 40 + Mathf.RoundToInt(3f * packDanger);
+            target += (night ? 32 : 16) * (players - 1);
+            int room = Mathf.Min(target - wanderers.Count, cap - Enemy.All.Count);
+            if (room <= 0) return;
+
             Vector3 back;
             if (turn == 0)
             {
                 var cam = Camera.main;
                 back = cam != null ? -cam.transform.forward : Vector3.back;
             }
-            else back = new Vector3(-Mathf.Sin(others[turn - 1].yaw), 0f, -Mathf.Cos(others[turn - 1].yaw));       // dietro le spalle del compagno (yaw: 0 verso +z)
+            else back = new Vector3(-Mathf.Sin(others[turn - 1].yaw), 0f, -Mathf.Cos(others[turn - 1].yaw));
             back.y = 0f;
-            if (back.sqrMagnitude < 0.01f) back = Vector3.back;
-            // ogni tanto, al posto di uno solo, una pattuglia armata
-            if (Random.value < GunmanMix.PatrolChance(danger) && GunmenAbroad() < GunmanMix.PatrolCap(players))
-            {
-                SpawnPatrol(centre, back.normalized, danger, night, players);
-                return;
-            }
+            back = back.sqrMagnitude < 0.01f ? Vector3.back : back.normalized;
+
+            packRose = false;
+            if (Random.value < GunmanMix.PatrolChance(packDanger) && QueuePatrol(centre, back, night, players, room)) return;
+            QueueHorde(centre, back, night, room);
+        }
+
+        void QueueHorde(Vector3 centre, Vector3 back, bool night, int room)
+        {
+            packAwake = night;
             for (int attempt = 0; attempt < 8; attempt++)
             {
-                // di giorno gruppi fermi in giro (li si incontra davanti come dietro); di notte chi caccia arriva da dietro e di lato
-                bool awake = night && Random.value < 0.6f;
-                Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back.normalized : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                Vector3 c = centre + dir * (awake ? Random.Range(46f, 64f) : Random.Range(40f, 72f));
-                if (players > 1 && DesertAnchors.NearestFlat(c) < 36f) continue;             // non sotto il naso di un altro giocatore
-                if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius) continue;     // (with the island there is no cathedral on the sand, nor a safe circle round where it was)
-                if (InSiteFootprint(c.x, c.z, 7f)) continue;
-                c.y = DesertWorld.Height(c.x, c.z);
-                if (!DesertNav.Covers(c)) continue;
-                if (!NavMesh.SamplePosition(c + Vector3.up * 1.5f, out NavMeshHit hit, 3f, NavMesh.AllAreas)) continue;
+                Vector3 dir = packAwake ? Quaternion.Euler(0f, Random.Range(-100f, 100f), 0f) * back
+                    : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                var origin = centre + dir * Random.Range(66f, 76f);
+                if (!OutdoorSpot(origin, false, out packHome)) continue;
+
+                int size = Mathf.Min(room, night ? Random.Range(80, 113) : Random.Range(32, 49));
                 var rng = new Rng(Random.Range(1, 1 << 28));
-                var type = SiteRt.PickType(rng, Theme.Albergo, danger);
-                if (Enemy.IsFlying(type) && !night) type = Enemy.EnemyType.Monaco;
-                bool fly = Enemy.IsFlying(type);
-                var e = Enemy.Spawn(type, fly ? hit.position + Vector3.up * 1.8f : hit.position);
-                if (e == null) return;
-                e.maxHp *= 0.85f + 0.30f * danger; e.hp = e.maxHp; e.speed *= 1f + 0.06f * (danger - 1f);
-                if (!fly) e.RiseFromGround(1.4f);
-                if (!awake)
+                for (int i = 0; i < size; i++)
                 {
-                    e.Doze();
-                    if (!fly) e.SetHome(new Vector2(hit.position.x - 11f, hit.position.z - 11f), new Vector2(hit.position.x + 11f, hit.position.z + 11f));
+                    var offset = i == 0 ? Vector3.zero : Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (2.1f * Mathf.Sqrt(i));
+                    var type = SiteRt.PickType(rng, Theme.Albergo, packDanger);
+                    if (Enemy.IsGunman(type) || (!night && Enemy.IsFlying(type))) type = Enemy.EnemyType.Monaco;
+                    pendingOutdoor.Enqueue((type, packHome + offset));
                 }
-                wanderers.Add(e);
+                nextMemberT = 0f;
                 return;
             }
+        }
+
+        void SpawnOutdoorMember()
+        {
+            var member = pendingOutdoor.Dequeue();
+            bool armed = Enemy.IsGunman(member.type);
+            if (!OutdoorSpot(member.spot, armed, out Vector3 at)) return;
+
+            using var sample = OutdoorSpawnMarker.Auto();
+            bool flying = Enemy.IsFlying(member.type);
+            var e = Enemy.Spawn(member.type, flying ? at + Vector3.up * 1.8f : at, onNavMesh: !flying);
+            if (e == null) return;
+            if (!armed) e.JoinOutdoorHorde();
+            e.maxHp *= 0.85f + 0.30f * packDanger;
+            e.hp = e.maxHp;
+            e.speed *= 1f + 0.06f * (packDanger - 1f);
+            if (!armed && !flying)
+            {
+                // One burst of debris per horde. The rest rise with the same animation and no extra effects.
+                e.RiseFromGround(1.4f, effects: !packRose);
+                packRose = true;
+            }
+            if (!packAwake)
+            {
+                e.Doze();
+                if (!flying)
+                {
+                    float radius = armed ? 14f : 22f;
+                    e.SetHome(new Vector2(packHome.x - radius, packHome.z - radius), new Vector2(packHome.x + radius, packHome.z + radius));
+                }
+            }
+            wanderers.Add(e);
         }
 
         bool InSiteFootprint(float x, float z, float margin)
@@ -717,46 +782,41 @@ namespace PryingEyes.Deserto
             return region == Region.Hamlets || region == Region.Holy ? GunmanMix.Land.Village : GunmanMix.Land.Wild;
         }
 
-        /// <summary>Una pattuglia di uno, due o tre della stessa risma, piu' lontano di chi gira disarmato: di giorno ferma nel suo tratto, di notte a volte gia' in caccia da
-        /// dietro o di lato. Non escono dalla sabbia: sono persone, sono gia' li'.</summary>
-        void SpawnPatrol(Vector3 centre, Vector3 back, float danger, bool night, int players)
+        bool QueuePatrol(Vector3 centre, Vector3 back, bool night, int players, int room)
         {
-            int size = Mathf.Min(GunmanMix.PatrolSize(danger, Random.value), GunmanMix.PatrolCap(players) - GunmenAbroad());
+            int size = Mathf.Min(room, Mathf.Min(GunmanMix.PatrolCap(players) - GunmenAbroad(),
+                GunmanMix.PatrolSize(packDanger, Random.value)));
+            if (size <= 0) return false;
+
+            packAwake = night && Random.value < 0.5f;
             for (int attempt = 0; attempt < 8; attempt++)
             {
-                bool awake = night && Random.value < 0.5f;
-                Vector3 dir = awake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                if (!PatrolSpot(centre + dir * Random.Range(62f, 95f), players, out Vector3 first)) continue;
-                var kind = GunmanMix.PatrolKind(LandAt(first.x, first.z), danger, Random.value);
-                for (int i = 0; i < size; i++)
+                Vector3 dir = packAwake ? Quaternion.Euler(0f, Random.Range(-115f, 115f), 0f) * back
+                    : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                if (!OutdoorSpot(centre + dir * Random.Range(62f, 95f), true, out packHome)) continue;
+                var type = Enemy.GunmanType(GunmanMix.PatrolKind(LandAt(packHome.x, packHome.z), packDanger, Random.value));
+                pendingOutdoor.Enqueue((type, packHome));
+                for (int i = 1; i < size; i++)
                 {
-                    Vector3 spot = first;
-                    if (i > 0 && !PatrolSpot(first + Quaternion.Euler(0f, i * 137f + Random.Range(-30f, 30f), 0f) * Vector3.forward * Random.Range(2.2f, 4f), players, out spot)) continue;
-                    var e = Enemy.Spawn(Enemy.GunmanType(kind), spot);
-                    if (e == null) return;
-                    e.maxHp *= 0.85f + 0.30f * danger; e.hp = e.maxHp; e.speed *= 1f + 0.06f * (danger - 1f);
-                    if (!awake)
-                    {
-                        e.Doze();
-                        e.SetHome(new Vector2(first.x - 14f, first.z - 14f), new Vector2(first.x + 14f, first.z + 14f));
-                    }
-                    wanderers.Add(e);
+                    var offset = Quaternion.Euler(0f, i * 137f + Random.Range(-30f, 30f), 0f) * Vector3.forward * Random.Range(2.2f, 4f);
+                    pendingOutdoor.Enqueue((type, packHome + offset));
                 }
-                if (GameManager.autoTest) Debug.Log($"[PryingEyes] deserto: pattuglia di {size} ({kind}) a {first}, {(awake ? "in caccia" : "ferma")}");
-                return;
+                nextMemberT = 0f;
+                return true;
             }
+            return false;
         }
 
-        /// <summary>Un punto della sabbia dove puo' stare una pattuglia: lontano dalla cattedrale (i loro fucili arrivano lontano), fuori dai luoghi, non sotto il naso di un
-        /// altro giocatore, con la navmesh.</summary>
-        bool PatrolSpot(Vector3 c, int players, out Vector3 at)
+        bool OutdoorSpot(Vector3 c, bool armed, out Vector3 at)
         {
             at = default;
-            if (players > 1 && DesertAnchors.NearestFlat(c) < 50f) return false;
-            if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius + 40f) return false;
+            float nearest = DesertAnchors.NearestFlat(c);
+            if (nearest < (armed ? 50f : 40f) || nearest > 100f) return false;
+            if (!DesertIslandBody.Active && DesertWorld.DistToCathedral(c.x, c.z) < SafeRadius + (armed ? 40f : 0f)) return false;
             if (InSiteFootprint(c.x, c.z, 7f)) return false;
             c.y = DesertWorld.Height(c.x, c.z);
             if (!DesertNav.Covers(c) || !NavMesh.SamplePosition(c + Vector3.up * 1.5f, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+            if (DesertAnchors.NearestFlat(hit.position) < (armed ? 50f : 40f)) return false;
             at = hit.position;
             return true;
         }

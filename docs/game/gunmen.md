@@ -39,7 +39,7 @@ Everything about the use of a weapon is numbers in `unity/PryingEyes/Assets/_Pry
 **Guards of the places.** Raiders from 150 m from the cathedral (danger 1.1), soldiers a little farther (1.25), among the other guards
 (`SiteRt.PickType`). They rest and wake like everyone ([the-desert.md](the-desert.md)).
 
-**Patrols on the sand** (`DesertDirector.SpawnPatrol`). Now and then the sand sends a patrol instead of a lone wanderer: 15% of the time near
+**Patrols on the sand** (`DesertDirector.QueuePatrol`). Now and then the sand sends a patrol instead of a horde: 15% of the time near
 the cathedral, 30–45% farther out; one man near the cathedral, up to two a little farther, up to three far out; raiders mostly in the open,
 soldiers mostly in the dead towns, mixed near villages and holy places. They appear 62–95 m away and never near the cathedral, stand guard by
 day (half of the night ones come hunting from behind or the side), notice you from 55 m (62 at night) rather than 30, and there are at most six

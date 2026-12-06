@@ -25,6 +25,8 @@ namespace PryingEyes.Proc
             SetInvulnerable(true);
             FadeAll(1f);
             DesertMode.Begin(runSeed);
+            Enemy.WarmDesertBodies();
+            Seats.EachOrOnce(_ => Knife.I?.PrepareScythe());
             // la cattedrale e' un'isola volante, tirata dagli uomini che si assoldano (Scripts/Deserto/DesertIslandBody.cs); con -noisola, e in cooperativa in rete (l'isola non e' ancora sincronizzata), resta sulla sabbia
             if (DesertIslandBody.Wanted) DesertIslandBody.Create(DesertMode.Seed);
             Coop.OnFloorStart(0);          // cooperativa: l'ospite annuncia il deserto (la prima epoca), l'ospitato si prepara a dire che ha costruito il suo
@@ -43,6 +45,7 @@ namespace PryingEyes.Proc
             yield return GoToHub(null, true, null, 0f, "IL DESERTO", DesertIslandBody.Active
                 ? "La cattedrale vola ma da sola non va: la campana sul molo assolda gli uomini che la tirano."
                 : "Scendi la scalinata: là fuori il giorno è appena cominciato.");
+            Seats.ForHuds(h => h.Toast("Falce eterea equipaggiata · G / premi R3"));
         }
 
         /// <summary>Tiene il nero finche' la sabbia e la navmesh attorno all'arrivo non sono pronte (si cadrebbe nel vuoto): al massimo 25 secondi. L'arrivo e' 'at' (dove si stava, o davanti al cancello

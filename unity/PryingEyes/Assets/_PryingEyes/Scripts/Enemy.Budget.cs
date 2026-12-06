@@ -12,7 +12,7 @@ namespace PryingEyes
     /// 2) dettaglio: la mesh di ogni parte scende ai livelli automatici (importatore: generateMeshLods) con la distanza, e piu' in fretta
     ///    se la folla e' grande; le fibre e le parti minute sotto la veste spariscono lontano. Unity da solo non scende (misurato: i
     ///    corpi restano al livello 0), quindi il livello si forza qui con Renderer.forceMeshLod.
-    /// Da vicino (corpo a corpo) il corpo e' sempre intero.</summary>
+    /// In dense desert crowds the nearest bodies keep the usual detail and the rest use simpler body meshes.</summary>
     public partial class Enemy
     {
         /// <summary>Somma massima dei pesi dei corpi che fanno ombra insieme (circa quattro umanoidi e qualche volante).</summary>
@@ -50,7 +50,7 @@ namespace PryingEyes
         Bounds[] partBounds;        // localBounds originali: cambiare mesh li azzera
         float shadowWeight;
         bool shadowsOn = true;
-        static readonly List<(float key, Enemy enemy)> shadowOrder = new List<(float, Enemy)>();
+        static readonly List<(float key, float distance, Enemy enemy)> shadowOrder = new List<(float, float, Enemy)>();
 
         /// <summary>Modo d'ombra originale di ogni renderer (chi non ne fa, come i bagliori, resta senza), ruolo e peso del corpo.</summary>
         void CacheRenderParts()
@@ -94,8 +94,12 @@ namespace PryingEyes
                 Mesh wanted = lod <= 0 ? partMeshes[i] : ladder[Mathf.Min(lod, ladder.Length) - 1];
                 if (skin.sharedMesh != wanted)
                 {
+                    // Rebind the skinning buffers when compact meshes change vertex count.
+                    bool wasEnabled = skin.enabled;
+                    skin.enabled = false;
                     skin.sharedMesh = wanted;
                     skin.localBounds = partBounds[i];
+                    skin.enabled = wasEnabled;
                 }
                 if (skin.forceMeshLod != -1) skin.forceMeshLod = -1;
             }
@@ -114,7 +118,7 @@ namespace PryingEyes
 
         /// <summary>Porta ogni parte al dettaglio che merita a questa distanza. 'scale' (1 = poca folla) accorcia le distanze quando i corpi
         /// pieni sono tanti.</summary>
-        void SetDetail(float distance, float scale)
+        void SetDetail(float distance, float scale, bool crowdReserve = false)
         {
             LastViewDistance = distance;
             CacheRenderParts();
@@ -126,6 +130,11 @@ namespace PryingEyes
                 {
                     if (partLods[i] != -1) { ApplyLod(i, 0); partLods[i] = -1; }
                     if (partRoles[i] != Part.Body && !r.enabled) r.enabled = true;
+                    continue;
+                }
+                if (crowdReserve && partRoles[i] != Part.Body)
+                {
+                    SetPartOn(r, false);
                     continue;
                 }
                 int top = partMeshes[i].lodCount - 1;
@@ -150,7 +159,7 @@ namespace PryingEyes
                         }
                         break;
                 }
-                lod = Mathf.Min(lod, top);
+                lod = Mathf.Min(crowdReserve ? Mathf.Max(lod, 3) : lod, top);
                 if (current != lod) ApplyLod(i, lod);
             }
         }
@@ -210,21 +219,31 @@ namespace PryingEyes
                 if (e.shadowWeight >= 0.5f) heavy++;
             }
             float scale = CrowdScale(heavy);
+            bool crowdDetail = DetailBudgetOn && heavy >= 32 && Deserto.DesertMode.Active;
             foreach (var e in all)
             {
                 if (e == null) continue;
                 float distance = ViewDistance(e.transform.position);
-                e.SetDetail(distance, scale);
-                if (!ShadowBudgetOn) { e.SetShadows(true); continue; }
-                // isteresi: chi ha gia' l'ombra la tiene un po' piu' a lungo, cosi' due corpi alla pari non la rimbalzano
-                shadowOrder.Add((e.shadowsOn ? distance - 1.5f : distance, e));
+                if (!crowdDetail) e.SetDetail(distance, scale);
+                if (!ShadowBudgetOn) e.SetShadows(true);
+                if (!ShadowBudgetOn && !crowdDetail) continue;
+                // Keep shadows stable for nearly equidistant bodies, and reuse the order for crowd detail.
+                shadowOrder.Add((ShadowBudgetOn && e.shadowsOn ? distance - 1.5f : distance, distance, e));
             }
-            if (!ShadowBudgetOn) return;
+            if (shadowOrder.Count == 0) return;
             shadowOrder.Sort((a, b) => a.key.CompareTo(b.key));
+            int closeDetail = 8 * viewerCount;
             float used = 0f;
-            foreach (var (_, e) in shadowOrder)
+            foreach (var (_, distance, e) in shadowOrder)
             {
-                bool on = ViewDistance(e.transform.position) <= ShadowRange && (e.shadowWeight <= 0f || used <= 0f || used + e.shadowWeight <= ShadowBudget);
+                if (crowdDetail)
+                {
+                    // In a dense crowd the nearest bodies keep their usual detail.
+                    bool reserve = e.shadowWeight >= 0.5f && distance < MinorRange && closeDetail-- <= 0;
+                    e.SetDetail(distance, scale, reserve);
+                }
+                if (!ShadowBudgetOn) continue;
+                bool on = distance <= ShadowRange && (e.shadowWeight <= 0f || used <= 0f || used + e.shadowWeight <= ShadowBudget);
                 if (on) used += e.shadowWeight;
                 e.SetShadows(on);
             }

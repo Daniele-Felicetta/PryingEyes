@@ -30,16 +30,19 @@ namespace PryingEyes
         public static Mesh[] Ladder(Mesh source)
         {
             if (source == null) return null;
-            if (map == null)
-            {
-                map = new Dictionary<Mesh, Mesh[]>();
-                var library = Resources.Load<BodyLodLibrary>("BodyLods");
-                if (library != null)
-                    foreach (var e in library.entries)
-                        if (e.source != null && e.lods != null && e.lods.Length > 0 && e.source.vertexCount == e.vertices && e.source.bindposeCount == e.bones)
-                            map[e.source] = e.lods;
-            }
+            Warm();
             return map.TryGetValue(source, out var ladder) ? ladder : null;
+        }
+
+        internal static void Warm()
+        {
+            if (map != null) return;
+            map = new Dictionary<Mesh, Mesh[]>();
+            var library = Resources.Load<BodyLodLibrary>("BodyLods");
+            if (library == null) return;
+            foreach (var e in library.entries)
+                if (e.source != null && e.lods != null && e.lods.Length > 0 && e.source.vertexCount == e.vertices && e.source.bindposeCount == e.bones)
+                    map[e.source] = e.lods;
         }
     }
 }

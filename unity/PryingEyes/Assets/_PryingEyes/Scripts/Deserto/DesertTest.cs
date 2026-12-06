@@ -320,6 +320,7 @@ namespace PryingEyes.Deserto
             if (Explicit("vedute")) yield return Phase("vedute", Views());
             if (Explicit("isolacosti")) yield return Phase("isola: costi", IslandCosts());
             if (Wants("notte")) yield return Phase("notte", Night());
+            if (Explicit("orda-fps")) yield return Phase("orda-fps", Night(measureClose: true));
             if (Wants("morte")) yield return Phase("morte", Death());
             if (Wants("lontano")) yield return Phase("lontano", Far());
             if (Explicit("soak")) yield return Phase("soak", Soak());
@@ -1234,6 +1235,7 @@ namespace PryingEyes.Deserto
             var cam = Camera.main;
             if (cam == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return -1f;
             const int W = 320, H = 180;
+            renderFrame = Time.frameCount;
             var rt = RenderTexture.GetTemporary(W, H, 24);
             var prev = cam.targetTexture;
             cam.targetTexture = rt;
@@ -1407,17 +1409,127 @@ namespace PryingEyes.Deserto
             Check("quando il boss della catacomba cade il suo trofeo va nel magazzino", DesertMode.BossesDown.Count == downs0 + 1 && Bank() > bank0, $"magazzino {bank0} -> {Bank()}");
         }
 
-        IEnumerator Night()
+        IEnumerator Night(bool measureClose = false)
         {
             var sky = DesertSky.I;
             var spot = OpenSand();
             if (sky != null) sky.SetHour(23.5f, false);
             yield return GoTo(spot.x, spot.y);
-            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 2, 80f);
-            Check("di notte sulla sabbia aperta girano dei nemici", Dd != null && Dd.Wanderers >= 2, $"{Dd?.Wanderers} nemici a {spot}");
-            Check("i nemici sono pochi e non intasano il gioco", Enemy.All.Count <= 24, Enemy.All.Count.ToString());
+            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 80, 35f);
+            Check("di notte sulla sabbia aperta arriva un'orda di almeno ottanta nemici", Dd != null && Dd.Wanderers >= 80, $"{Dd?.Wanderers} nemici a {spot}");
+            Check("i gruppi all'aperto rispettano il limite", Dd != null && Dd.Wanderers <= 120, $"{Dd?.Wanderers} nemici all'aperto");
+            Vector3 from = Pl.transform.position;
+            Vector3 middle = Vector3.zero;
+            int crowd = 0;
+            foreach (var e in Enemy.All)
+            {
+                if (e == null || !e.OutdoorHorde || e.dormant || Flat(from, e.transform.position) > 85f) continue;
+                middle += e.transform.position;
+                crowd++;
+            }
+            Check("almeno sessanta nemici dell'orda sono già in caccia", crowd >= 60, $"{crowd} nemici entro 85 m");
+            if (crowd > 0)
+            {
+                Vector3 look = middle / crowd + Vector3.up;
+                Vector3 sight = (look - Pl.cam.position).normalized;
+                if (!HotelNav.ClearLine(Pl.cam.position, Pl.cam.position + sight * 12f))
+                {
+                    Vector3 side = Vector3.Cross(Vector3.up, sight).normalized * 7f;
+                    for (int i = 0; i < 2; i++, side = -side)
+                    {
+                        Vector3 feet = from + side;
+                        Vector3 eye = new Vector3(feet.x, DesertWorld.Height(feet.x, feet.z) + 1.65f, feet.z);
+                        if (!HotelNav.ClearLine(eye, eye + (look - eye).normalized * 12f)) continue;
+                        yield return GoTo(feet.x, feet.z, 3f);
+                        break;
+                    }
+                }
+                bool heldLook = PlayerController.holdLook;
+                PlayerController.holdLook = true;
+                Face(look);
+                yield return new WaitForSeconds(3f);
+                Face(look);
+                yield return null;
+                float ms = RenderMs(12);
+                if (ms >= 0f) Debug.Log($"[PryingEyes] desertotest render orda a 1080p: {ms:F1} ms, {Dd.Wanderers} nemici all'aperto");
+                Shot("orda_notturna");
+                PlayerController.holdLook = heldLook;
+            }
+            Check("la falce eterea è disponibile con la sua immagine", Knife.I != null && Knife.I.HasScythe, "equipaggiamento iniziale");
             Check("il bottino all'aperto nasce attorno al giocatore", Dd != null && Dd.OutdoorCaches > 0, $"{Dd?.OutdoorCaches} cumuli");
+            if (measureClose) yield return CloseHordeFrames();
             if (sky != null) sky.SetHour(7.2f, false);
+        }
+
+        IEnumerator CloseHordeFrames()
+        {
+            var cam = Camera.main;
+            if (cam == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Check("la prova dell'orda ravvicinata richiede la grafica", false);
+                yield break;
+            }
+            var anchor = Pl.transform.position;
+            int near = 0;
+            Vector3 look = Vector3.zero;
+            yield return WaitFor(() =>
+            {
+                near = 0;
+                look = Vector3.zero;
+                foreach (var e in Enemy.All)
+                {
+                    if (e == null || !e.OutdoorHorde || e.dormant || Flat(anchor, e.transform.position) > 18f) continue;
+                    near++;
+                    look += e.transform.position;
+                }
+                return near >= 45;
+            }, 45f);
+            Check("almeno 45 nemici in caccia arrivano entro 18 m", near >= 45, $"{near} nemici");
+            if (near < 45) yield break;
+            bool oldHold = PlayerController.holdLook;
+            PlayerController.holdLook = true;
+            Face(look / near + Vector3.up);
+            var rt = RenderTexture.GetTemporary(1920, 1080, 24);
+            var prev = cam.targetTexture;
+            var old = RenderTexture.active;
+            var tex = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            var frames = new float[180];
+            var renders = new float[180];
+            double previous = Time.realtimeSinceStartupAsDouble;
+            try
+            {
+                for (int i = -30; i < frames.Length; i++)
+                {
+                    yield return null;
+                    renderFrame = Time.frameCount;
+                    double before = Time.realtimeSinceStartupAsDouble;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    double now = Time.realtimeSinceStartupAsDouble;
+                    if (i >= 0)
+                    {
+                        frames[i] = (float)((now - previous) * 1000);
+                        renders[i] = (float)((now - before) * 1000);
+                    }
+                    previous = now;
+                }
+            }
+            finally
+            {
+                cam.targetTexture = prev;
+                RenderTexture.active = old;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(tex);
+                PlayerController.holdLook = oldHold;
+            }
+            Array.Sort(frames);
+            Array.Sort(renders);
+            int over33 = 0;
+            foreach (float ms in frames) if (ms > 33.3f) over33++;
+            Debug.Log($"[PryingEyes] desertotest orda ravvicinata near={near}, count={Dd.Wanderers}, frame median={frames[90]:F1} p95={frames[170]:F1} p99={frames[178]:F1} max={frames[179]:F1}; >33ms={over33}/180, render median={renders[90]:F1} p95={renders[170]:F1} max={renders[179]:F1}");
+            Shot("orda_ravvicinata");
         }
 
         /// <summary>Morire nel deserto: a terra, poi dissanguato. Si perde meta' dei punti e l'ultimo perk, si rinasce sul sagrato (dove si e' nati) e il mondo

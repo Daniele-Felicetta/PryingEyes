@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace PryingEyes
 {
@@ -19,6 +20,14 @@ namespace PryingEyes
         public const float PackWakeRadius = 16f;
 
         static readonly List<Enemy> packTmp = new List<Enemy>();
+        internal bool OutdoorHorde { get; private set; }
+
+        internal void JoinOutdoorHorde()
+        {
+            OutdoorHorde = true;
+            repathT = phase * 0.05f;
+            if (agent != null) agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+        }
 
         /// <summary>Lo mette a riposo: a pattugliare la sua zona, senza notare niente.</summary>
         public void Doze()
