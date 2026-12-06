@@ -75,37 +75,71 @@ namespace PryingEyes.Proc
 
         public static FloorInstance Build(Plan plan, Transform parent = null)
         {
-            catacombStyle = plan.catacombe;
-            exteriorBuild = Deserto.DesertMode.Active;           // nel deserto i muri hanno un esterno vero (FloorBuilder.Facade.cs)
-            cathedralStone = exteriorBuild && plan.hub && !LegacyWalls;       // and the cathedral there is built stone by stone (FloorBuilder.Gothic.cs)
+            var fi = CreateFloor(plan, parent);
+            ConfigureBuild(plan);
             cathedralSolids.Clear();
-            var fi = new FloorInstance { plan = plan };
-            fi.root = new GameObject(plan.name);
+            using var stages = BuildStages(fi, incremental: false);
+            while (stages.MoveNext()) { }
+            CompleteFloor(fi);
+            return fi;
+        }
+
+        internal static FloorInstance CreateFloor(Plan plan, Transform parent)
+        {
+            var fi = new FloorInstance { plan = plan, root = new GameObject(plan.name), roomGo = new GameObject[plan.rooms.Count] };
             if (parent != null) fi.root.transform.SetParent(parent, false);
-            fi.roomGo = new GameObject[plan.rooms.Count];
+            return fi;
+        }
+
+        internal static void ConfigureBuild(Plan plan)
+        {
+            catacombStyle = plan.catacombe;
+            exteriorBuild = Deserto.DesertMode.Active;
+            cathedralStone = exteriorBuild && plan.hub && !LegacyWalls;
+        }
+
+        internal static IEnumerator<int> BuildStages(FloorInstance fi, bool incremental)
+        {
+            var plan = fi.plan;
             var swBuild = System.Diagnostics.Stopwatch.StartNew();
-            foreach (var r in plan.rooms) BuildRoom(fi, r);
+            foreach (var r in plan.rooms)
+            {
+                BuildRoom(fi, r);
+                if (incremental) yield return 0;
+            }
             long msRooms = swBuild.ElapsedMilliseconds;
             BuildGardens(fi);
             if (plan.theme == Theme.Guardaroba) BuildGuardarobaSky(fi);
             BuildSacrari(fi);
             long msExtras = swBuild.ElapsedMilliseconds - msRooms;
+            if (incremental) yield return 0;
             if (exteriorBuild && !SkipFacade)
             {
                 // la cattedrale (i luoghi hanno la loro facciata, SiteFacade): tetti, zoccolo, cornici, finestre
                 var dress = new MeshBuilder();
                 long t0 = swBuild.ElapsedMilliseconds;
                 var roofPhysics = FacadeRoofs ? new MeshBuilder() : null;
-                FacadeBuild(plan, 0f, FacadePalette, FacadeRoofs, FacadeCrown, false, true, dress, null, 0, int.MaxValue, FacadeTurrets, roofPhysics);
+                if (incremental)
+                {
+                    for (int first = 0; first < plan.rooms.Count; first += 2)
+                    {
+                        FacadeBuild(plan, 0f, FacadePalette, FacadeRoofs, FacadeCrown, false, true, dress, null, first, first + 2, FacadeTurrets, roofPhysics);
+                        yield return 0;
+                    }
+                }
+                else FacadeBuild(plan, 0f, FacadePalette, FacadeRoofs, FacadeCrown, false, true, dress, null, 0, int.MaxValue, FacadeTurrets, roofPhysics);
                 long t1 = swBuild.ElapsedMilliseconds;
                 Flush(fi.root, "Facciata", dress, false, null);
-                foreach (var (centre, size) in cathedralSolids)
+                if (cathedralStone)
                 {
-                    // the piers and the jambs of the churchyard stand on its floor: a walker does not cross them
-                    var solid = new GameObject("Cathedral pier");
-                    solid.transform.SetParent(fi.root.transform, false);
-                    solid.transform.localPosition = centre;
-                    solid.AddComponent<BoxCollider>().size = size;
+                    foreach (var (centre, size) in cathedralSolids)
+                    {
+                        // The piers and jambs stand on the churchyard floor and block walkers.
+                        var solid = new GameObject("Cathedral pier");
+                        solid.transform.SetParent(fi.root.transform, false);
+                        solid.transform.localPosition = centre;
+                        solid.AddComponent<BoxCollider>().size = size;
+                    }
                 }
                 if (roofPhysics != null && !roofPhysics.Empty)
                 {
@@ -114,9 +148,14 @@ namespace PryingEyes.Proc
                     roof.AddComponent<MeshCollider>().sharedMesh = roofPhysics.ToMesh("Walkable roof", out _, false);
                 }
                 long t2 = swBuild.ElapsedMilliseconds;
-                if (t2 - t0 > 40 || msRooms > 400)
+                if (!incremental && (t2 - t0 > 40 || msRooms > 400))
                     Debug.Log($"[PryingEyes] piano {plan.name}: {plan.rooms.Count} stanze in {msRooms} ms, giardini e santuari {msExtras} ms, facciata {t1 - t0} ms + mesh {t2 - t1} ms");
             }
+        }
+
+        internal static void CompleteFloor(FloorInstance fi)
+        {
+            var plan = fi.plan;
             RoomKits.PlaceWindowBounce(fi);
             // la navmesh deve coprire anche i giardini fuori dai muri e, in altezza, dalla camera della cripta (-4,4 m) alle celle delle torri e alle volte delle cattedrali
             plan.WalkBounds(out int wx0, out int wz0, out int wx1, out int wz1);
@@ -125,7 +164,6 @@ namespace PryingEyes.Proc
                                new Vector3(M(wx1 - wx0) + 8f, tall ? 28f : 16f, M(wz1 - wz0) + 8f));
             fi.bounds = b;
             cathedralStone = false;
-            return fi;
         }
 
         /// <summary>Superficie del pavimento per i passi: 0 pietra/marmo/piastrelle, 1 moquette, 2 legno.</summary>

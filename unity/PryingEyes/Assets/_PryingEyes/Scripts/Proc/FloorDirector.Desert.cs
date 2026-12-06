@@ -25,6 +25,7 @@ namespace PryingEyes.Proc
             SetInvulnerable(true);
             FadeAll(1f);
             DesertMode.Begin(runSeed);
+            Enemy.WarmDesertBodies();
             Seats.EachOrOnce(_ => Knife.I?.PrepareScythe());
             // la cattedrale e' un'isola volante, tirata dagli uomini che si assoldano (Scripts/Deserto/DesertIslandBody.cs); con -noisola, e in cooperativa in rete (l'isola non e' ancora sincronizzata), resta sulla sabbia
             if (DesertIslandBody.Wanted) DesertIslandBody.Create(DesertMode.Seed);

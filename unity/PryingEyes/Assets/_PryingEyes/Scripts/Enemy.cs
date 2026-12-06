@@ -747,6 +747,14 @@ namespace PryingEyes
         }
 
         // --- corpi ---
+        static GameObject monacoPrefab;
+
+        internal static void WarmDesertBodies()
+        {
+            if (monacoPrefab == null) monacoPrefab = Resources.Load<GameObject>("Monaco");
+            BodyLodLibrary.Warm();
+        }
+
         /// <summary>Prefab fatto da Editor/OcchioImport.cs (Resources/Occhio). Il lampo del colpo agisce sulla carne e
         /// sui bordi delle palpebre (copie per istanza); l'iride la gestisce EyeRig con la sua emissione.</summary>
         static GameObject BuildOcchio(out Material glow, out List<Material> flashes)
@@ -803,8 +811,8 @@ namespace PryingEyes
         /// per istanza, cosi' un monaco colpito non fa lampeggiare gli altri; occhio e occhietto restano fuori.</summary>
         static GameObject BuildMonaco(out Material glow, out List<Material> flashes)
         {
-            var prefab = Resources.Load<GameObject>("Monaco");
-            var g = Object.Instantiate(prefab);
+            if (monacoPrefab == null) monacoPrefab = Resources.Load<GameObject>("Monaco");
+            var g = Object.Instantiate(monacoPrefab);
             g.name = "Monaco";
             flashes = new List<Material>();
             foreach (var r in g.GetComponentsInChildren<Renderer>())

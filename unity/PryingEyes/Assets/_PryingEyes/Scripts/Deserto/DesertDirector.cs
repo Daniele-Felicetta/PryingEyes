@@ -49,10 +49,12 @@ namespace PryingEyes.Deserto
         readonly List<Site> tmp = new List<Site>();
         readonly HashSet<long> seenNear = new HashSet<long>();
         const float OutdoorSpawnInterval = 0.045f;
+        const int DistantRemovalsPerFrame = 6;
+        const long SiteBudgetMs = 5, FacadeBudgetMs = 2;
         static readonly ProfilerMarker OutdoorSpawnMarker = new ProfilerMarker("PryingEyes.Desert.OutdoorSpawn");
         readonly Queue<(Enemy.EnemyType type, Vector3 spot)> pendingOutdoor = new Queue<(Enemy.EnemyType, Vector3)>();
         Vector3 packHome;
-        float packDanger, nextMemberT;
+        float packDanger, nextMemberT, spawnDeferral;
         bool packAwake, packRose;
         int spawnRound;
         readonly List<long> gone = new List<long>();
@@ -412,7 +414,7 @@ namespace PryingEyes.Deserto
             watch.Restart();
             foreach (var rt in order)
             {
-                while (watch.ElapsedMilliseconds < 7)
+                while (watch.ElapsedMilliseconds < SiteBudgetMs)
                 {
                     long t0 = watch.ElapsedMilliseconds;
                     if (!rt.Step(rt.anchor)) break;
@@ -425,11 +427,12 @@ namespace PryingEyes.Deserto
                         Debug.Log($"[PryingEyes] deserto: un passo di lavoro ({what}) ha impiegato {dt} ms");
                     }
                 }
-                if (watch.ElapsedMilliseconds >= 7) break;
+                if (watch.ElapsedMilliseconds >= SiteBudgetMs) break;
             }
             // poi, con poco tempo, le pelle lontane: la piu' vicina non finita per prima
+            watch.Stop();
             farWatch.Restart();
-            while (farWatch.ElapsedMilliseconds < 3)
+            while (farWatch.ElapsedMilliseconds < FacadeBudgetMs)
             {
                 SiteFacade pick = null; float best = float.MaxValue;
                 foreach (var f in farOf.Values)
@@ -440,6 +443,7 @@ namespace PryingEyes.Deserto
                 }
                 if (pick == null || !pick.Step()) break;
             }
+            farWatch.Stop();
         }
 
         /// <summary>Le radici degli arredi (ostacoli per la navmesh) nei dintorni di un'area: dei luoghi arredati e della cattedrale.</summary>
@@ -634,13 +638,21 @@ namespace PryingEyes.Deserto
         // ------------------------------------------------------------------ i nemici all'aperto
         void TickWanderers(Vector3 p, float dt)
         {
+            int removedFar = 0;
             for (int i = wanderers.Count - 1; i >= 0; i--)
             {
                 var e = wanderers[i];
                 if (e == null || e.IsDead) { wanderers.RemoveAt(i); continue; }
                 float far = e.dormant ? 150f : 115f;
                 // sparisce solo se e' lontano da tutti (da soli: dal giocatore)
-                if (DesertAnchors.NearestFlat(e.transform.position) > far || InSanctuary(e.transform.position)) { Enemy.Remove(e); wanderers.RemoveAt(i); }
+                Vector3 at = e.transform.position;
+                if (!InSanctuary(at))
+                {
+                    if (removedFar >= DistantRemovalsPerFrame || DesertAnchors.NearestFlat(at) <= far) continue;
+                    removedFar++;
+                }
+                Enemy.Remove(e);
+                wanderers.RemoveAt(i);
             }
             spawnT -= dt;
             if (!HotelNav.Ready) return;
@@ -652,12 +664,19 @@ namespace PryingEyes.Deserto
             {
                 nextMemberT -= dt;
                 if (nextMemberT > 0f) return;
+                if (spawnDeferral < 0.1f && (watch.ElapsedMilliseconds + farWatch.ElapsedMilliseconds >= SiteBudgetMs || LastUnloadFrame == Time.frameCount))
+                {
+                    spawnDeferral += dt;
+                    return;
+                }
+                spawnDeferral = 0f;
                 nextMemberT = OutdoorSpawnInterval;
                 SpawnOutdoorMember();
                 return;
             }
             if (spawnT > 0f) return;
 
+            spawnDeferral = 0f;
             int turn = spawnRound++ % players;
             Vector3 centre = turn == 0 ? p : others[turn - 1].pos;
             bool night = DesertMode.Clock.IsNight;

@@ -1234,6 +1234,7 @@ namespace PryingEyes.Deserto
             var cam = Camera.main;
             if (cam == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return -1f;
             const int W = 320, H = 180;
+            renderFrame = Time.frameCount;
             var rt = RenderTexture.GetTemporary(W, H, 24);
             var prev = cam.targetTexture;
             cam.targetTexture = rt;
