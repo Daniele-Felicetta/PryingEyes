@@ -271,12 +271,20 @@ namespace PryingEyes
             float dy = Mathf.Abs(feet.y - gp.y);            // dislivello tra i piedi (soppalco: 4.2 m)
 
             Vector3 sep = Vector3.zero;
-            foreach (var o in all)
+            // Agents already separate from their neighbours. Only flight and direct movement use this force.
+            if (body == null && (Archetype == EnemyType.Occhio || !OnNav))
             {
-                if (o == this) continue;
-                Vector3 d = gp - o.transform.position; d.y = 0f;
-                float l = d.magnitude;
-                if (l < 2f && l > 0.01f) sep += d.normalized * (2f - l) * 1.5f;
+                foreach (var o in all)
+                {
+                    if (o == this) continue;
+                    Vector3 d = gp - o.transform.position; d.y = 0f;
+                    float distanceSquared = d.sqrMagnitude;
+                    if (distanceSquared < 4f && distanceSquared > 0.0001f)
+                    {
+                        float distance = Mathf.Sqrt(distanceSquared);
+                        sep += d * ((2f - distance) * 1.5f / distance);
+                    }
+                }
             }
 
             bool enraged = hp < maxHp * 0.5f;
@@ -302,7 +310,11 @@ namespace PryingEyes
                 agent.areaMask = HotelNav.EnemyMask;
                 agent.isStopped = hold;
                 if (hold) agent.velocity = Vector3.zero;
-                else if (repathT <= 0f) { agent.SetDestination(feet); repathT = 0.25f; }
+                else if (repathT <= 0f)
+                {
+                    agent.SetDestination(feet);
+                    repathT = OutdoorHorde && hd > 12f ? 0.55f + phase * 0.02f : 0.25f;
+                }
                 vel = agent.velocity;
                 return;
             }

@@ -1413,9 +1413,46 @@ namespace PryingEyes.Deserto
             var spot = OpenSand();
             if (sky != null) sky.SetHour(23.5f, false);
             yield return GoTo(spot.x, spot.y);
-            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 8, 25f);
-            Check("di notte sulla sabbia aperta arriva un'orda", Dd != null && Dd.Wanderers >= 8, $"{Dd?.Wanderers} nemici a {spot}");
-            Check("i gruppi all'aperto rispettano il limite", Dd != null && Dd.Wanderers <= 30, $"{Dd?.Wanderers} nemici all'aperto");
+            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 80, 35f);
+            Check("di notte sulla sabbia aperta arriva un'orda di almeno ottanta nemici", Dd != null && Dd.Wanderers >= 80, $"{Dd?.Wanderers} nemici a {spot}");
+            Check("i gruppi all'aperto rispettano il limite", Dd != null && Dd.Wanderers <= 120, $"{Dd?.Wanderers} nemici all'aperto");
+            Vector3 from = Pl.transform.position;
+            Vector3 middle = Vector3.zero;
+            int crowd = 0;
+            foreach (var e in Enemy.All)
+            {
+                if (e == null || !e.OutdoorHorde || e.dormant || Flat(from, e.transform.position) > 85f) continue;
+                middle += e.transform.position;
+                crowd++;
+            }
+            Check("almeno sessanta nemici dell'orda sono già in caccia", crowd >= 60, $"{crowd} nemici entro 85 m");
+            if (crowd > 0)
+            {
+                Vector3 look = middle / crowd + Vector3.up;
+                Vector3 sight = (look - Pl.cam.position).normalized;
+                if (!HotelNav.ClearLine(Pl.cam.position, Pl.cam.position + sight * 12f))
+                {
+                    Vector3 side = Vector3.Cross(Vector3.up, sight).normalized * 7f;
+                    for (int i = 0; i < 2; i++, side = -side)
+                    {
+                        Vector3 feet = from + side;
+                        Vector3 eye = new Vector3(feet.x, DesertWorld.Height(feet.x, feet.z) + 1.65f, feet.z);
+                        if (!HotelNav.ClearLine(eye, eye + (look - eye).normalized * 12f)) continue;
+                        yield return GoTo(feet.x, feet.z, 3f);
+                        break;
+                    }
+                }
+                bool heldLook = PlayerController.holdLook;
+                PlayerController.holdLook = true;
+                Face(look);
+                yield return new WaitForSeconds(3f);
+                Face(look);
+                yield return null;
+                float ms = RenderMs(12);
+                if (ms >= 0f) Debug.Log($"[PryingEyes] desertotest render orda a 1080p: {ms:F1} ms, {Dd.Wanderers} nemici all'aperto");
+                Shot("orda_notturna");
+                PlayerController.holdLook = heldLook;
+            }
             Check("la falce eterea è disponibile con la sua immagine", Knife.I != null && Knife.I.HasScythe, "equipaggiamento iniziale");
             Check("il bottino all'aperto nasce attorno al giocatore", Dd != null && Dd.OutdoorCaches > 0, $"{Dd?.OutdoorCaches} cumuli");
             if (sky != null) sky.SetHour(7.2f, false);

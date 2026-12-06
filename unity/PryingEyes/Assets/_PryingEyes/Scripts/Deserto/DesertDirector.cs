@@ -48,7 +48,7 @@ namespace PryingEyes.Deserto
         readonly List<Site> near = new List<Site>();
         readonly List<Site> tmp = new List<Site>();
         readonly HashSet<long> seenNear = new HashSet<long>();
-        const float OutdoorSpawnInterval = 0.10f;
+        const float OutdoorSpawnInterval = 0.045f;
         static readonly ProfilerMarker OutdoorSpawnMarker = new ProfilerMarker("PryingEyes.Desert.OutdoorSpawn");
         readonly Queue<(Enemy.EnemyType type, Vector3 spot)> pendingOutdoor = new Queue<(Enemy.EnemyType, Vector3)>();
         Vector3 packHome;
@@ -646,7 +646,7 @@ namespace PryingEyes.Deserto
             if (!HotelNav.Ready) return;
             var others = DesertAnchors.Others;
             int players = 1 + others.Count;
-            int cap = 40 + 12 * (players - 1);
+            int cap = 144 + 32 * (players - 1);
             if (Enemy.All.Count >= cap) { pendingOutdoor.Clear(); return; }
             if (pendingOutdoor.Count > 0)
             {
@@ -665,8 +665,8 @@ namespace PryingEyes.Deserto
             if (DesertIslandBody.Active && centre.y > DesertWorld.Height(centre.x, centre.z) + 45f) return;
 
             packDanger = DesertMode.Danger(centre.x, centre.z);
-            int target = night ? 22 + Mathf.RoundToInt(2f * packDanger) : 12 + Mathf.RoundToInt(packDanger);
-            target = Mathf.RoundToInt(target * (1f + 0.7f * (players - 1)));
+            int target = night ? 96 + Mathf.RoundToInt(6f * packDanger) : 40 + Mathf.RoundToInt(3f * packDanger);
+            target += (night ? 32 : 16) * (players - 1);
             int room = Mathf.Min(target - wanderers.Count, cap - Enemy.All.Count);
             if (room <= 0) return;
 
@@ -687,15 +687,15 @@ namespace PryingEyes.Deserto
 
         void QueueHorde(Vector3 centre, Vector3 back, bool night, int room)
         {
-            packAwake = night && Random.value < 0.6f;
+            packAwake = night;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 Vector3 dir = packAwake ? Quaternion.Euler(0f, Random.Range(-100f, 100f), 0f) * back
                     : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                var origin = centre + dir * (packAwake ? Random.Range(52f, 66f) : Random.Range(50f, 70f));
+                var origin = centre + dir * Random.Range(66f, 76f);
                 if (!OutdoorSpot(origin, false, out packHome)) continue;
 
-                int size = Mathf.Min(room, night ? Random.Range(12, 17) : Random.Range(6, 9));
+                int size = Mathf.Min(room, night ? Random.Range(80, 113) : Random.Range(32, 49));
                 var rng = new Rng(Random.Range(1, 1 << 28));
                 for (int i = 0; i < size; i++)
                 {
@@ -719,6 +719,7 @@ namespace PryingEyes.Deserto
             bool flying = Enemy.IsFlying(member.type);
             var e = Enemy.Spawn(member.type, flying ? at + Vector3.up * 1.8f : at, onNavMesh: !flying);
             if (e == null) return;
+            if (!armed) e.JoinOutdoorHorde();
             e.maxHp *= 0.85f + 0.30f * packDanger;
             e.hp = e.maxHp;
             e.speed *= 1f + 0.06f * (packDanger - 1f);
@@ -733,7 +734,7 @@ namespace PryingEyes.Deserto
                 e.Doze();
                 if (!flying)
                 {
-                    float radius = armed ? 14f : 11f;
+                    float radius = armed ? 14f : 22f;
                     e.SetHome(new Vector2(packHome.x - radius, packHome.z - radius), new Vector2(packHome.x + radius, packHome.z + radius));
                 }
             }
