@@ -149,6 +149,9 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    The open sand sends hordes of 32–48 enemies by day and 80–112 at night, where there is room on the navmesh and under the population limit.
    At most one member enters per frame, with at least 45 ms between spawn attempts. Only the first ground enemy in a horde throws up debris.
    Night hordes arrive hunting. Ground enemies use their navigation agents to keep apart and refresh long-distance paths less often.
+   The graphics check with `-autotest -desertotest -desertonly orda-fps` renders at 1080p once at least 45 enemies reach 18 m.
+   It records frame times while they close in and detects rendering errors during model detail changes.
+   In large crowds the closest bodies retain their normal detail. Other nearby bodies use simpler meshes, and individual renderers rebind when a mesh changes.
    The common monk prefab and body LOD meshes load during the arrival fade. Outdoor spawns can wait briefly for building work, and distant wanderers are retired at most six per frame.
    You start with the **Ethereal Scythe**, a spectral blade on the melee input (**G**, tap **R3**, or **FALCE** on touch).
    One swing can hit several enemies in front of you within 3.2 m, with walls blocking the blade. Your firearm remains available.
