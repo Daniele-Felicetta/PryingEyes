@@ -145,8 +145,11 @@ Use `-autotest -desertotest -desertonly biomi` to walk across the three biome bo
    4 at 4.5 km). **There is no stealth in the desert** (the floors' cones of sight, hearing, footstep noise and the takedown are off): whoever is born
    there **rests** (`Enemy.dormant`), wandering in their zone without noticing anything, until you come within 30 m (48 at night), or someone hits
    them, or one beside them (16 m) wakes; then they know where you are and come for you, like the enemies of the rounds. If you run farther than
-   130 m (220 for a boss) for seven seconds they give up and go back to rest where they were (`DesertDirector.WakeTick`). In the open there are
-   few by day and many at night (target 1 + 0.8 danger by day, 4 + 2 danger at night, at most 12).
+   130 m (220 for a boss) for seven seconds they give up and go back to rest where they were (`DesertDirector.WakeTick`).
+   The open sand sends groups of 6–8 enemies by day and 12–16 at night, where there is room on the navmesh and under the population limit.
+   Members enter at intervals of at least 0.10 seconds. Only the first ground enemy in a group throws up debris. Night hordes can arrive already hunting.
+   You start with the **Ethereal Scythe**, a spectral blade on the melee input (**G**, tap **R3**, or **FALCE** on touch).
+   One swing can hit several enemies in front of you within 3.2 m, with walls blocking the blade. Your firearm remains available.
 9. **Dying** costs what it costs in the floors (half the points, the last perk) and you wake at the top of the cathedral stair. A safety net
    brings back whoever falls under the sand. Nothing of the desert is saved: the world comes from a seed, a new game makes another one, and
    *Salva e torna al menu* says so.
@@ -825,7 +828,7 @@ Said here so they can be changed.
   alternative (one list of what was taken for everybody) would have meant every pick-up crossing the wire and a player who walks ahead emptying the sand for the others.
 - **190 m and 230 m**: the distances at which the host starts and stops sending an enemy to a guest (the sand is flat and the sight line long, so a monk at 190 m is already a threat; the 40 m
   between the two keep an enemy on the edge from appearing and disappearing). They are `InterestIn` and `InterestOut` in `CoopGame.World.cs`.
-- **The more players, the more enemies on the sand**: +70 % of the wandering target and +12 of the cap for every companion, and the wandering enemies are born one player at a time. It is a guess.
+- **The more players, the more enemies on the sand**: +70 % of the solo wandering target and +12 on the global spawn cap of 40 for every companion. Groups take turns spawning around each player.
 - **Not saved**: the desert, its seed, the clock, what you took. The cathedral, the store and the works are saved as always.
 - **The split screen shares the look and the ears** (0.9.1): the fog, the ambient and the colour grading are global in this pipeline, so a seat inside a building beside a seat on the sand gets the outdoor look (a little bright for the
   one indoors), and there is one audio listener, seat 1's, so a seat kilometres away from it hears nothing of what happens round it. A volume per camera would fix the first and a custom audio mix the second; neither was done.

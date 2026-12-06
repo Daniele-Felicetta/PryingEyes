@@ -117,7 +117,7 @@ namespace PryingEyes
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(safe.width / 1280f, safe.height / 720f, 1));
             var style = new GUIStyle(GUI.skin.button) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             GUI.color = new Color(1, 1, 1, 0.62f);
-            for (int i = 0; i < buttons.Length; i++) GUI.Box(buttons[i], labels[i], style);
+            for (int i = 0; i < buttons.Length; i++) GUI.Box(buttons[i], i == (int)Action.Knife && Deserto.DesertMode.Alive ? "FALCE" : labels[i], style);
             GUI.Box(new Rect(20, 550, 140, 140), "MOVE", style);
         }
     }

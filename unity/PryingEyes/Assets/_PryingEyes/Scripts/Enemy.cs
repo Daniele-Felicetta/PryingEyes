@@ -108,7 +108,7 @@ namespace PryingEyes
 
         /// <summary>Un nemico. In cooperativa gli ospitati ricevono dall'ospite un 'pupazzo' (puppet = true): stesso corpo, stessi suoni, ma
         /// niente intelligenza ne' navmesh, lo muove la rete (Enemy.Net.cs).</summary>
-        public static Enemy Spawn(EnemyType t, Vector3 pos, Vector3? investigate = null, bool puppet = false)
+        public static Enemy Spawn(EnemyType t, Vector3 pos, Vector3? investigate = null, bool puppet = false, bool onNavMesh = false)
         {
             Material glow;
             List<Material> flashes;
@@ -122,7 +122,7 @@ namespace PryingEyes
                 : t == EnemyType.Occhio ? BuildOcchio(out glow, out flashes)
                 : t == EnemyType.Abate ? BuildAbate(out glow, out flashes) : BuildMonaco(out glow, out flashes);
             // chi cammina nasce sulla navmesh (lo spawn sullo scalone finiva dentro i gradini); a sniper stays exactly on the roof or balcony given
-            if (!puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
+            if (!onNavMesh && !puppet && archetype != EnemyType.Occhio && !IsSniper(t) && HotelNav.Ready && NavMesh.SamplePosition(pos, out NavMeshHit nh, 4f, NavMesh.AllAreas))
                 pos = nh.position;
             go.transform.position = pos;
             foreach (var tr in go.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = HotelNav.EnemyLayer;

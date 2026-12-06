@@ -1413,9 +1413,10 @@ namespace PryingEyes.Deserto
             var spot = OpenSand();
             if (sky != null) sky.SetHour(23.5f, false);
             yield return GoTo(spot.x, spot.y);
-            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 2, 80f);
-            Check("di notte sulla sabbia aperta girano dei nemici", Dd != null && Dd.Wanderers >= 2, $"{Dd?.Wanderers} nemici a {spot}");
-            Check("i nemici sono pochi e non intasano il gioco", Enemy.All.Count <= 24, Enemy.All.Count.ToString());
+            yield return WaitFor(() => Dd != null && Dd.Wanderers >= 8, 25f);
+            Check("di notte sulla sabbia aperta arriva un'orda", Dd != null && Dd.Wanderers >= 8, $"{Dd?.Wanderers} nemici a {spot}");
+            Check("i gruppi all'aperto rispettano il limite", Dd != null && Dd.Wanderers <= 30, $"{Dd?.Wanderers} nemici all'aperto");
+            Check("la falce eterea è disponibile con la sua immagine", Knife.I != null && Knife.I.HasScythe, "equipaggiamento iniziale");
             Check("il bottino all'aperto nasce attorno al giocatore", Dd != null && Dd.OutdoorCaches > 0, $"{Dd?.OutdoorCaches} cumuli");
             if (sky != null) sky.SetHour(7.2f, false);
         }
